@@ -21,6 +21,11 @@ config :core,
 # any compile-time configuration in here, as it won't be applied.
 # The block below contains prod specific runtime configuration.
 
+# Publication gate staging switch: no zone is released until the trusted
+# EQG publication loader exists. Do not enable on a live world yet.
+config :core, :enforce_published_zones,
+       config_env() != :test and System.get_env("SUNRACER_ENFORCE_PUBLISHED_ZONES") == "1"
+
 # Coarse global terrain is opt-in; an unset directory leaves delivery disabled.
 config :sunracer_web,
        :terrain_pack_directory,
