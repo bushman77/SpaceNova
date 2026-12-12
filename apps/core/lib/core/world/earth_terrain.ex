@@ -74,7 +74,8 @@ defmodule Core.World.EarthTerrain do
 
   @doc "Ground movement cannot climb or descend overly steep grades."
   def walkable_step?(x, z, next_x, next_z) do
-    with {:ok, from_height} <- sample(x, z),
+    with true <- Core.World.ZoneAccess.gateway_step?(x, z, next_x, next_z),
+         {:ok, from_height} <- sample(x, z),
          {:ok, to_height} <- sample(next_x, next_z) do
       distance = :math.sqrt(:math.pow(next_x - x, 2) + :math.pow(next_z - z, 2))
       distance == 0.0 or abs(to_height - from_height) <= @max_grade * distance
