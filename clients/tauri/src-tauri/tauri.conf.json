@@ -34,6 +34,7 @@
           "local": true,
           "permissions": [
             "allow-check-client-update",
+            "allow-gamepad-snapshot",
             "allow-get-network-settings",
             "allow-save-network-settings",
             "allow-restart-client",

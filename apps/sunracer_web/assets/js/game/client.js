@@ -37,6 +37,7 @@ import {SbsRelayWorldPublisher} from "./sbs_relay_world.mjs"
 import {HelmetAlignmentKeyGate} from "./helmet_alignment_keys.mjs"
 import {NavigationComputer} from "./navigation_computer.mjs"
 import {FlightControls} from "./flight_controls.mjs"
+import {NativeFlightGamepad} from "./native_flight_gamepad.mjs"
 import {flightInputState, FLIGHT_INPUT_LABELS} from "./flight_input_state.mjs"
 import {WorldStreamDelta} from "./world_stream_delta.mjs"
 import {BandwidthProbe, instrumentPhoenixSocket} from "./bandwidth_probe.mjs"
@@ -349,6 +350,19 @@ class SpaceClient {
       active: () => this.flightInputState() === "ready" && !this.globalChat?.editing,
       send: input => this.sendFlightControls(input),
     })
+    if (this.root.dataset.nativeClient === "true" && typeof window.__TAURI__?.core?.invoke === "function") {
+      this.nativeFlightGamepad = new NativeFlightGamepad({
+        controls: this.flightControls,
+        read: () => window.__TAURI__.core.invoke("gamepad_snapshot"),
+        focused: () => !document.hidden && document.hasFocus() &&
+          !document.activeElement?.isContentEditable &&
+          !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName),
+      })
+      window.addEventListener("blur", () => this.nativeFlightGamepad.suspend())
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.nativeFlightGamepad.suspend()
+      })
+    }
     this.setupMouseSteering()
     this.setupFlightModeButtons()
     this.setupDesktopVrOnlyControl()
@@ -2739,6 +2753,7 @@ class SpaceClient {
       this.text("#ship-walk-room", cabinRoom(this.shipWalkPose.z))
     }
     this.updateDockingCountdown(time)
+    this.nativeFlightGamepad?.tick(time)
     this.flightControls?.heartbeat(time)
     this.updateFlightInputStatus()
     if (this.manualLaserPointerHeld && this.flightInputState() === "ready") {

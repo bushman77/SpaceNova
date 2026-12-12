@@ -3,6 +3,7 @@ fn main() {
         tauri_build::Attributes::new().app_manifest(
             tauri_build::AppManifest::new().commands(&[
                 "check_client_update",
+                "gamepad_snapshot",
                 "get_network_settings",
                 "save_network_settings",
                 "restart_client",

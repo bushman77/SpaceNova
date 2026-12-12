@@ -5,6 +5,7 @@ mod native_loopback;
 mod remembered_login;
 mod sbs_relay_probe;
 mod helmet_gateway;
+mod gamepad;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem, Submenu};
@@ -30,8 +31,10 @@ async fn check_client_update(app: tauri::AppHandle, window: tauri::WebviewWindow
 }
 fn main() {
     tauri::Builder::default()
+        .manage(gamepad::GamepadState::start())
         .invoke_handler(tauri::generate_handler![
             check_client_update,
+            gamepad::gamepad_snapshot,
             network::get_network_settings,
             network::save_network_settings,
             network::restart_client,

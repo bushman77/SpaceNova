@@ -153,6 +153,19 @@ export class FlightControls {
       Number(this.pressed.has("Minus") || this.pressed.has("NumpadSubtract"))
   }
 
+  // Analog triggers adjust the existing signed target throttle; release retains it.
+  stepGamepadThrottle(direction, time) {
+    if (!this.active() || this.throttleDirection() !== 0 || !Number.isFinite(direction) ||
+        Math.abs(direction) < 0.01 || time - this.lastThrottleChange < THROTTLE_INTERVAL_MS) return false
+    this.lastThrottleChange = time
+    const next = Math.max(-1, Math.min(1, Math.round(
+      (this.throttle + Math.max(-1, Math.min(1, direction)) * 0.1) * 100) / 100))
+    if (next === this.throttle) return false
+    this.throttle = next
+    this.emit()
+    return true
+  }
+
   stepThrottle(direction, time) {
     if (!direction || time - this.lastThrottleChange < THROTTLE_INTERVAL_MS) return false
     this.lastThrottleChange = time
