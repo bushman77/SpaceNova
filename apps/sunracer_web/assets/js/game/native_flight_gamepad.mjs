@@ -10,7 +10,7 @@ export function flightGamepadInput(sample) {
     pitch: shapeAxis(sample.left_y),
     roll: Number(sample.rb === true) - Number(sample.lb === true),
     throttle: shapeAxis(clamp(sample.rt, 0, 1) - clamp(sample.lt, 0, 1), 0.10, 1),
-    fire: sample.l3 === true,
+    fire: sample.r3 === true,
   }
 }
 

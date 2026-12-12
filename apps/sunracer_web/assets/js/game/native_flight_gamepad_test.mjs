@@ -37,22 +37,22 @@ test("native samples arm on neutral, fly, retain throttle, and clear on disconne
 })
 
 
-test("L3 fires only after neutral arming and stops on release, focus loss or stale input", async () => {
+test("R3 fires only after neutral arming and stops on release, focus loss or stale input", async () => {
   let time = 0, focused = true
-  let sample = {connected:true,id:"0",l3:true}
+  let sample = {connected:true,id:"0",r3:true}
   const controls = new FlightControls({now:()=>time,send:()=>{}})
   const pad = new NativeFlightGamepad({controls,read:()=>sample,focused:()=>focused,now:()=>time})
   await pad.tick(time)
   assert.equal(pad.isFiring(),false)
-  sample.l3 = false
+  sample.r3 = false
   await pad.tick(time+=30)
-  sample.l3 = true
+  sample.r3 = true
   await pad.tick(time+=30)
   assert.equal(pad.isFiring(),true)
-  sample.l3 = false
+  sample.r3 = false
   await pad.tick(time+=30)
   assert.equal(pad.isFiring(),false)
-  sample.l3 = true
+  sample.r3 = true
   await pad.tick(time+=30)
   focused = false
   pad.tick(time+=30)
@@ -60,9 +60,9 @@ test("L3 fires only after neutral arming and stops on release, focus loss or sta
   focused = true
   await pad.tick(time+=30)
   assert.equal(pad.isFiring(),false)
-  sample.l3 = false
+  sample.r3 = false
   await pad.tick(time+=30)
-  sample.l3 = true
+  sample.r3 = true
   await pad.tick(time+=30)
   assert.equal(pad.isFiring(),true)
   time += 150
@@ -71,16 +71,23 @@ test("L3 fires only after neutral arming and stops on release, focus loss or sta
   assert.equal(pad.isFiring(),false)
 })
 
-test("L3 laser hold clears on controller disconnect", async () => {
+test("R3 laser hold clears on controller disconnect", async () => {
   let time = 0
-  let sample = {connected:true,id:"0",l3:false}
+  let sample = {connected:true,id:"0",r3:false}
   const controls = new FlightControls({now:()=>time,send:()=>{}})
   const pad = new NativeFlightGamepad({controls,read:()=>sample,now:()=>time})
   await pad.tick(time)
-  sample = {...sample,l3:true}
+  sample = {...sample,r3:true}
   await pad.tick(time+=30)
   assert.equal(pad.isFiring(),true)
   sample = {connected:false}
   await pad.tick(time+=30)
   assert.equal(pad.isFiring(),false)
+})
+
+
+test("only the right stick click fires lasers", () => {
+  assert.equal(flightGamepadInput({l3:true,r3:false}).fire,false)
+  assert.equal(flightGamepadInput({l3:false,r3:true}).fire,true)
+  assert.equal(flightGamepadInput({l3:true,r3:true}).fire,true)
 })
