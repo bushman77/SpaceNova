@@ -37,7 +37,8 @@ defmodule Core.Universe.SurfaceTransit do
   @doc "Resolve the registered development route only when its endpoint is ready."
   def boarding_route(station_id) do
     with {:ok, route} <- route_from(station_id),
-         {:ok, %{status: :development_ready}} <- SurfaceRegions.fetch(route.destination_id) do
+         {:ok, %{status: :development_ready}} <- SurfaceRegions.fetch(route.destination_id),
+         :ok <- Core.World.ZoneAccess.gateway_entry() do
       {:ok, route}
     else
       {:error, _} = error -> error
