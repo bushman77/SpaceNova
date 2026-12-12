@@ -6,6 +6,8 @@ const THROTTLE_KEYS = new Set(["Equal", "Minus", "NumpadAdd", "NumpadSubtract"])
 const THROTTLE_INTERVAL_MS = 120
 // Max 40 mouse updates/second; release bypasses this cap entirely.
 export const MOUSE_COMMAND_INTERVAL_MS = 25
+const GAMEPAD_COMMAND_INTERVAL_MS = 25
+const GAMEPAD_STALE_MS = 250
 const WHEEL_THRESHOLD_PX = 80
 const WHEEL_STEP = 0.05
 const ROLL_PULSE_MS = 320
@@ -38,20 +40,25 @@ export class FlightControls {
     this.mouseMode = false
     this.mouseDirty = false
     this.lastMouseEmit = -Infinity
+    this.gamepadAxes = {yaw: 0, pitch: 0, roll: 0}
+    this.gamepadDirty = false
+    this.lastGamepadSample = -Infinity
+    this.lastGamepadEmit = -Infinity
   }
 
   axes() {
     const axis = (positive, negative) =>
       Number(this.pressed.has(positive)) - Number(this.pressed.has(negative))
     return {
-      yaw: axis("KeyD", "KeyA") || this.mouseAxes.yaw,
+      yaw: axis("KeyD", "KeyA") || this.mouseAxes.yaw || this.gamepadAxes.yaw,
       pitch: (this.pressed.has("KeyW") && this.pressed.has("KeyS")
         ? (this.lastPitchKey === "KeyS" ? -1 : 1)
-        : axis("KeyW", "KeyS")) || this.mouseAxes.pitch,
+        : axis("KeyW", "KeyS")) || this.mouseAxes.pitch || this.gamepadAxes.pitch,
       // Keyboard roll wins if Q/E is held. Ctrl+wheel provides a short pulse
       // that springs back to neutral; it never latches a permanent roll.
       roll: axis("KeyE", "KeyQ") ||
-        (this.now() < this.wheelRollUntil ? this.wheelRollDirection : 0),
+        (this.now() < this.wheelRollUntil ? this.wheelRollDirection : 0) ||
+        this.gamepadAxes.roll,
     }
   }
 
@@ -104,6 +111,40 @@ export class FlightControls {
     this.mouseAxes = {yaw: 0, pitch: 0}
     this.mouseDirty = false
     if (changed && !silent) this.emit()
+    return changed
+  }
+
+  // The local adapter must refresh snapshots even when the stick is held still.
+  setGamepadSteering({yaw = 0, pitch = 0, roll = 0} = {}) {
+    if (!this.active()) {
+      this.clearGamepadSteering({silent: true})
+      return false
+    }
+    const clamp = value => Math.max(-1, Math.min(1, Number.isFinite(value) ? value : 0))
+    const next = {yaw: clamp(yaw), pitch: clamp(pitch), roll: clamp(roll)}
+    const previous = this.gamepadAxes
+    const time = this.now()
+    this.lastGamepadSample = time
+    if (Object.keys(next).every(key => next[key] === previous[key])) return false
+    const releasing = Object.keys(next).some(key => previous[key] !== 0 &&
+      (next[key] === 0 || Math.sign(next[key]) !== Math.sign(previous[key])))
+    this.gamepadAxes = next
+    this.gamepadDirty = true
+    if (releasing || time - this.lastGamepadEmit >= GAMEPAD_COMMAND_INTERVAL_MS) {
+      this.emit()
+      this.lastGamepadEmit = time
+      this.gamepadDirty = false
+    }
+    return true
+  }
+
+  clearGamepadSteering({silent = false} = {}) {
+    const changed = Object.values(this.gamepadAxes).some(value => value !== 0) || this.gamepadDirty
+    this.gamepadAxes = {yaw: 0, pitch: 0, roll: 0}
+    this.gamepadDirty = false
+    this.lastGamepadSample = -Infinity
+    this.lastGamepadEmit = -Infinity
+    if (changed && !silent && this.active()) this.emit()
     return changed
   }
 
@@ -216,6 +257,7 @@ export class FlightControls {
       for (const code of ROTATION_KEYS) changed = this.pressed.delete(code) || changed
       this.clearWheelRoll()
       this.clearMouseSteering({silent: true})
+      changed = this.clearGamepadSteering({silent: true}) || changed
       if (changed) {
         this.lastPitchKey = null
         this.emit()
@@ -259,12 +301,14 @@ export class FlightControls {
 
   release({silent = false} = {}) {
     if (!this.pressed.size && !this.wheelRollDirection && !this.mouseMode &&
-        this.mouseAxes.yaw === 0 && this.mouseAxes.pitch === 0) return
+        this.mouseAxes.yaw === 0 && this.mouseAxes.pitch === 0 &&
+        !this.gamepadDirty && !Object.values(this.gamepadAxes).some(Boolean)) return
     this.pressed.clear()
     this.lastPitchKey = null
     this.clearWheelRoll()
     this.clearMouseSteering({silent: true})
     this.setMouseMode(false, {silent: true})
+    this.clearGamepadSteering({silent: true})
     if (!silent) this.emit()
   }
 
@@ -277,10 +321,21 @@ export class FlightControls {
     this.clearWheelRoll()
     this.clearMouseSteering({silent: true})
     this.setMouseMode(false, {silent: true})
+    this.clearGamepadSteering({silent: true})
   }
 
   heartbeat(time) {
-    if (!this.active()) return
+    if (!this.active()) {
+      this.clearGamepadSteering({silent: true})
+      return
+    }
+    if (time - this.lastGamepadSample >= GAMEPAD_STALE_MS) {
+      this.clearGamepadSteering()
+    } else if (this.gamepadDirty && time - this.lastGamepadEmit >= GAMEPAD_COMMAND_INTERVAL_MS) {
+      this.emit()
+      this.lastGamepadEmit = time
+      this.gamepadDirty = false
+    }
     if (this.mouseDirty && time - this.lastMouseEmit >= MOUSE_COMMAND_INTERVAL_MS) {
       this.emit()
       this.lastMouseEmit = time
@@ -294,7 +349,8 @@ export class FlightControls {
       this.emit()
     }
     if (!this.pressed.size && !this.wheelRollDirection &&
-        this.mouseAxes.yaw === 0 && this.mouseAxes.pitch === 0) return
+        this.mouseAxes.yaw === 0 && this.mouseAxes.pitch === 0 &&
+        !Object.values(this.gamepadAxes).some(Boolean)) return
     // =/- ramp the signed throttle while held, independent of OS key repeats.
     if (this.throttleDirection() !== 0) this.stepThrottle(this.throttleDirection(), time)
     if (time - this.lastEmit > 300) this.emit()
