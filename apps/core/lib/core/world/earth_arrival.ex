@@ -32,7 +32,9 @@ defmodule Core.World.EarthArrival do
     if surface?(station, pose), do: @region, else: station
   end
 
-  def destination(@station, "transit", "board_surface"), do: {:ok, arrival()}
+  def destination(@station, "transit", "board_surface") do
+    with :ok <- Core.World.ZoneAccess.gateway_entry(), do: {:ok, arrival()}
+  end
   def destination(@region, "return_shuttle", "return_orbit"), do: {:ok, orbital_return()}
   def destination(_, _, _), do: {:error, :surface_route_unavailable}
 end
