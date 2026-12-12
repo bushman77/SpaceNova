@@ -10,6 +10,7 @@ export function flightGamepadInput(sample) {
     pitch: shapeAxis(sample.left_y),
     roll: Number(sample.rb === true) - Number(sample.lb === true),
     throttle: shapeAxis(clamp(sample.rt, 0, 1) - clamp(sample.lt, 0, 1), 0.10, 1),
+    fire: sample.l3 === true,
   }
 }
 
@@ -21,14 +22,22 @@ export class NativeFlightGamepad {
     this.armed = false
     this.id = null
     this.generation = 0
+    this.fireHeld = false
+    this.lastSample = -Infinity
   }
 
   allowed() { return this.controls.active() && this.focused() }
+
+  isFiring() {
+    return this.armed && this.fireHeld && this.allowed() && this.now() - this.lastSample < 150
+  }
 
   suspend() {
     this.generation++
     this.armed = false
     this.id = null
+    this.fireHeld = false
+    this.lastSample = -Infinity
     this.controls.clearGamepadSteering({silent: !this.controls.active()})
   }
 
@@ -37,6 +46,7 @@ export class NativeFlightGamepad {
       this.suspend()
       return
     }
+    if (this.armed && this.now() - this.lastSample >= 150) this.suspend()
     if (this.pending || time - this.lastPoll < 25) return
     this.lastPoll = time
     const generation = this.generation
@@ -51,12 +61,14 @@ export class NativeFlightGamepad {
         this.suspend()
         this.id = sample.id
       }
+      this.lastSample = this.now()
       const input = flightGamepadInput(sample)
       // Require all flight inputs neutral after login, focus loss, menus or hotplug.
       if (!this.armed) {
         this.armed = !Object.values(input).some(Boolean)
         return
       }
+      this.fireHeld = input.fire
       this.controls.setGamepadSteering(input)
       this.controls.stepGamepadThrottle(input.throttle, this.now())
     }).catch(() => {

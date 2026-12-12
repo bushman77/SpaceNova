@@ -354,7 +354,7 @@ class SpaceClient {
       this.nativeFlightGamepad = new NativeFlightGamepad({
         controls: this.flightControls,
         read: () => window.__TAURI__.core.invoke("gamepad_snapshot"),
-        focused: () => !document.hidden && document.hasFocus() &&
+        focused: () => !this.shipWalkPose && !document.hidden && document.hasFocus() &&
           !document.activeElement?.isContentEditable &&
           !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName),
       })
@@ -2756,8 +2756,13 @@ class SpaceClient {
     this.nativeFlightGamepad?.tick(time)
     this.flightControls?.heartbeat(time)
     this.updateFlightInputStatus()
-    if (this.manualLaserPointerHeld && this.flightInputState() === "ready") {
+    // Both input sources share the world-owned weapon cooldown. Releasing one
+    // does not cancel the other; stale or unfocused gamepad input cannot fire.
+    if ((this.manualLaserPointerHeld || this.nativeFlightGamepad?.isFiring()) &&
+        !this.shipWalkPose && this.flightInputState() === "ready") {
       this.spaceLaser?.press()
+    } else {
+      this.spaceLaser?.release()
     }
     this.spaceLaser?.update(time)
     this.draw(time)

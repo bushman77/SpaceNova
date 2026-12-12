@@ -17,6 +17,7 @@ pub struct Snapshot {
     left_y: f32,
     lb: bool,
     rb: bool,
+    l3: bool,
     lt: f32,
     rt: f32,
 }
@@ -49,6 +50,7 @@ impl GamepadState {
                         left_y: pad.value(Axis::LeftStickY),
                         lb: pad.is_pressed(Button::LeftTrigger),
                         rb: pad.is_pressed(Button::RightTrigger),
+                        l3: pad.is_pressed(Button::LeftThumb),
                         lt: trigger(Button::LeftTrigger2),
                         rt: trigger(Button::RightTrigger2),
                     }

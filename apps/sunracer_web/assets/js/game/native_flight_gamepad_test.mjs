@@ -4,7 +4,7 @@ import {FlightControls} from "./flight_controls.mjs"
 import {NativeFlightGamepad, flightGamepadInput} from "./native_flight_gamepad.mjs"
 
 test("native mapping preserves analog attitude and trigger direction", () => {
-  assert.deepEqual(flightGamepadInput({left_x:0.02,left_y:-0.05}), {yaw:0,pitch:-0,roll:0,throttle:0})
+  assert.deepEqual(flightGamepadInput({left_x:0.02,left_y:-0.05}), {yaw:0,pitch:-0,roll:0,throttle:0,fire:false})
   const sample = flightGamepadInput({left_x:0.5,left_y:-1,rb:true,rt:0.6})
   assert.ok(sample.yaw > 0 && sample.yaw < 0.5)
   assert.equal(sample.pitch,-1)
@@ -34,4 +34,53 @@ test("native samples arm on neutral, fly, retain throttle, and clear on disconne
   pad.tick(time+=30)
   assert.equal(pad.armed,false)
   assert.ok(sent.length >= 2)
+})
+
+
+test("L3 fires only after neutral arming and stops on release, focus loss or stale input", async () => {
+  let time = 0, focused = true
+  let sample = {connected:true,id:"0",l3:true}
+  const controls = new FlightControls({now:()=>time,send:()=>{}})
+  const pad = new NativeFlightGamepad({controls,read:()=>sample,focused:()=>focused,now:()=>time})
+  await pad.tick(time)
+  assert.equal(pad.isFiring(),false)
+  sample.l3 = false
+  await pad.tick(time+=30)
+  sample.l3 = true
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),true)
+  sample.l3 = false
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),false)
+  sample.l3 = true
+  await pad.tick(time+=30)
+  focused = false
+  pad.tick(time+=30)
+  assert.equal(pad.isFiring(),false)
+  focused = true
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),false)
+  sample.l3 = false
+  await pad.tick(time+=30)
+  sample.l3 = true
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),true)
+  time += 150
+  assert.equal(pad.isFiring(),false)
+  await pad.tick(time)
+  assert.equal(pad.isFiring(),false)
+})
+
+test("L3 laser hold clears on controller disconnect", async () => {
+  let time = 0
+  let sample = {connected:true,id:"0",l3:false}
+  const controls = new FlightControls({now:()=>time,send:()=>{}})
+  const pad = new NativeFlightGamepad({controls,read:()=>sample,now:()=>time})
+  await pad.tick(time)
+  sample = {...sample,l3:true}
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),true)
+  sample = {connected:false}
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),false)
 })
