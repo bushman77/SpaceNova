@@ -69,7 +69,9 @@ defmodule Core.World.StationInterior do
              is_number(yaw) do
     finite?(x) and finite?(z) and finite?(yaw) and
       abs(yaw) <= 2 * @pi and valid_pitch?(Map.get(pose, :pitch, 0.0)) and
-      room_at(x, z, station_id) == name
+      room_at(x, z, station_id) == name and
+      (station_id != "sol:surface:earth:arrival_site" or not Core.World.CompiledSurface.active?() or
+         Core.World.CompiledSurface.valid?(x, z))
   end
 
   def valid_pose?(_, _), do: false
@@ -204,18 +206,22 @@ defmodule Core.World.StationInterior do
   end
 
   defp walk_speed("sol:surface:earth:arrival_site") do
-    if Core.World.SurfaceStructureLayout.human_scale?(),
+    if Core.World.CompiledSurface.active?() or Core.World.SurfaceStructureLayout.human_scale?(),
       do: @human_walk_speed,
       else: @walk_speed
   end
 
   defp walk_speed(_), do: @walk_speed
 
-  defp terrain_step?("sol:surface:earth:arrival_site", x, z, next_x, next_z, gates),
-    do:
+  defp terrain_step?("sol:surface:earth:arrival_site", x, z, next_x, next_z, gates) do
+    if Core.World.CompiledSurface.active?() do
+      Core.World.CompiledSurface.clear_step?(x, z, next_x, next_z)
+    else
       Core.World.EarthTerrain.walkable_step?(x, z, next_x, next_z) and
         Core.World.SurfaceStructureLayout.clear_step?({x, z}, {next_x, next_z}) and
         Core.World.Ai3dDoors.clear_segment?(gates, {x, z}, {next_x, next_z})
+    end
+  end
 
   defp terrain_step?(_, _, _, _, _, _), do: true
 
