@@ -28,7 +28,7 @@ async function inflateBlock(bytes,size){
     return out
   }finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
 }
-export async function readPfs(input,{inflate=inflateBlock}={}){
+export async function readPfs(input,{inflate=inflateBlock,onProgress=null}={}){
   const raw=input instanceof Uint8Array?input:new Uint8Array(input),d=view(raw)
   require(raw.length>=16&&raw.length<=MAX_ARCHIVE,"archive size outside limits")
   require(ascii(raw.subarray(4,8))==="PFS "&&word(d,8)===0x20000,"unsupported PFS header")
@@ -43,7 +43,7 @@ export async function readPfs(input,{inflate=inflateBlock}={}){
   }
   records.sort((a,b)=>a.start-b.start)
   require(records[0].start===12&&keys.has(DIRECTORY),"missing PFS filename directory")
-  const entries=new Map()
+  const entries=new Map();let processed=0,reported=0
   for(let i=0;i<records.length;i++){
     const {crc,start,size}=records[i],end=records[i+1]?.start??directory
     require(start<end,"overlapping entries")
@@ -56,6 +56,10 @@ export async function readPfs(input,{inflate=inflateBlock}={}){
       const block=await inflate(raw.subarray(cursor,cursor+compressed),expanded)
       require(block instanceof Uint8Array&&block.length===expanded,"invalid inflated block")
       data.set(block,written);written+=expanded;cursor+=compressed
+      processed+=expanded
+      if(onProgress&&(processed-reported>=512*1024||processed===total)){
+        reported=processed;await onProgress(processed,total)
+      }
     }
     require(cursor===end,"entry gap or trailing compressed bytes")
     entries.set(crc,data)
