@@ -33,3 +33,30 @@ Select the local server (127.0.0.1:4000) in the desktop launcher. Board the Eart
 ## Client-led movement for commissioned desktop zones
 
 The local desktop builds a 4 m spatial index from the verified EQG solid triangles in the central 120 m test footprint. The camera reads local movement each display frame; the legacy network snapshot interpolation is used only while the local scene is unavailable. Mouse look is local immediately. The authenticated station_walk channel accepts the compiled_pose_v1 mode only for the commissioned Earth avatar, using sequenced short swept paths, server-clock distance credit, and collision revalidation. Normal acknowledgments never reposition the local camera; rejected paths return an authoritative correction. One batch is in flight at a time; queued samples are bounded and timeout pauses movement until reconnect. This is deliberately a conservative single-level swept-box profile, not general capsule physics. The server still owns accepted multiplayer positions and all interactions. Both server and client must be restarted with the development commissioning flags above. Watch the EQG diagnostic overlay for client-led, accepted batches and correction count.
+
+## Installed desktop content (local-first client)
+
+The first required Earth content revision is `eqg:a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae`.
+The new launcher requires this archive before opening the game or signing in.
+Use **Install / repair Earth EQG** and select the original
+`assets/systems/sol/earth/zones/continental_gateway/revisions/0001/continental_gateway.eqg`.
+The native importer verifies SHA-256, copies it into the application's
+platform-specific local data directory under
+`world-assets/<sha256>/continental_gateway.eqg`, and retains the file across
+client updates. A corrupt or different source cannot replace a verified file.
+The local development staging flag is no longer needed by the new desktop
+renderer; the same installed archive is used for both the current hosted
+revision and a matching local server.
+
+Play and direct game/login startup verify the required revision. At zone
+entry, the renderer requests only the exact announced digest from local
+native IPC, verifies it again, and builds its local scene. There is no HTTP
+download fallback. The server still validates collision and multiplayer
+state. The previous v0.4.0 server delivery endpoint remains for older clients
+and the current deployment health check; it is not used by the new renderer.
+
+This first content catalog is pinned to one known Earth revision. Automatic
+distribution of authorized content packs, server-advertised startup catalogs,
+multiple zones, and retiring the legacy HTTP endpoint require follow-up work.
+Do not commit proprietary EQG archives to Git. Before distributing a content
+pack to other players, confirm the underlying asset licenses permit it.
