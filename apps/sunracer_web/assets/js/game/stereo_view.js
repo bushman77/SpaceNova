@@ -1288,6 +1288,9 @@ export class StereoSpaceView {
             samples:playback?.samples??0,
             camera:client.compiledPlayer?(client.compiledPlayer.failed?"LOCAL PAUSED":"client-led"):(playback?.target?"loading":"fallback"),
             corrections:client.compiledPlayer?.corrections??0,
+            creditWaits:client.compiledPlayer?.creditWaits??0,
+            pending:client.compiledPlayer?.pending.length??0,
+            reason:client.compiledPlayer?.lastReason??"none",
             accepted:client.compiledPlayer?.acked??0,
             transport:client.channel?.state??"unknown",
           }
@@ -1303,7 +1306,8 @@ export class StereoSpaceView {
           this.compiledTimingHud.textContent=
             "EQG diagnostics · "+stats.camera+" · "+stats.transport+" · "+stats.samples+" samples\n"+
             "FPS "+stats.fps+" | frame max "+stats.maxFrameMs+" ms | snapshot "+stats.snapshotMs+" ms | gap max "+stats.maxSnapshotGapMs+" ms\n"+
-            stats.triangles.toLocaleString()+" triangles | "+stats.drawCalls+" draw calls | "+stats.accepted+" accepted | "+stats.corrections+" corrections"
+            stats.triangles.toLocaleString()+" triangles | "+stats.drawCalls+" draw calls | "+stats.accepted+" accepted | "+stats.corrections+" corrections\n"+
+            "Credit waits "+stats.creditWaits+" | queued "+stats.pending+" | last rejection "+stats.reason
           timing.at=time;timing.frames=0;timing.max=0
           if(playback)playback.maxGap=0
         }
