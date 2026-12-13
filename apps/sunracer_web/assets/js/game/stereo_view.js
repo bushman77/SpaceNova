@@ -1,4 +1,5 @@
 import {compiledSurfaceId} from "./compiled_surface_state.mjs"
+import {smoothCompiledPose} from "./compiled_surface_camera.mjs"
 import {terrainHeight} from "./earth_terrain.mjs"
 import {SURFACE_FLOOR_Y,SURFACE_EYE_HEIGHT} from "./surface_character_scale.mjs"
 import {surfaceViewSpec, applyViewFar} from "./surface_view_distance.mjs"
@@ -1224,7 +1225,12 @@ export class StereoSpaceView {
       const targetZ = Number.isFinite(position?.z) ? position.z : 43
       const targetYaw = Number.isFinite(position?.yaw) ? position.yaw : 0
       const targetPitch = Number.isFinite(position?.pitch) ? position.pitch : 0
-      if (!this.stationViewPose) {
+      if (compiledId) {
+        this.stationViewPose = smoothCompiledPose(this.stationViewPose, {
+          x: targetX, z: targetZ, y: Number.isFinite(position?.elevation_m)?position.elevation_m:0,
+          yaw: targetYaw, pitch: targetPitch,
+        }, this.stationLastFrameAt == null ? 0 : time-this.stationLastFrameAt)
+      } else if (!this.stationViewPose) {
         this.stationViewPose = {x: targetX, z: targetZ, yaw: targetYaw, pitch: targetPitch}
       } else {
         const dt = this.stationLastFrameAt == null ? 0 :
@@ -1232,7 +1238,7 @@ export class StereoSpaceView {
         const blend = 1 - Math.exp(-dt / 75)
         // A straight interpolation can cut a corner that the authoritative
         // walking substeps correctly went around. Snap only on that case.
-        const clearCameraPath = !compiledId && (!surface || (this.hangar.ai3dCameraRects ?
+        const clearCameraPath = (!surface || (this.hangar.ai3dCameraRects ?
           gatewayCameraSegmentClear(this.hangar.ai3dCameraRects,
             this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ) &&
           gatewayCameraSegmentClear(this.hangar.ai3dDoorGates || [],
@@ -1257,9 +1263,12 @@ export class StereoSpaceView {
       const eyeY = surface && this.hangar.ai3dGatewayActive ? SURFACE_FLOOR_Y + SURFACE_EYE_HEIGHT : 2.6
       this.camera.position.set(this.stationViewPose.x, eyeY, this.stationViewPose.z)
       if (compiledId) {
-        this.camera.position.y = (Number.isFinite(position?.elevation_m)?position.elevation_m:0)+SURFACE_EYE_HEIGHT
+        this.camera.position.y = this.stationViewPose.y+SURFACE_EYE_HEIGHT
         const label=client.root?.querySelector("#starbase-current-room")
-        if(label && this.hangar.compiledStatus)label.textContent="Current area: Continental Gateway · "+this.hangar.compiledStatus
+        if(label && this.hangar.compiledStatus){
+          const title="Current area: Continental Gateway · "+this.hangar.compiledStatus
+          if(label.textContent!==title)label.textContent=title
+        }
       } else if (stationLayout(stationId) === "surface") {
         this.camera.position.y += terrainHeight(this.stationViewPose.x, this.stationViewPose.z)
       }
