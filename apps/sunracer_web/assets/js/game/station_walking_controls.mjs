@@ -9,10 +9,11 @@ export const stationAxes = held => ({
 })
 
 export class StationWalkingControls {
-  constructor({active, sendWalk, sendLook, canvas, win = window}) {
+  constructor({active, sendWalk, sendLook, canvas, immediateLook = () => false, win = window}) {
     this.active = active
     this.sendWalk = sendWalk
     this.sendLook = sendLook
+    this.immediateLook = immediateLook
     this.canvas = canvas
     this.win = win
     this.held = new Set()
@@ -52,7 +53,7 @@ export class StationWalkingControls {
       const now = this.win.performance?.now?.() ?? performance.now()
       this.pendingLook += dx * 0.0025
       this.pendingPitch -= dy * 0.0025
-      if (now - this.lastLookAt >= 40) this.flushLook(now)
+      if (this.immediateLook() || now - this.lastLookAt >= 40) this.flushLook(now)
     })
     return this
   }
@@ -134,7 +135,7 @@ export class StationWalkingControls {
     if (this.gamepadPitch) {
       if (this.lastGamepadLookAt === null) this.lastGamepadLookAt = now
       const elapsed = now - this.lastGamepadLookAt
-      if (elapsed >= 40) {
+      if (elapsed >= (this.immediateLook() ? 0 : 40)) {
         this.lastGamepadLookAt = now
         // 1.8 radians/sec at full deflection; never replay a stalled frame.
         this.sendLook({delta_yaw: 0, delta_pitch: this.gamepadPitch * Math.min(elapsed, 50) * 0.0018})
