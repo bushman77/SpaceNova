@@ -109,6 +109,13 @@ class MaterialBudgetTests(unittest.TestCase):
         self.assertGreaterEqual(budgets[1], 3850)
         self.assertTrue(all(0 < n <= counts[i] for i,n in budgets.items()))
 
+    def test_fractional_crown_minimum_rounds_up(self):
+        counts = {0: 20000, 1: 8000, 2: 2000, 3: 1000}
+        budgets = material_budgets(counts, {1}, 5501)
+        self.assertEqual(sum(budgets.values()), 5501)
+        self.assertGreaterEqual(budgets[1], 3851)
+        self.assertTrue(all(0 < n <= counts[i] for i,n in budgets.items()))
+
     def test_small_foliage_is_preserved_without_wasting_budget(self):
         counts = {0: 9000, 1: 200, 2: 10}
         budgets = material_budgets(counts, {1}, 5500)
