@@ -158,7 +158,7 @@
     style="display: none"
     class="pointer-events-none absolute bottom-36 left-1/2 z-[105] -translate-x-1/2 rounded-lg border border-emerald-300/60 bg-slate-950/90 px-4 py-2 text-center font-mono text-xs text-emerald-100 shadow-xl"
   >
-    Press <kbd class="font-bold text-white">E</kbd>
+    Press <kbd class="font-bold text-white">E</kbd><span class="station-controller-hint"> / <kbd class="font-bold text-white">R3</kbd></span>
     to speak with <span id="station-npc-prompt-name" class="text-emerald-300"></span>
   </div>
   <section
@@ -185,7 +185,7 @@
           type="button"
           class="nav-button rounded border border-emerald-700/70 px-3 py-2 text-xs"
         >
-          Close [Esc]
+          Close [Esc<span class="station-controller-hint"> / B</span>]
         </button>
       </div>
       <p
@@ -198,6 +198,7 @@
       <p class="mt-4 text-xs text-slate-500">
         Dialogue may advance quests. Payments require explicit confirmation; station services are separately authorized.
       </p>
+      <div class="station-controller-hint text-xs text-emerald-300">D-pad ↑↓ / left stick: select · A: confirm · B: close</div>
     </div>
   </section>
 

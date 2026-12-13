@@ -21,6 +21,10 @@ pub struct Snapshot {
     rb: bool,
     l3: bool,
     r3: bool,
+    a: bool,
+    b: bool,
+    dpad_up: bool,
+    dpad_down: bool,
     lt: f32,
     rt: f32,
 }
@@ -57,6 +61,10 @@ impl GamepadState {
                         rb: pad.is_pressed(Button::RightTrigger),
                         l3: pad.is_pressed(Button::LeftThumb),
                         r3: pad.is_pressed(Button::RightThumb),
+                        a: pad.is_pressed(Button::South),
+                        b: pad.is_pressed(Button::East),
+                        dpad_up: pad.is_pressed(Button::DPadUp),
+                        dpad_down: pad.is_pressed(Button::DPadDown),
                         lt: trigger(Button::LeftTrigger2),
                         rt: trigger(Button::RightTrigger2),
                     }

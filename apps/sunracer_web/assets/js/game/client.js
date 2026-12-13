@@ -38,6 +38,7 @@ import {HelmetAlignmentKeyGate} from "./helmet_alignment_keys.mjs"
 import {NavigationComputer} from "./navigation_computer.mjs"
 import {FlightControls} from "./flight_controls.mjs"
 import {NativeFlightGamepad} from "./native_flight_gamepad.mjs"
+import {StationDialogueGamepad} from "./station_dialogue_gamepad.mjs"
 import {flightInputState, FLIGHT_INPUT_LABELS} from "./flight_input_state.mjs"
 import {WorldStreamDelta} from "./world_stream_delta.mjs"
 import {BandwidthProbe, instrumentPhoenixSocket} from "./bandwidth_probe.mjs"
@@ -355,6 +356,23 @@ class SpaceClient {
       this.nativeFlightGamepad = new NativeFlightGamepad({
         controls: this.flightControls,
         walking: this.stationWalking,
+        onInteract: () => {
+          if (!this.stationWalking.active() || !this.docked || this.stationNpcBusy) return
+          const npc = this.nearbyStationNpc()
+          if (npc) this.askStationNpc(npc.id, "greeting")
+        },
+        dialogue: new StationDialogueGamepad({
+          active: () => this.docked && this.stationNpcDialogOpen &&
+            !this.navComputer?.isOpen && !this.surfaceNavigation?.atlas.isOpen &&
+            !this.outfittingPanel?.opened && !this.tradePanel?.opened &&
+            !this.inventoryPanel?.opened && !this.globalChat?.editing &&
+            this.channel?.state === "joined" &&
+            this.root.querySelector("#station-npc-dialogue")?.style.display === "flex",
+          options: () => this.root.querySelectorAll("#station-npc-options [data-station-topic]"),
+          canConfirm: () => !this.stationNpcBusy && this.nearbyStationNpc()?.id === this.stationNpcId,
+          onCancel: () => this.closeStationNpc(),
+          activeElement: () => document.activeElement,
+        }),
         flightEnabled: () => !this.shipWalkPose,
         read: () => window.__TAURI__.core.invoke("gamepad_snapshot"),
         focused: () => !document.hidden && document.hasFocus() &&

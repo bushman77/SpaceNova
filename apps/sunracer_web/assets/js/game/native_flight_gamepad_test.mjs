@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {FlightControls} from "./flight_controls.mjs"
-import {NativeFlightGamepad, flightGamepadInput, stationGamepadInput} from "./native_flight_gamepad.mjs"
+import {NativeFlightGamepad, flightGamepadInput, stationGamepadInput, dialogueGamepadInput} from "./native_flight_gamepad.mjs"
 import {StationWalkingControls} from "./station_walking_controls.mjs"
 
 test("native mapping preserves analog attitude and trigger direction", () => {
@@ -130,4 +130,42 @@ test("docking automatically switches to walking and disarms held inputs", async 
   sample = {...sample,r3:true}
   await pad.tick(time+=30)
   assert.equal(pad.isFiring(),true)
+})
+
+
+test("R3 opens dialogue only on a walking press; dialogue owns input until closed", async () => {
+  let time = 0, open = false, interactions = 0
+  let sample = {connected:true,id:"0"}
+  const moves = [], menu = []
+  const controls = new FlightControls({now:()=>time,active:()=>false,send:()=>{}})
+  const walking = new StationWalkingControls({active:()=>!open,canvas:null,win:{},sendWalk:x=>moves.push(x),sendLook:()=>{}})
+  const dialogue = {active:()=>open,reset:()=>{},input:x=>menu.push(x)}
+  const pad = new NativeFlightGamepad({controls,walking,dialogue,read:()=>sample,now:()=>time,
+    onInteract:()=>{interactions++;open=true}})
+  await pad.tick(time)
+  sample.r3 = true
+  await pad.tick(time+=30)
+  assert.equal(interactions,1)
+  await pad.tick(time+=30)
+  assert.equal(menu.length,0)
+  sample.r3 = false
+  await pad.tick(time+=30)
+  sample.dpad_down = true
+  await pad.tick(time+=30)
+  assert.equal(menu.at(-1).direction,1)
+  assert.equal(pad.isFiring(),false)
+  sample.dpad_down = false
+  sample.a = true
+  await pad.tick(time+=30)
+  assert.equal(menu.at(-1).confirm,true)
+  assert.equal(interactions,1)
+  assert.deepEqual(moves.at(-1),{forward:0,strafe:0,turn:0})
+})
+
+test("dialogue maps Gilrs upward stick and D-pad to previous choice", () => {
+  assert.equal(dialogueGamepadInput({left_y:1}).direction,-1)
+  assert.equal(dialogueGamepadInput({left_y:-1}).direction,1)
+  assert.equal(dialogueGamepadInput({dpad_up:true}).direction,-1)
+  assert.equal(dialogueGamepadInput({dpad_down:true}).direction,1)
+  assert.equal(dialogueGamepadInput({left_y:0.3}).direction,0)
 })

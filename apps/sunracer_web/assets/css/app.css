@@ -814,6 +814,12 @@ body {
 .nav-button { padding: .68rem .8rem; border: 1px solid #327089; border-radius: .5rem; background: #113049; color: #b4ebf7; font-size: .75rem; font-weight: 750; cursor: pointer; }
 .nav-button:hover:not(:disabled) { border-color: #6deaf6; background: #17465d; }
 .nav-button:focus-visible { outline: 2px solid #73edf7; outline-offset: 2px; }
+#station-npc-options [data-gamepad-selected] {
+  outline: 2px solid #6ee7b7; outline-offset: 2px;
+  background: #174d45; border-color: #6ee7b7; color: #ecfdf5;
+}
+.station-controller-hint { display: none; }
+[data-native-client="true"] .station-controller-hint { display: inline; }
 .nav-button:disabled { opacity: .35; cursor: not-allowed; }
 .nav-primary { background: #11646c; border-color: #38a6ad; color: #efffff; }
 .nav-danger { color: #ffd0c2; border-color: #8c554c; background: #432521; }
