@@ -1,0 +1,78 @@
+// Local collision for the commissioned single-level static EQG profile.
+// Same support band, slope and conservative swept-box rules as CompiledSurface.
+const CELL=4,HALF=60,RADIUS=.30,HEIGHT=1.8
+export function createLocalCollision(mesh){
+  const cells=new Map()
+  const {positions,indices,triangleFlags}=mesh
+  for(let t=0;t<triangleFlags.length;t++){
+    if(triangleFlags[t]!==65536)continue
+    const a=indices[t*3]*3,b=indices[t*3+1]*3,c=indices[t*3+2]*3
+    const ax=positions[a],ay=positions[a+1],az=positions[a+2],bx=positions[b],by=positions[b+1],bz=positions[b+2],cx=positions[c],cy=positions[c+1],cz=positions[c+2]
+    const minX=Math.min(ax,bx,cx),maxX=Math.max(ax,bx,cx),minZ=Math.min(az,bz,cz),maxZ=Math.max(az,bz,cz),minY=Math.min(ay,by,cy),maxY=Math.max(ay,by,cy)
+    if(maxX< -HALF-RADIUS||minX>HALF+RADIUS||maxZ< -HALF-RADIUS||minZ>HALF+RADIUS||maxY<-.2||minY>2)continue
+    const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az
+    const det=ux*vz-uz*vx,nx=uy*vz-uz*vy,nz=ux*vy-uy*vx
+    const support=Math.abs(det)>1e-8&&nx*nx+nz*nz<=.64*det*det
+    const tri={minX,maxX,minZ,maxZ,minY,maxY,ax,ay,az,ux,uy,uz,vx,vy,vz,det,support}
+    for(let z=Math.floor(Math.max(-HALF-RADIUS,minZ)/CELL);z<=Math.floor(Math.min(HALF+RADIUS,maxZ)/CELL);z++){
+      for(let x=Math.floor(Math.max(-HALF-RADIUS,minX)/CELL);x<=Math.floor(Math.min(HALF+RADIUS,maxX)/CELL);x++){
+        const key=x+","+z
+        let cell=cells.get(key);if(!cell){cell=[];cells.set(key,cell)}
+        cell.push(tri)
+      }
+    }
+  }
+  function ground(x,z){
+    if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>HALF||Math.abs(z)>HALF)return null
+    let best=null
+    for(const q of cells.get(Math.floor(x/CELL)+","+Math.floor(z/CELL))||[]){
+      if(!q.support||x<q.minX-1e-7||x>q.maxX+1e-7||z<q.minZ-1e-7||z>q.maxZ+1e-7)continue
+      const dx=x-q.ax,dz=z-q.az,u=(dx*q.vz-dz*q.vx)/q.det,v=(q.ux*dz-q.uz*dx)/q.det
+      const y=q.ay+u*q.uy+v*q.vy
+      if(u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001&&y>=-.2&&y<=.2&&(best===null||y>best))best=y
+    }
+    return best
+  }
+  function clear(x,z,nx,nz,y,ny){
+    const a=Math.min(x,nx)-RADIUS,b=Math.max(x,nx)+RADIUS,c=Math.min(z,nz)-RADIUS,d=Math.max(z,nz)+RADIUS
+    const low=Math.min(y,ny)+.22,high=Math.max(y,ny)+HEIGHT
+    for(let iz=Math.floor(c/CELL);iz<=Math.floor(d/CELL);iz++){
+      for(let ix=Math.floor(a/CELL);ix<=Math.floor(b/CELL);ix++){
+        for(const q of cells.get(ix+","+iz)||[]){
+          if(q.maxX>=a&&q.minX<=b&&q.maxZ>=c&&q.minZ<=d&&q.maxY>=low&&q.minY<=high)return false
+        }
+      }
+    }
+    return true
+  }
+  function step(x,z,nx,nz){
+    const y=ground(x,z),ny=ground(nx,nz)
+    return y!==null&&ny!==null&&Math.abs(ny-y)<=.20&&clear(x,z,nx,nz,y,ny)?ny:null
+  }
+  return {ground,step}
+}
+
+// Integrate each display frame using its elapsed time, never using server
+// snapshot cadence. Substeps cap displacement; slide along one clear axis.
+export function advanceLocalPose(pose,axes,seconds,world,record=()=>{}){
+  const dt=Math.max(0,Math.min(.05,seconds||0))
+  const mag=Math.max(1,Math.hypot(axes.forward,axes.strafe))
+  const yaw=wrap(pose.yaw+axes.turn*1.8*dt)
+  const dx=(Math.sin(yaw)*axes.forward+Math.cos(yaw)*axes.strafe)*3.6*dt/mag
+  const dz=(-Math.cos(yaw)*axes.forward+Math.sin(yaw)*axes.strafe)*3.6*dt/mag
+  let {x,z,y}=pose
+  if(dx!==0||dz!==0){
+    const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18))
+    for(let i=0;i<count;i++){
+      const a=dx/count,b=dz/count
+      const candidates=[[x+a,z+b]]
+      if(a!==0&&b!==0)candidates.push(...(Math.abs(a)>=Math.abs(b)?[[x+a,z],[x,z+b]]:[[x,z+b],[x+a,z]]))
+      for(const [nx,nz] of candidates){
+        const ny=world.step(x,z,nx,nz)
+        if(ny!==null){x=nx;z=nz;y=ny;record(x,z);break}
+      }
+    }
+  }
+  return {...pose,x,z,y,yaw}
+}
+export const wrap=n=>Math.atan2(Math.sin(n),Math.cos(n))
