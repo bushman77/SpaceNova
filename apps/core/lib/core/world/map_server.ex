@@ -1431,8 +1431,37 @@ defmodule Core.World.MapServer do
 
   @impl true
   def handle_info(:simulation_tick, state) do
-    new_state = state |> advance_tick() |> schedule_tick()
-    {:noreply, new_state}
+    if Core.World.CompiledSurface.active?() and
+         Enum.any?(state.station_avatars, fn {_id, pose} -> pose.room_id == "earth_surface" end) do
+      started = System.monotonic_time(:microsecond)
+      previous = Process.get(:compiled_tick_previous, started)
+      Process.put(:compiled_tick_previous, started)
+      new_state = advance_tick(state)
+      finished = System.monotonic_time(:microsecond)
+      last_log = Process.get(:compiled_tick_log, started)
+      work_ms = (finished - started) / 1000
+      gap_ms = (started - previous) / 1000
+      {max_work, max_gap} = Process.get(:compiled_tick_max, {0, 0})
+      max_work = max(max_work, work_ms)
+      max_gap = max(max_gap, gap_ms)
+
+      if finished - last_log >= 2_000_000 do
+        require Logger
+        Logger.info("EQG server timing: work_max=#{Float.round(max_work * 1.0, 1)}ms gap_max=#{Float.round(max_gap * 1.0, 1)}ms target=#{state.tick_ms}ms")
+        Process.put(:compiled_tick_log, finished)
+        Process.put(:compiled_tick_max, {0, 0})
+      else
+        Process.put(:compiled_tick_log, last_log)
+        Process.put(:compiled_tick_max, {max_work, max_gap})
+      end
+
+      {:noreply, schedule_tick(new_state)}
+    else
+      Process.delete(:compiled_tick_previous)
+      Process.delete(:compiled_tick_log)
+      Process.delete(:compiled_tick_max)
+      {:noreply, state |> advance_tick() |> schedule_tick()}
+    end
   end
 
   defp valid_manual_shot_sequence(state, session_id, entity_id, input) do
