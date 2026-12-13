@@ -14,7 +14,7 @@ import {
 // here: the pilot's authenticated room pose is replicated by MapServer, and
 // both the desktop and paired SBS viewer render the same local geometry.
 export class GreenStarbaseInterior {
-  constructor(THREE, scene, {lowPower, loadGltf = null, parseGltf = null, layout = "starbase", compiledId = null, serverOrigin = ""} = {}) {
+  constructor(THREE, scene, {lowPower, loadGltf = null, parseGltf = null, layout = "starbase", compiledId = null} = {}) {
     this.layout = layout
     this.scene = scene
     this.lowPower = typeof lowPower === "boolean" ? lowPower :
@@ -39,7 +39,7 @@ export class GreenStarbaseInterior {
     this.attendantParts = []
     this.humanScaleAttendants = false
     this.signTexts = []
-    if (this.layout === "surface" && compiledId) buildCompiledSurface(this,compiledId,serverOrigin)
+    if (this.layout === "surface" && compiledId) buildCompiledSurface(this,compiledId)
     else if (this.layout === "surface") buildEarthSurface(this)
     else if (this.layout === "refinery") buildForwardRefinery(this)
     else this.build()
