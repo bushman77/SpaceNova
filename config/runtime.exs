@@ -1,8 +1,27 @@
 import Config
 
-# Explicit local-only compiled surface test. Never enable in production.
-config :sunracer, :compiled_surface_root,
-  if(config_env() == :dev, do: System.get_env("SPACENOVA_EQG_ASSETS"), else: nil)
+# A production world is commissioned only when the deployment manager has
+# installed its immutable assets inside this specific release directory.
+compiled_surface_root =
+  case config_env() do
+    :dev ->
+      System.get_env("SPACENOVA_EQG_ASSETS")
+
+    :prod ->
+      case System.get_env("RELEASE_ROOT") do
+        root when is_binary(root) ->
+          world = Path.join(root, "compiled-world")
+          if File.exists?(world), do: world, else: nil
+
+        _ ->
+          nil
+      end
+
+    _ ->
+      nil
+  end
+
+config :sunracer, :compiled_surface_root, compiled_surface_root
 
 # Experimental scripted campaign is opt-in on the development server only.
 config :sunracer,
