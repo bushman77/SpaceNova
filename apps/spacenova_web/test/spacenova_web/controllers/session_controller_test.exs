@@ -85,18 +85,18 @@ defmodule SpaceNovaWeb.SessionControllerTest do
       })
 
     assert redirected_to(login) == ~p"/"
-    cookie = login.resp_cookies["_spacenova_remember"]
+    cookie = login.resp_cookies["_sunracer_remember"]
     assert cookie.max_age == 2_592_000
     assert cookie.http_only
     assert cookie.same_site == "Lax"
 
     remembered = fn ->
-      Plug.Test.put_req_cookie(build_conn(), "_spacenova_remember", cookie.value)
+      Plug.Test.put_req_cookie(build_conn(), "_sunracer_remember", cookie.value)
     end
 
     assert redirected_to(get(remembered.(), ~p"/login")) == ~p"/"
     logout = delete(remembered.(), ~p"/logout")
-    assert logout.resp_cookies["_spacenova_remember"].max_age == 0
+    assert logout.resp_cookies["_sunracer_remember"].max_age == 0
     assert redirected_to(get(remembered.(), ~p"/equipment")) == ~p"/login"
   end
 
@@ -115,9 +115,9 @@ defmodule SpaceNovaWeb.SessionControllerTest do
         }
       })
 
-    assert login.resp_cookies["_spacenova_remember"].max_age == 0
+    assert login.resp_cookies["_sunracer_remember"].max_age == 0
     assert redirected_to(get(build_conn(), ~p"/equipment")) == ~p"/login"
-    bad = Plug.Test.put_req_cookie(build_conn(), "_spacenova_remember", "invalid")
+    bad = Plug.Test.put_req_cookie(build_conn(), "_sunracer_remember", "invalid")
     assert redirected_to(get(bad, ~p"/equipment")) == ~p"/login"
   end
 

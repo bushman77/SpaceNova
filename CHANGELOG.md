@@ -1,3 +1,8 @@
+## 2026-12-13 — SpaceNova identity audit
+
+- Removed the one-time rename utility from the active branch and updated migration notes. Retained existing browser session and remember-cookie names, old public-origin migration and old environment-variable fallbacks for compatibility; all new project names use SpaceNova.
+- The generated vegetation attribution was updated with unchanged encoded payload and SHA-256. Owner reported 1,751 passing tests before the launcher readiness change and confirmed its 0% waiting state by screenshot. Final regression run, repository rename and production upgrade checks remain pending. No publishing or deployment performed.
+
 ## 2026-12-13 — Pre-publication launcher readiness (rename branch)
 
 - Replace Play with a zero-percent game-content progress bar while no publishing source is configured. A previously imported archive is not evidence of a published catalog.

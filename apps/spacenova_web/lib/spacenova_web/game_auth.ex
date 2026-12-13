@@ -10,7 +10,9 @@ defmodule SpaceNovaWeb.GameAuth do
   @socket_salt "game socket"
   @socket_max_age 900
   @remember_max_age 30 * 24 * 60 * 60
-  @remember_cookie "_spacenova_remember"
+  # Preserve the existing browser cookie across the project identity migration.
+  # Logout must clear the same cookie that earlier releases issued.
+  @remember_cookie "_sunracer_remember"
 
   def init(action), do: action
 
