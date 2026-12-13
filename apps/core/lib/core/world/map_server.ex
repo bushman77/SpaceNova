@@ -578,18 +578,40 @@ defmodule Core.World.MapServer do
     {:reply, result, state}
   end
 
+  def handle_call({:station_walk, session_id, entity_id, %{"mode" => "compiled_pose_v1"} = input}, _from, state) do
+    with {:ok, ship} <- parked_station_ship(state, session_id, entity_id),
+         %{room_id: "earth_surface"} = pose <- Map.get(state.station_avatars, entity_id),
+         true <- Core.World.CompiledSurface.active?() and
+                 Core.World.EarthArrival.surface?(ship.docked_station_id, pose) do
+      case Core.World.CompiledSurface.accept_path(pose, input, System.monotonic_time(:millisecond)) do
+        {:ok, next} ->
+          updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, next),
+                             station_inputs: Map.delete(state.station_inputs, entity_id)}
+          {:reply, {:ok, %{accepted: true, seq: next.compiled_seq}}, updated}
+        {:error, reason} ->
+          {:reply, {:ok, %{accepted: false, reason: reason, seq: Map.get(pose, :compiled_seq, 0),
+                           pose: with_ground_elevation(pose)}}, state}
+      end
+    else
+      _ -> {:reply, {:error, :compiled_surface_unavailable}, state}
+    end
+  end
+
   def handle_call({:station_walk, session_id, entity_id, input}, _from, state) do
     with {:ok, _ship} <- parked_station_ship(state, session_id, entity_id),
+         false <- compiled_avatar?(state, entity_id),
          {:ok, axes} <- StationInterior.controls(input) do
       updated = %{state | station_inputs: Map.put(state.station_inputs, entity_id, axes)}
       {:reply, {:ok, %{accepted: true}}, updated}
     else
+      true -> {:reply, {:error, :compiled_pose_required}, state}
       error -> {:reply, error, state}
     end
   end
 
   def handle_call({:station_look, session_id, entity_id, input}, _from, state) do
     with {:ok, _ship} <- parked_station_ship(state, session_id, entity_id),
+         false <- compiled_avatar?(state, entity_id),
          {:ok, delta} <- StationInterior.look(input) do
       pose = Map.get(state.station_avatars, entity_id, StationInterior.initial())
 
@@ -601,6 +623,7 @@ defmodule Core.World.MapServer do
 
       {:reply, {:ok, %{accepted: true}}, updated}
     else
+      true -> {:reply, {:error, :compiled_pose_required}, state}
       error -> {:reply, error, state}
     end
   end
@@ -1958,6 +1981,7 @@ defmodule Core.World.MapServer do
   defp with_ground_elevation(%{room_id: "earth_surface"} = pose),
     do:
       pose
+      |> Map.drop([:compiled_at_ms, :compiled_credit])
       |> Map.put(:elevation_m, Core.World.EarthArrival.elevation(pose))
       |> Map.put(:terrain_data_id, Core.World.EarthArrival.terrain_data_id())
 
@@ -1968,6 +1992,11 @@ defmodule Core.World.MapServer do
       %Entity{docked_station_id: station_id} -> station_id
       _ -> nil
     end
+  end
+
+  defp compiled_avatar?(state, entity_id) do
+    Core.World.CompiledSurface.active?() and
+      Core.World.EarthArrival.surface?(berth_station_id(state, entity_id), Map.get(state.station_avatars, entity_id))
   end
 
   defp advance_station_avatars(state) do
@@ -1990,7 +2019,8 @@ defmodule Core.World.MapServer do
             do: Core.World.EarthArrival.recover(pose),
             else: pose
 
-        {id, StationInterior.step(pose, input, state.tick_ms / 1_000, location, gates)}
+        if compiled_avatar?(state, id), do: {id, pose},
+          else: {id, StationInterior.step(pose, input, state.tick_ms / 1_000, location, gates)}
       end)
 
     %{state | station_avatars: poses, ai3d_doors: doors}
