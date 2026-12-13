@@ -4,6 +4,7 @@ defmodule Sunracer.Application do
   @moduledoc false
 
   use Application
+  require Logger
 
   @impl true
   def start(_type, _args) do
@@ -19,6 +20,7 @@ defmodule Sunracer.Application do
       root ->
         with {:ok, zone} <- Sunracer.World.CompiledZone.load(root, "sol", "earth", "continental_gateway", "0001"),
              :ok <- Core.World.CompiledSurface.commission(zone) do
+          Logger.info("SpaceNova compiled surface commissioned: #{Core.World.CompiledSurface.id()} (local development only)")
           :ok
         end
     end
