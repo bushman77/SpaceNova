@@ -16,17 +16,17 @@ export function surfaceCharacterFloor(x,z) {
   return SURFACE_FLOOR_Y + terrainHeight(x,z)
 }
 
-export function attendantPartPose(npc,dx,y,dz,humanScale) {
+export function attendantPartPose(npc,dx,y,dz,humanScale,compiledFloor=null) {
   if(!humanScale) return {x:npc.x+dx,y,z:npc.z+dz,scale:1}
   const scale=ATTENDANT_SCALE
   return {x:npc.x+dx*scale,
-    y:surfaceCharacterFloor(npc.x,npc.z)+(y-ATTENDANT_MIN)*scale,
+    y:(compiledFloor??surfaceCharacterFloor(npc.x,npc.z))+(y-ATTENDANT_MIN)*scale,
     z:npc.z+dz*scale,scale}
 }
 
-export function fitImportedAttendant(model,humanScale) {
+export function fitImportedAttendant(model,humanScale,compiledFloor=null) {
   const scale=humanScale ? SURFACE_CHARACTER_HEIGHT/8.5 : 1
   model.scale.setScalar(scale)
   model.position.y=humanScale ?
-    surfaceCharacterFloor(model.position.x,model.position.z) : -4.65
+    (compiledFloor??surfaceCharacterFloor(model.position.x,model.position.z)) : -4.65
 }
