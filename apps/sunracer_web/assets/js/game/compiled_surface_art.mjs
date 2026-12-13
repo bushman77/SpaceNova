@@ -1,4 +1,5 @@
 import {createEqgScene} from "./eqg_scene.mjs"
+import {unzlibSync} from "three/addons/libs/fflate.module.js"
 import {readStaticEqg} from "./eqg_archive.mjs"
 import {createLocalCollision} from "./compiled_local_collision.mjs"
 import {retainCompiledSurface} from "./compiled_surface_state.mjs"
@@ -19,6 +20,16 @@ export function compiledArchiveUrl(id, serverOrigin = "") {
 const MAX_BYTES=256*1024*1024
 const mib=n=>(n/1048576).toFixed(1)
 const nextPaint=()=>new Promise(resolve=>setTimeout(resolve,0))
+
+// The verified PFS archive consists of many independent zlib blocks (at most
+// 16 KiB compressed / 8 KiB expanded each). Use Three's bundled decoder rather
+// than constructing a WebKit DecompressionStream for every tiny block.
+export function inflateCompiledBlock(bytes,size){
+  if(bytes.length>16384||size<=0||size>8192)throw Error("Invalid EQG block bounds")
+  const decoded=unzlibSync(bytes)
+  if(decoded.length!==size)throw Error("EQG inflated block length mismatch")
+  return decoded
+}
 
 // Bound both the HTTP request and the response body. Report actual bytes
 // rather than relying on the server or proxy to supply Content-Length.
@@ -94,7 +105,7 @@ export function buildCompiledSurface(interior,id,serverOrigin=""){
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("")
     if(id!=="eqg:"+hash)throw Error("server/client archive digest mismatch")
     status("Decompressing EQG · 0%");await nextPaint()
-    const decoded=await readStaticEqg(bytes,"continental_gateway",{onProgress:async(done,total)=>{
+    const decoded=await readStaticEqg(bytes,"continental_gateway",{inflate:inflateCompiledBlock,onProgress:async(done,total)=>{
       if(controller.signal.aborted)throw Error("EQG loading cancelled")
       status("Decompressing EQG · "+Math.floor(100*done/total)+"%")
       await nextPaint()
