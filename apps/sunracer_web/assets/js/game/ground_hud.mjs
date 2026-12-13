@@ -10,8 +10,9 @@ export class GroundHud {
     this.root=root
     this.doc=root.ownerDocument
     this.active=false
-    this.walkingLayout="standard"
-    try{if(this.doc.defaultView?.localStorage.getItem("spacenova:walking-stick-layout")==="swap_horizontal")this.walkingLayout="swap_horizontal"}catch{}
+    this.walkingLayout="left_turn"
+    // Reset the earlier reversed default once; retain explicit v2 choices.
+    try{if(this.doc.defaultView?.localStorage.getItem("spacenova:walking-stick-layout:v2")==="right_turn")this.walkingLayout="right_turn"}catch{}
     this.onLayoutChange=()=>{}
     this.options={map:false,missions:false,diagnostics:false,full:false}
     this.bar=this.doc.createElement("section")
@@ -53,9 +54,9 @@ export class GroundHud {
     this.controllerPanel.className="ground-controller-panel"
     this.controllerPanel.hidden=true
     const title=this.doc.createElement("strong");title.textContent="On-foot controller"
-    const help=this.doc.createElement("p");help.textContent="Left stick: walk and strafe. Right stick: turn and look. If your controller reports the horizontal sticks backwards, select Alternate."
+    const help=this.doc.createElement("p");help.textContent="Preferred: left stick walks and turns; right stick strafes and looks up/down. Select the other layout only if you want right-stick turning."
     this.layoutButton=this.doc.createElement("button");this.layoutButton.type="button"
-    this.layoutButton.addEventListener("click",()=>this.setWalkingLayout(this.walkingLayout==="standard"?"swap_horizontal":"standard"))
+    this.layoutButton.addEventListener("click",()=>this.setWalkingLayout(this.walkingLayout==="left_turn"?"right_turn":"left_turn"))
     this.stickReadout=this.doc.createElement("p");this.stickReadout.textContent="Move either stick to test its input."
     this.controllerPanel.append(title,help,this.layoutButton,this.stickReadout)
     controller.addEventListener("click",()=>{
@@ -70,11 +71,11 @@ export class GroundHud {
     root.append(this.bar,this.help,this.controllerPanel)
   }
   updateLayoutLabel(){
-    this.layoutButton.textContent=this.walkingLayout==="standard"?"Standard · left strafe / right turn":"Alternate · swapped horizontal inputs"
+    this.layoutButton.textContent=this.walkingLayout==="left_turn"?"Left turn / right strafe (preferred)":"Left strafe / right turn"
   }
   setWalkingLayout(layout){
-    this.walkingLayout=layout==="swap_horizontal"?"swap_horizontal":"standard"
-    try{this.doc.defaultView?.localStorage.setItem("spacenova:walking-stick-layout",this.walkingLayout)}catch{}
+    this.walkingLayout=layout==="right_turn"?"right_turn":"left_turn"
+    try{this.doc.defaultView?.localStorage.setItem("spacenova:walking-stick-layout:v2",this.walkingLayout)}catch{}
     this.updateLayoutLabel()
     this.onLayoutChange()
   }
