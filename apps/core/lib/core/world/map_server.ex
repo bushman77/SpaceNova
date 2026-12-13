@@ -714,7 +714,7 @@ defmodule Core.World.MapServer do
              pose,
              Core.World.EarthArrival.location(ship.docked_station_id, pose)
            ) do
-      pose = Core.World.SurfaceStructureLayout.recover(pose)
+      pose = Core.World.EarthArrival.recover(pose)
       updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, pose)}
       {:reply, :ok, updated}
     else
@@ -1930,7 +1930,7 @@ defmodule Core.World.MapServer do
     do:
       pose
       |> Map.put(:elevation_m, Core.World.EarthArrival.elevation(pose))
-      |> Map.put(:terrain_data_id, Core.World.EarthTerrain.data_id())
+      |> Map.put(:terrain_data_id, Core.World.EarthArrival.terrain_data_id())
 
   defp with_ground_elevation(pose), do: pose
 
@@ -1942,7 +1942,7 @@ defmodule Core.World.MapServer do
   end
 
   defp advance_station_avatars(state) do
-    buildings = Core.World.SurfaceStructureLayout.current().buildings
+    buildings = if Core.World.CompiledSurface.active?(), do: [], else: Core.World.SurfaceStructureLayout.current().buildings
     surface_poses =
       for {id, pose} <- state.station_avatars,
           Core.World.EarthArrival.surface?(berth_station_id(state, id), pose),
@@ -1958,7 +1958,7 @@ defmodule Core.World.MapServer do
 
         pose =
           if location == Core.World.EarthArrival.region_id(),
-            do: Core.World.SurfaceStructureLayout.recover(pose),
+            do: Core.World.EarthArrival.recover(pose),
             else: pose
 
         {id, StationInterior.step(pose, input, state.tick_ms / 1_000, location, gates)}
@@ -3148,7 +3148,7 @@ defmodule Core.World.MapServer do
             StationAttendants.public(station_id)
         end,
       surface_structure_boxes:
-        if(candidate_station_id(state) == "sol:base:earth",
+        if(candidate_station_id(state) == "sol:base:earth" and not Core.World.CompiledSurface.active?(),
           do: Core.World.SurfaceStructureLayout.public() ++
             Core.World.Ai3dDoors.public(Core.World.SurfaceStructureLayout.current().buildings, state.ai3d_doors),
           else: []
