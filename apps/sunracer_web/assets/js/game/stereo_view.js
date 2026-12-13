@@ -1226,7 +1226,7 @@ export class StereoSpaceView {
       const targetYaw = Number.isFinite(position?.yaw) ? position.yaw : 0
       const targetPitch = Number.isFinite(position?.pitch) ? position.pitch : 0
       if (compiledId) {
-        this.stationViewPose = smoothCompiledPose(this.stationViewPose, {
+        this.stationViewPose = client.compiledPlayback?.sample(time) || smoothCompiledPose(this.stationViewPose, {
           x: targetX, z: targetZ, y: Number.isFinite(position?.elevation_m)?position.elevation_m:0,
           yaw: targetYaw, pitch: targetPitch,
         }, this.stationLastFrameAt == null ? 0 : time-this.stationLastFrameAt)
@@ -1268,6 +1268,25 @@ export class StereoSpaceView {
         if(label && this.hangar.compiledStatus){
           const title="Current area: Continental Gateway · "+this.hangar.compiledStatus
           if(label.textContent!==title)label.textContent=title
+        }
+        // Development diagnostics: distinguish snapshot cadence from RAF cadence.
+        if(!this.compiledTiming||this.compiledTiming.id!==compiledId){
+          this.compiledTiming={id:compiledId,at:time,prev:time,frames:0,max:0}
+        }
+        const timing=this.compiledTiming
+        timing.frames++;timing.max=Math.max(timing.max,time-timing.prev);timing.prev=time
+        if(time-timing.at>=2000){
+          const playback=client.compiledPlayback
+          console.info("EQG timing",{
+            fps:Math.round(timing.frames*1000/(time-timing.at)),
+            maxFrameMs:Math.round(timing.max),
+            snapshotMs:Math.round(playback?.interval??0),
+            maxSnapshotGapMs:Math.round(playback?.maxGap??0),
+            triangles:this.renderer.info.render.triangles,
+            drawCalls:this.renderer.info.render.calls
+          })
+          timing.at=time;timing.frames=0;timing.max=0
+          if(playback)playback.maxGap=0
         }
       } else if (stationLayout(stationId) === "surface") {
         this.camera.position.y += terrainHeight(this.stationViewPose.x, this.stationViewPose.z)
