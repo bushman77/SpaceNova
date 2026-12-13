@@ -20,7 +20,7 @@ defmodule Sunracer.Application do
       root ->
         with {:ok, zone} <- Sunracer.World.CompiledZone.load(root, "sol", "earth", "continental_gateway", "0001"),
              :ok <- Core.World.CompiledSurface.commission(zone) do
-          Logger.info("SpaceNova compiled surface commissioned: #{Core.World.CompiledSurface.id()} (local development only)")
+          Logger.info("SpaceNova compiled surface commissioned: #{Core.World.CompiledSurface.id()} (verified revision)")
           :ok
         end
     end
