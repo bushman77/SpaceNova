@@ -2,6 +2,7 @@
 // navigation, or transmits position/heading to the server.
 import {terrainSample, terrainCompatible, TERRAIN_COVERAGE_HALF_M} from "./earth_terrain.mjs"
 import {SurfaceAtlas, shuttleDirection} from "./surface_atlas.mjs"
+import {compiledSurfaceId} from "./compiled_surface_state.mjs"
 
 export const MAP_RADIUS_M = 1000
 const SIZE = 220
@@ -40,7 +41,9 @@ export function surfaceNavigationPose(client) {
       !terrainCompatible(pose) ||
       ![pose.x,pose.z,pose.yaw].every(Number.isFinite) ||
       Math.abs(pose.x)>TERRAIN_COVERAGE_HALF_M || Math.abs(pose.z)>TERRAIN_COVERAGE_HALF_M) return null
-  return pose
+  const id=compiledSurfaceId(pose)
+  const local=id&&client.compiledPlayer?.id===id?client.compiledPlayer.view():null
+  return local?{...pose,x:local.x,z:local.z,yaw:local.yaw}:pose
 }
 
 // A single 320x320 raster of the verified local 16 km coverage, 50 m per
@@ -86,8 +89,10 @@ export class SurfaceNavigationHud {
     this.root=root
     const doc=root.ownerDocument
     this.compass=canvas(doc,COMPASS_WIDTH,COMPASS_HEIGHT,"Surface compass")
+    this.compass.className="surface-hud-compass"
     this.compass.style.cssText+=";position:absolute;top:10%;left:50%;transform:translateX(-50%);width:min(360px,70%);z-index:95;pointer-events:none"
     this.panel=doc.createElement("section")
+    this.panel.className="surface-hud-map"
     this.panel.style.cssText="position:absolute;left:16px;top:19%;width:min(220px,34%);z-index:95;pointer-events:none;background:rgba(2,8,20,.85);border:1px solid #638e81;border-radius:6px;color:#d1fae5;font:11px monospace;padding:5px;box-sizing:content-box"
     this.map=canvas(doc,SIZE,SIZE,"North-up local surface relief map")
     this.caption=doc.createElement("div")
