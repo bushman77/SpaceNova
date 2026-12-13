@@ -2321,3 +2321,61 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 .wormhole-lab button:disabled {opacity:.45;cursor:not-allowed;}
 
 .wormhole-exit-fade {position:absolute;inset:0;background:#ffe6bd;opacity:0;pointer-events:none;z-index:2;}
+
+
+/* Compiled planetary ground mode: presentation only. Do not change controller
+   hidden/display state or saved cockpit window positions. */
+.ground-hud-bar[hidden], .ground-hud-help[hidden] { display:none!important; }
+.ground-hud-bar {
+  position:absolute; top:12px; left:16px; right:16px; z-index:96;
+  display:flex; justify-content:space-between; align-items:flex-start; gap:12px;
+  pointer-events:none; color:#e7f4ef;
+}
+.ground-hud-location, .ground-hud-actions {
+  background:rgba(5,16,24,.86); border:1px solid #71968b80; border-radius:9px;
+  box-shadow:0 2px 12px #0003; padding:8px 12px;
+}
+.ground-hud-location {display:grid; gap:2px;}
+.ground-hud-location small {font:600 10px/1.3 ui-monospace,monospace;letter-spacing:.16em;color:#b1dbce;}
+.ground-hud-location strong {font:600 15px/1.4 system-ui,sans-serif;}
+.ground-hud-actions {display:flex;gap:4px;flex-wrap:wrap;pointer-events:auto;padding:5px;}
+.ground-hud-actions button {padding:6px 9px;border-radius:5px;font:600 12px/1.4 system-ui,sans-serif;color:#e3f3ee;}
+.ground-hud-actions button:hover,.ground-hud-actions button[aria-pressed="true"] {background:#2c514e;color:#fff;}
+.ground-hud-actions button:focus-visible {outline:2px solid #a7f3d0;outline-offset:1px;}
+.ground-hud-help {
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:35;
+  font:11px/1.5 ui-monospace,monospace;color:#e1ece5;background:#06131db8;
+  border-radius:6px;padding:5px 9px;pointer-events:none;text-align:center;
+  max-width:calc(100% - 32px);
+}
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) > header,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) .cockpit-interface,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #action-hotbar,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #flight-indicators,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #cockpit-flight-input-status,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #cockpit-mouse-steering-status,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #mouse-steering-vector,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #game-controls-hint,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #planetary-view-status,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #starbase-docked-panel,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #laser-hit-confirmation {
+  display:none!important;
+}
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]):not([data-ground-missions="true"]) #story-comms,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]):not([data-ground-missions="true"]) #story-comms-resume,
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]):not([data-ground-map="true"]) .surface-hud-map,
+#game-client[data-ground-hud="true"]:not([data-ground-diagnostics="true"]) .eqg-timing-hud,
+#game-client[data-ground-hud="true"]:not([data-ground-diagnostics="true"]):not([data-ground-full="true"]) [data-bandwidth-panel] {
+  display:none!important;
+}
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) .surface-hud-compass {top:70px!important;width:min(280px,60%)!important;}
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) .surface-hud-map {top:76px!important;}
+#game-client[data-ground-hud="true"]:not([data-ground-full="true"]) #station-npc-prompt {bottom:48px!important;}
+#game-client[data-ground-hud="true"][data-ground-full="true"] .ground-hud-bar {top:82px;left:16px;right:auto;}
+#game-client[data-ground-hud="true"][data-ground-full="true"] .ground-hud-location,
+#game-client[data-ground-hud="true"][data-ground-full="true"] .ground-hud-help {display:none!important;}
+@media(max-width:760px){
+  .ground-hud-bar{flex-wrap:wrap;gap:5px;}
+  #game-client[data-ground-hud="true"]:not([data-ground-full="true"]) .surface-hud-compass {top:114px!important;}
+  #game-client[data-ground-hud="true"]:not([data-ground-full="true"]) .surface-hud-map {top:156px!important;}
+}
