@@ -1,6 +1,7 @@
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 import {compiledSurfaceId} from "./compiled_surface_state.mjs"
 import {CompiledPosePlayback} from "./compiled_surface_camera.mjs"
+import {CompiledPlayer} from "./compiled_player.mjs"
 import {terrainCompatible, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_terrain.mjs"
 import {EarthTerrainPreview} from "./earth_terrain_preview.mjs"
 import {SURFACE_VIEW_OPTIONS, readSurfaceView, saveSurfaceView} from "./surface_view_distance.mjs"
@@ -341,8 +342,10 @@ class SpaceClient {
         !this.inventoryPanel?.opened && !this.globalChat?.editing &&
         this.channel?.state === "joined",
       canvas: this.canvas,
+      immediateLook: () => Boolean(compiledSurfaceId(this.stationPosition) && this.compiledPlayer && !this.compiledPlayer.failed),
       sendWalk: input => {
         if (this.shipWalkPose) this.shipWalkAxes = input
+        else if (compiledSurfaceId(this.stationPosition)) this.compiledAxes = input
         else if (this.docked) this.channel?.push("station_walk", input)
       },
       sendLook: input => {
@@ -351,6 +354,8 @@ class SpaceClient {
           const limit = 89 * Math.PI / 180
           this.shipWalkPose.pitch = Math.max(-limit, Math.min(limit,
             (this.shipWalkPose.pitch || 0) + input.delta_pitch))
+        } else if (compiledSurfaceId(this.stationPosition)) {
+          if(this.compiledPlayer&&!this.compiledPlayer.failed)this.compiledPlayer.look(input)
         } else if (this.docked) this.channel?.push("station_look", input)
       },
     }).start()
@@ -1176,6 +1181,7 @@ class SpaceClient {
   }
 
   joined(response) {
+    this.compiledPlayer=null;this.compiledAxes=null
     // Join replies are not delivered to channel.on listeners.
     this.bandwidth.record("in", "world", "join_ack", response)
     this.mapId = response.map.map_id
@@ -2271,7 +2277,7 @@ class SpaceClient {
       if(this.compiledPlaybackId!==compiledId){this.compiledPlayback=new CompiledPosePlayback();this.compiledPlaybackId=compiledId}
       const p=this.stationPosition
       this.compiledPlayback.receive({x:p.x,z:p.z,y:p.elevation_m,yaw:p.yaw,pitch:p.pitch??0},performance.now())
-    }else{this.compiledPlayback=null;this.compiledPlaybackId=null}
+    }else{this.compiledPlayback=null;this.compiledPlaybackId=null;this.compiledPlayer=null;this.compiledAxes=null}
     if (!terrainCompatible(this.stationPosition)) this.stationWalking?.release()
     if (this.root.dataset.nativeClient === "true") {
       const anchor = this.root.querySelector("#starbase-current-room")
@@ -2335,6 +2341,33 @@ class SpaceClient {
       this.closeStationNpc({focus: false})
     }
     this.updateStationNpcPrompt()
+  }
+
+  advanceCompiledPlayer(time,dt) {
+    const pose=this.stationPosition,id=compiledSurfaceId(pose)
+    const channel=this.channel,interior=this.stereoView?.hangar
+    if(!id||!this.docked||channel?.state!=="joined"){
+      this.compiledPlayer=null;this.compiledAxes=null;return
+    }
+    const world=interior?.compiledSurfaceId===id?interior.localCollision:null
+    if(!world)return
+    if(!this.compiledPlayer||this.compiledPlayer.id!==id||this.compiledPlayer.world!==world){
+      try{this.compiledPlayer=new CompiledPlayer(pose,world,id)}
+      catch(error){console.error("Local compiled spawn:",error);return}
+    }
+    const player=this.compiledPlayer
+    if(player.failed)return
+    player.axes=this.compiledAxes||{forward:0,strafe:0,turn:0}
+    player.frame(dt,this.stationWalking?.active()===true)
+    const packet=player.packet(time)
+    if(!packet)return
+    const finish=response=>{
+      if(this.compiledPlayer!==player||this.channel!==channel)return
+      try{player.reply(packet,response)}
+      catch(error){player.failed=true;console.error("Compiled correction failed:",error)}
+    }
+    channel.push("station_walk",packet,3000)
+      .receive("ok",finish).receive("error",()=>finish(null)).receive("timeout",()=>finish(null))
   }
 
   nearbyStationNpc() {
@@ -2797,6 +2830,7 @@ class SpaceClient {
     this.nativeFlightGamepad?.tick(time)
     this.syncStationDialogueView()
     this.stationWalking?.frame(time)
+    this.advanceCompiledPlayer(time,deltaSeconds)
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)
       this.text("#ship-walk-room", cabinRoom(this.shipWalkPose.z))
