@@ -1,3 +1,4 @@
+import {compiledSurfaceId} from "./compiled_surface_state.mjs"
 import {terrainHeight} from "./earth_terrain.mjs"
 import {SURFACE_FLOOR_Y,SURFACE_EYE_HEIGHT} from "./surface_character_scale.mjs"
 import {surfaceViewSpec, applyViewFar} from "./surface_view_distance.mjs"
@@ -1179,12 +1180,14 @@ export class StereoSpaceView {
     this.interiorActive = docked
     if (docked) {
       const stationId = client.dockedStationId || client.stationPosition?.station_id || null
-      if (stationId !== this.interiorStationId) {
+      const compiledId=compiledSurfaceId(client.stationPosition)
+      const interiorKey=compiledId?stationId+"|"+compiledId:stationId
+      if (interiorKey !== this.interiorStationId) {
         this.hangar.dispose()
         this.hangar = new GreenStarbaseInterior(THREE, this.hangarScene, {
-          layout: stationLayout(stationId), loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
+          layout: stationLayout(stationId), compiledId, loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
         })
-        this.interiorStationId = stationId
+        this.interiorStationId = interiorKey
         this.stationViewPose = null
         this.stationLastFrameAt = null
         const layout = stationLayout(stationId)
@@ -1229,13 +1232,13 @@ export class StereoSpaceView {
         const blend = 1 - Math.exp(-dt / 75)
         // A straight interpolation can cut a corner that the authoritative
         // walking substeps correctly went around. Snap only on that case.
-        const clearCameraPath = !surface || (this.hangar.ai3dCameraRects ?
+        const clearCameraPath = !compiledId && (!surface || (this.hangar.ai3dCameraRects ?
           gatewayCameraSegmentClear(this.hangar.ai3dCameraRects,
             this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ) &&
           gatewayCameraSegmentClear(this.hangar.ai3dDoorGates || [],
             this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ) :
           surfaceCameraSegmentClear(client.surfaceStructureBoxes,
-            this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ))
+            this.stationViewPose.x, this.stationViewPose.z, targetX, targetZ)))
         if (!clearCameraPath) {
           this.stationViewPose.x = targetX
           this.stationViewPose.z = targetZ
@@ -1253,7 +1256,11 @@ export class StereoSpaceView {
       // AI3D buildings use actual metres; legacy interiors use the larger avatar scale.
       const eyeY = surface && this.hangar.ai3dGatewayActive ? SURFACE_FLOOR_Y + SURFACE_EYE_HEIGHT : 2.6
       this.camera.position.set(this.stationViewPose.x, eyeY, this.stationViewPose.z)
-      if (stationLayout(stationId) === "surface") {
+      if (compiledId) {
+        this.camera.position.y = (Number.isFinite(position?.elevation_m)?position.elevation_m:0)+SURFACE_EYE_HEIGHT
+        const label=client.root?.querySelector("#starbase-current-room")
+        if(label && this.hangar.compiledStatus)label.textContent="Current area: Continental Gateway · "+this.hangar.compiledStatus
+      } else if (stationLayout(stationId) === "surface") {
         this.camera.position.y += terrainHeight(this.stationViewPose.x, this.stationViewPose.z)
       }
       this.camera.up.set(0, 1, 0)
@@ -1263,6 +1270,7 @@ export class StereoSpaceView {
     } else {
       applyViewFar(this.camera)
       this.hangar.remotePilots.dispose()
+      if(this.hangar.compiledSurfaceId && this.interiorStationId!==null){this.hangar.dispose();this.interiorStationId=null}
       this.stationViewPose = null
       this.stationLastFrameAt = null
       if (this.camera.parent !== this.scene) this.scene.add(this.camera)
