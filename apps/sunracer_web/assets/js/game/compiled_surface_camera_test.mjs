@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {smoothCompiledPose} from "./compiled_surface_camera.mjs"
+import {smoothCompiledPose,CompiledPosePlayback} from "./compiled_surface_camera.mjs"
 const start={x:0,z:8,y:0,yaw:0,pitch:0}
 test("ordinary compiled movement and elevation interpolate without overshoot",()=>{
   const target={...start,x:.36,y:.052}
@@ -22,4 +22,25 @@ test("smoothing is independent of render frame rate over equal elapsed time",()=
   for(let i=0;i<10;i++)a=smoothCompiledPose(a,target,10)
   for(let i=0;i<5;i++)b=smoothCompiledPose(b,target,20)
   assert.ok(Math.abs(a.x-b.x)<1e-12);assert.ok(Math.abs(a.y-b.y)<1e-12)
+})
+
+test("timed playback keeps velocity constant over regular 300ms snapshot gaps",()=>{
+  const p=new CompiledPosePlayback()
+  p.receive(start,0)
+  p.receive({...start,x:1.08},300)
+  p.receive({...start,x:2.16},600)
+  const a=p.sample(650),b=p.sample(700),c=p.sample(750)
+  assert.ok(b.x>a.x&&c.x>b.x)
+  assert.ok(Math.abs((b.x-a.x)-(c.x-b.x))<1e-9)
+  assert.ok(p.sample(2000).x<=2.16)
+})
+test("identical updates don't repeatedly restart playback and large corrections snap",()=>{
+  const p=new CompiledPosePlayback()
+  p.receive(start,0)
+  p.receive({...start,x:.36},100)
+  p.receive({...start,x:.36},120)
+  assert.equal(p.started,100)
+  assert.equal(p.sample(300).x,.36)
+  p.receive({...start,x:30},400)
+  assert.equal(p.sample(400).x,30)
 })
