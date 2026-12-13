@@ -10,6 +10,9 @@ export class GroundHud {
     this.root=root
     this.doc=root.ownerDocument
     this.active=false
+    this.walkingLayout="standard"
+    try{if(this.doc.defaultView?.localStorage.getItem("spacenova:walking-stick-layout")==="swap_horizontal")this.walkingLayout="swap_horizontal"}catch{}
+    this.onLayoutChange=()=>{}
     this.options={map:false,missions:false,diagnostics:false,full:false}
     this.bar=this.doc.createElement("section")
     this.bar.className="ground-hud-bar"
@@ -41,12 +44,47 @@ export class GroundHud {
       }
       this.buttons.set(key,button);controls.append(button)
     }
+    const controller=this.doc.createElement("button")
+    controller.type="button";controller.textContent="Controller";controller.setAttribute("aria-expanded","false")
+    controls.append(controller)
+    this.controllerButton=controller
     this.bar.append(controls)
+    this.controllerPanel=this.doc.createElement("section")
+    this.controllerPanel.className="ground-controller-panel"
+    this.controllerPanel.hidden=true
+    const title=this.doc.createElement("strong");title.textContent="On-foot controller"
+    const help=this.doc.createElement("p");help.textContent="Left stick: walk and strafe. Right stick: turn and look. If your controller reports the horizontal sticks backwards, select Alternate."
+    this.layoutButton=this.doc.createElement("button");this.layoutButton.type="button"
+    this.layoutButton.addEventListener("click",()=>this.setWalkingLayout(this.walkingLayout==="standard"?"swap_horizontal":"standard"))
+    this.stickReadout=this.doc.createElement("p");this.stickReadout.textContent="Move either stick to test its input."
+    this.controllerPanel.append(title,help,this.layoutButton,this.stickReadout)
+    controller.addEventListener("click",()=>{
+      this.controllerPanel.hidden=!this.controllerPanel.hidden
+      controller.setAttribute("aria-expanded",String(!this.controllerPanel.hidden))
+    })
+    this.updateLayoutLabel()
     this.help=this.doc.createElement("div")
     this.help.className="ground-hud-help"
     this.help.textContent="WASD move · Click to look · Esc release mouse · E interact"
     this.help.hidden=true
-    root.append(this.bar,this.help)
+    root.append(this.bar,this.help,this.controllerPanel)
+  }
+  updateLayoutLabel(){
+    this.layoutButton.textContent=this.walkingLayout==="standard"?"Standard · left strafe / right turn":"Alternate · swapped horizontal inputs"
+  }
+  setWalkingLayout(layout){
+    this.walkingLayout=layout==="swap_horizontal"?"swap_horizontal":"standard"
+    try{this.doc.defaultView?.localStorage.setItem("spacenova:walking-stick-layout",this.walkingLayout)}catch{}
+    this.updateLayoutLabel()
+    this.onLayoutChange()
+  }
+  showStickSample(sample){
+    if(this.controllerPanel.hidden)return
+    const axis=v=>Number.isFinite(v)?v.toFixed(2):"0.00"
+    const text=sample?.connected?
+      "Left X "+axis(sample.left_x)+" | Y "+axis(sample.left_y)+"\nRight X "+axis(sample.right_x)+" | Y "+axis(sample.right_y):
+      "Controller not reporting input"
+    if(this.stickReadout.textContent!==text)this.stickReadout.textContent=text
   }
   setStatus(message){
     const value=message||""
@@ -57,7 +95,7 @@ export class GroundHud {
     const active=groundHudMode(docked,pose,displayMode)
     if(active===this.active)return
     this.active=active
-    if(!active){this.options={map:false,missions:false,diagnostics:false,full:false};this.setStatus("")}
+    if(!active){this.options={map:false,missions:false,diagnostics:false,full:false};this.setStatus("");this.controllerPanel.hidden=true;this.controllerButton.setAttribute("aria-expanded","false")}
     this.apply()
   }
   apply(){
