@@ -21,7 +21,7 @@ mix assets.build
 node clients/tauri/scripts/build-native-assets.mjs
 ```
 
-Windows: use `python` instead of `python3`. `--source-dir` defaults to `~/Downloads`; `--cache-dir` defaults to `~/.cache/sunracer/architecture-sources`. `--asset NAME` restricts a run to one archive, and `--resolution 512|1k|2k` selects the output size (1K by default; the 4K sources are kept in the cache untouched so a different resolution never needs the archives again). `--jpeg-quality` controls base-colour compression and `--data-quality` the linear maps, which default to a higher quality.
+Windows: use `python` instead of `python3`. `--source-dir` defaults to `~/Downloads`; `--cache-dir` defaults to `~/.cache/spacenova/architecture-sources`. `--asset NAME` restricts a run to one archive, and `--resolution 512|1k|2k` selects the output size (1K by default; the 4K sources are kept in the cache untouched so a different resolution never needs the archives again). `--jpeg-quality` controls base-colour compression and `--data-quality` the linear maps, which default to a higher quality.
 
 Offline, with no Blender and no archives present:
 
@@ -41,7 +41,7 @@ python3 scripts/setup_earth_architecture_materials.py --check
 
 The manifest records source page, archive SHA-256 and size, selected source filename and width, per-output SHA-256, byte size, pixel dimensions read back from the file's own header, format, colour space, triangle count and the exact conversion settings. Dimensions are verified from the written bytes so a silent export failure cannot ship a 4K map inside a 1K budget. The utility box is scaled like a material source so the GLB embeds game-sized textures, but its maps are not written out separately because they ship inside the model; its embedded images are forced to JPEG, since letting the exporter keep PNG sources as PNG produced a 6.3 MiB prop. The GLB is validated with the existing shared rules: no decoder-dependent extensions, no skins or animations, no external buffer or image URIs, everything embedded, plus a 6000 triangle and 3 MiB site-prop budget. The per-map allowance is 3 MiB at 1K and scales with area, so a deliberate 2K run is not rejected as implausible while the 24 MiB pack budget stays the real guard.
 
-`setup_earth_architecture_materials.py` re-verifies every checksum against the manifest and embeds the maps as base64 data URIs in `apps/sunracer_web/assets/js/game/earth_architecture_data.mjs`. That module is already compiled into the Phoenix, Tauri desktop and phone SBS bundles by the existing esbuild tasks, so packaging needs no new asset path and there is no runtime call to Poly Haven or any external CDN. Processed maps stay in the cache; neither the archives, the 4K sources nor the generated payload are committed. The checked-in module is `null`, which intentionally preserves the flat fallback materials.
+`setup_earth_architecture_materials.py` re-verifies every checksum against the manifest and embeds the maps as base64 data URIs in `apps/spacenova_web/assets/js/game/earth_architecture_data.mjs`. That module is already compiled into the Phoenix, Tauri desktop and phone SBS bundles by the existing esbuild tasks, so packaging needs no new asset path and there is no runtime call to Poly Haven or any external CDN. Processed maps stay in the cache; neither the archives, the 4K sources nor the generated payload are committed. The checked-in module is `null`, which intentionally preserves the flat fallback materials.
 
 ## Client surfaces
 
@@ -91,7 +91,7 @@ Executed in the editing environment: 729 JS tests pass (705 before this pass, 24
 
 Verified on the owner's machine: the full pipeline runs end to end. All four archives extract, classify and convert; Blender 4.1.1 writes every expected map; the manifest validates; the module is generated; and `mix assets.build` and the native and SBS bundles all rebuild. Draco is present in that Blender build and stayed off, as intended.
 
-Not executed anywhere yet, and required before visual acceptance: `mix format`, `mix precommit`, the Phoenix server with `SUNRACER_SCRIPTED_QUESTS=1` and `SUNRACER_EARTH_STRUCTURES=1`, actual rendering in browser, desktop and phone SBS, and measured frame time, draw calls, triangles and VRAM. No screenshots have been taken and no GPU work has been performed, so nothing is known yet about how any of this looks. The specific risks to examine, in order: banding or mottling on the normal and roughness maps, since linear float data is now written through JPEG; whether the concrete and asphalt tile at a believable slab scale at eye height and at distance; the painted designation's orientation and legibility; and z-fighting or shimmer where decal bands meet at grazing angles.
+Not executed anywhere yet, and required before visual acceptance: `mix format`, `mix precommit`, the Phoenix server with `SPACENOVA_SCRIPTED_QUESTS=1` and `SPACENOVA_EARTH_STRUCTURES=1`, actual rendering in browser, desktop and phone SBS, and measured frame time, draw calls, triangles and VRAM. No screenshots have been taken and no GPU work has been performed, so nothing is known yet about how any of this looks. The specific risks to examine, in order: banding or mottling on the normal and roughness maps, since linear float data is now written through JPEG; whether the concrete and asphalt tile at a believable slab scale at eye height and at distance; the painted designation's orientation and legibility; and z-fighting or shimmer where decal bands meet at grazing angles.
 
 ## Exterior utility panels
 
@@ -122,7 +122,7 @@ Re-run the setup script (without --check) after pulling, then rebuild the browse
 
 ## AI3D Continental Gateway local native preview
 
-From the SunRacer checkout:
+From the SpaceNova checkout:
 
     SPACENOVA_PREVIEW_PACK="$HOME/ai3d/outputs/architecture/game_packs/continental_gateway_game_v1" \
       npm run --prefix clients/tauri dev
@@ -153,8 +153,8 @@ are copied):
 
     PACK="$HOME/ai3d/outputs/architecture/game_packs/continental_gateway_game_v1"
     python3 scripts/prepare_ai3d_gateway.py "$PACK"
-    SUNRACER_SCRIPTED_QUESTS=1 SUNRACER_EARTH_STRUCTURES=1 \
-      SUNRACER_AI3D_LAYOUT="$PWD/tmp/ai3d_gateway.tsv" mix phx.server
+    SPACENOVA_SCRIPTED_QUESTS=1 SPACENOVA_EARTH_STRUCTURES=1 \
+      SPACENOVA_AI3D_LAYOUT="$PWD/tmp/ai3d_gateway.tsv" mix phx.server
 
 In another terminal:
 
@@ -177,7 +177,7 @@ runtime doors, floor-height changes, NPC scale changes, prop-level colliders,
 far LOD switching, or production release. The return shuttle attendant remains
 at the original origin rather than moving to the new decorative landing pad.
 The server layout and licensed assets remain local, and the production flag is
-disabled. Unset SUNRACER_AI3D_LAYOUT and restart to restore the old dev layout.
+disabled. Unset SPACENOVA_AI3D_LAYOUT and restart to restore the old dev layout.
 Tests added for server footprint and client digest matching; run mix precommit,
 the JS test and actual walking verification locally. Not run in editing environment.
 
@@ -210,7 +210,7 @@ at the final exported animation sample. Existing v1 TSVs remain exterior-only.
     python3 scripts/prepare_ai3d_gateway.py \
       "$HOME/ai3d/outputs/architecture/game_packs/continental_gateway_game_v1" --interiors
 
-Restart the server with SUNRACER_AI3D_LAYOUT pointing to the resulting TSV,
+Restart the server with SPACENOVA_AI3D_LAYOUT pointing to the resulting TSV,
 then rebuild/relaunch the native client with SPACENOVA_PREVIEW_PACK as before.
 Verify all entrances, furniture, wall clearance and shuttle return manually.
 No proximity-based door timing, moving-door collision, walkable floor elevation,

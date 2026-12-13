@@ -602,7 +602,7 @@ defmodule Core.WorldTest do
 
     assert near_id == near_npc.id
     assert {:ok, attack} = World.attack(session.id, context.world_options)
-    # The starter Sunracer has a Garnet laser (10), which penetrates
+    # The starter SpaceNova has a Garnet laser (10), which penetrates
     # the Dart's 60%-absorbing shields for 6 shield / 4 hull damage.
     assert attack.damage == 10
     assert attack.shield_damage == 6

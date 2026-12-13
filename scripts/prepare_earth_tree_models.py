@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build SunRacer's near-tree asset pack from the inspected local archives."""
+"""Build SpaceNova's near-tree asset pack from the inspected local archives."""
 import argparse
 import json
 from pathlib import Path
@@ -68,7 +68,7 @@ def main():
     parser.add_argument("--pine", type=Path, default=Path.home()/"Downloads"/"pine_tree_01_4k.blend.zip")
     parser.add_argument("--fir", type=Path, default=Path.home()/"Downloads"/"fir_tree_01_4k.blend.zip")
     parser.add_argument("--blender", default="blender")
-    parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"sunracer"/"tree-sources")
+    parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"spacenova"/"tree-sources")
     parser.add_argument("--texture-size", type=int, choices=(512, 1024), default=1024)
     args = parser.parse_args()
     try:

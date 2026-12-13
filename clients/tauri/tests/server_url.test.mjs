@@ -5,7 +5,7 @@ import {
   gameUrl, registrationUrl, passwordResetUrl, homeUrl, destinationUrl, initialServerOrigin
 } from "../ui/server_url.mjs"
 
-test("default launches the live SunRacer server", () => {
+test("default launches the live SpaceNova server", () => {
   assert.equal(DEFAULT_SERVER_URL, "https://spacenova.info")
   assert.equal(gameUrl(DEFAULT_SERVER_URL), "https://spacenova.info/play")
   assert.equal(registrationUrl(DEFAULT_SERVER_URL), "https://spacenova.info/register")

@@ -353,11 +353,11 @@ defmodule Core.World.FlightDynamicsTest do
 
   test "the nose points faster than the velocity vector can follow" do
     map = MapDefinition.starting_map()
-    sunracer = %{ship() | speed: 320.0, acceleration_g: 0.20}
+    spacenova = %{ship() | speed: 320.0, acceleration_g: 0.20}
 
     # Build up to top speed, then hold the nose across the vector and burn.
     {:ok, started} =
-      FlightDynamics.controls(sunracer, %{throttle: 1.0, mode: "newtonian"}, 0)
+      FlightDynamics.controls(spacenova, %{throttle: 1.0, mode: "newtonian"}, 0)
 
     fast = burn(started, map, 1..120, 0)
 
@@ -373,7 +373,7 @@ defmodule Core.World.FlightDynamicsTest do
 
     # Now measure the nose over one second, after letting its angular rate
     # reach the limit: it ramps at 95 deg/s^2, so a cold start understates it.
-    {:ok, turning} = FlightDynamics.controls(sunracer, %{yaw: 1.0, mode: "cruise"}, 0)
+    {:ok, turning} = FlightDynamics.controls(spacenova, %{yaw: 1.0, mode: "cruise"}, 0)
     spun = burn(turning, map, 1..10, 0)
     # Re-issue the control: rotation input expires after @input_expiry_ticks
     # and a stale axis correctly brakes the turn.

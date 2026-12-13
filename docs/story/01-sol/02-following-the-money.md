@@ -286,7 +286,7 @@ A committed scene is emitted once per transition; reconnect snapshots show curre
 | Faction hostility affecting transit | No new mandatory standing gate. Verify a practical route to Venus, Mercury and Green Starbase exists for a pilot at any legitimate standing, or specify a narrowly authorized recovery before release |
 | New version or rollback | Preserve the prologue, Chapter 1 and Chapter 2 evidence and receipts; do not reset active assignments; evaluate schema and release compatibility |
 
-The retry is deliberate and limited to a valid new voyage. No repeat payout. A stock Sunracer with available repairs must be sufficient against a stock Dart, and a pilot who keeps losing must be able to repair, refit and try again indefinitely without a soft lock. Verify in playtest that repeated failure is survivable and not merely theoretically recoverable.
+The retry is deliberate and limited to a valid new voyage. No repeat payout. A stock SpaceNova with available repairs must be sufficient against a stock Dart, and a pilot who keeps losing must be able to repair, refit and try again indefinitely without a soft lock. Verify in playtest that repeated failure is survivable and not merely theoretically recoverable.
 
 ## 10. Player-facing UI and capability boundaries
 
@@ -304,7 +304,7 @@ Reuse the existing station dialogue, NPC offer presentation, story HUD, radio, A
 **Named implementation dependencies.** These do not exist today and must be built or explicitly waived before this chapter can be implemented:
 
 1. **Story objectives keyed to a berth.** `obtain_refinery_log` and `accept_secure_witness` require the story engine to verify the pilot is docked at `sol:base:mercury` specifically. The berth identity exists on the server as of the 2026-12-01 station milestone, but no story objective consumes it.
-2. **Station-scoped story topics.** `Sunracer.Story.topics/2` is keyed by bare contact id, so a topic offered to `operations` would appear at any future station that also named a post `operations`. Attendant rosters and character models were made station-scoped in the station milestone; story topics were not. This chapter puts real campaign content on a forward-base post and should close that gap.
+2. **Station-scoped story topics.** `SpaceNova.Story.topics/2` is keyed by bare contact id, so a topic offered to `operations` would appear at any future station that also named a post `operations`. Attendant rosters and character models were made station-scoped in the station milestone; story topics were not. This chapter puts real campaign content on a forward-base post and should close that gap.
 3. **A progression-gated service fee.** `collect_depot_consignment` charges the pilot an access-processing fee (section 5). No existing station service deducts credits as part of a story objective, and the fee must be gated on chapter progression, settled inside the same transaction as the record, and incapable of soft-locking a pilot with no credits.
 4. **Chapter registration and selection.** Generalize chapter registration, dispatch and recovery prefilters rather than hardcoding two or three chapters; preserve all earlier rows and semantics.
 

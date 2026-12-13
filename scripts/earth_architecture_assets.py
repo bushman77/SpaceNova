@@ -43,7 +43,7 @@ ASSETS = {
 
 # Surfaces the client installer knows about, with the world size of one
 # texture repeat. Keep in step with SURFACE_TILE_M in
-# apps/sunracer_web/assets/js/game/earth_architecture_materials.mjs.
+# apps/spacenova_web/assets/js/game/earth_architecture_materials.mjs.
 SURFACE_TILE_M = {"concrete": 4.0, "asphalt": 6.0, "corrugated_iron": 2.5}
 
 # Maps the client can consume. Base colour is mandatory; the rest are optional

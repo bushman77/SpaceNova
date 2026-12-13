@@ -4,14 +4,14 @@ import {readFileSync} from "node:fs"
 // Source assertions must behave identically on Windows CRLF and Unix LF checkouts.
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n")
 const gateway = read("../src-tauri/src/helmet_gateway.rs")
-const entry = read("../../../apps/sunracer_web/assets/js/helmet_gateway.js")
-const control = read("../../../apps/sunracer_web/assets/js/game/helmet_control.mjs")
+const entry = read("../../../apps/spacenova_web/assets/js/helmet_gateway.js")
+const control = read("../../../apps/spacenova_web/assets/js/game/helmet_control.mjs")
 const config = JSON.parse(read("../src-tauri/tauri.conf.json"))
 test("local gateway packages actual headset code without activating a pilot session", () => {
   assert.match(entry, /import \{HelmetClient\}/)
   assert.match(entry, /HelmetClient\.prototype\.start/)
   assert.doesNotMatch(entry, /new HelmetClient|\.start\(\)|\bWebSocket\b/)
-  assert.match(read("../scripts/build-native-assets.mjs"), /sunracer_helmet_gateway/)
+  assert.match(read("../scripts/build-native-assets.mjs"), /spacenova_helmet_gateway/)
   assert.match(read("../scripts/stage-client.mjs"), /\["helmet_gateway\.js", "helmet_gateway\.js"\]/)
 })
 test("gateway has local-only permissions, strict HTTPS routes and an exact asset check", () => {
@@ -90,7 +90,7 @@ test("paired gateway receives the existing filtered visual world without another
 })
 
 test("local flight uses existing renderer without a server channel", () => {
-  const local = read("../../../apps/sunracer_web/assets/js/game/local_gateway_helmet.mjs")
+  const local = read("../../../apps/spacenova_web/assets/js/game/local_gateway_helmet.mjs")
   assert.match(local, /extends HelmetClient/)
   assert.match(local, /this.applyWorld\(map, \{snap\}\)/)
   assert.match(local, /this.startRendering\(\)/)
@@ -102,16 +102,16 @@ test("local flight uses existing renderer without a server channel", () => {
 })
 
 test("native SBS frames carry only projected navigation and apply it to the shared renderer", () => {
-  const desktop = read("../../../apps/sunracer_web/assets/js/game/client.js")
-  const local = read("../../../apps/sunracer_web/assets/js/game/local_gateway_helmet.mjs")
+  const desktop = read("../../../apps/spacenova_web/assets/js/game/client.js")
+  const local = read("../../../apps/spacenova_web/assets/js/game/local_gateway_helmet.mjs")
   assert.match(desktop, /navigation: projectGatewayNavigation\(this.navComputer\?\.solarNavigation\)/)
   assert.match(gateway, /fn visual_navigation\(/)
   assert.match(local, /this.navComputer.solarNavigation = projectGatewayNavigation\(view\?\.navigation\)/)
 })
 
 test("paired native gateway receives the desktop visual pose and exposes planetary diagnostics", () => {
-  const desktop = read("../../../apps/sunracer_web/assets/js/game/client.js")
-  const renderer = read("../../../apps/sunracer_web/assets/js/game/stereo_view.js")
+  const desktop = read("../../../apps/spacenova_web/assets/js/game/client.js")
+  const renderer = read("../../../apps/spacenova_web/assets/js/game/stereo_view.js")
   assert.match(desktop, /!\(this\.helmet\?\.status\?\.rendering \|\| this\.helmet\?\.gatewayPaired\)/)
   assert.match(renderer, /PLANET METADATA MISSING/)
   assert.match(renderer, /getWorldDirection\(new THREE\.Vector3\(\)\)/)

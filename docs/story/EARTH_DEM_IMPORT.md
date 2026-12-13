@@ -17,18 +17,18 @@ Recommended: use [the developer Earth setup workflow](../../README.md#earth-terr
 
 Stop Phoenix and Tauri before changing the terrain inputs.
 
-    cd ~/SunRacer
-    python3 -m venv ~/.venvs/sunracer-terrain
-    ~/.venvs/sunracer-terrain/bin/python -m pip install numpy rasterio
+    cd ~/SpaceNova
+    python3 -m venv ~/.venvs/spacenova-terrain
+    ~/.venvs/spacenova-terrain/bin/python -m pip install numpy rasterio
     # Read and accept the linked Copernicus license before using this flag.
-    ~/.venvs/sunracer-terrain/bin/python scripts/import_earth_dem.py --accept-license
+    ~/.venvs/spacenova-terrain/bin/python scripts/import_earth_dem.py --accept-license
     mix test
-    npm test --prefix apps/sunracer_web/assets
+    npm test --prefix apps/spacenova_web/assets
     mix precommit
 
 If the network blocks downloads, acquire the four named GeoTIFFs using
 the public URLs listed by the importer and save them in
-~/.cache/sunracer/copernicus-dem (or use --source-dir PATH), then run with
+~/.cache/spacenova/copernicus-dem (or use --source-dir PATH), then run with
 --offline and --accept-license. No credential or TLS bypass is required.
 
 The importer mosaics the four source tiles, crops with padding, reprojects
@@ -40,7 +40,7 @@ This is resampled 30 m source data, not 10 m measured detail.
 
 Two tracked build inputs are replaced together (each file individually
 atomically): apps/core/priv/terrain/earth_arrival.b64 and
-apps/sunracer_web/assets/js/game/earth_dem_data.mjs. Treat the generated
+apps/spacenova_web/assets/js/game/earth_dem_data.mjs. Treat the generated
 pair as local data until explicitly reviewing redistribution and committing
 both files. Restart/recompile Phoenix and rebuild the native client from
 the same inputs. The client checks the server's terrain fingerprint and

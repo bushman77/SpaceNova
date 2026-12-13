@@ -14,7 +14,7 @@ import sys
 from setup_earth_materials import atomic_write
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "apps/sunracer_web/assets/js/game/earth_tree_models_data.mjs"
+OUTPUT = ROOT / "apps/spacenova_web/assets/js/game/earth_tree_models_data.mjs"
 MAX_BYTES = 8 * 1024 * 1024
 MAX_TRIANGLES = 15000
 # Built into Three.js GLTFLoader without extra decoders.

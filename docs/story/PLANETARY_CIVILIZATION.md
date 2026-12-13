@@ -1,4 +1,4 @@
-# SunRacer — Planetary civilization
+# SpaceNova — Planetary civilization
 
 **Revision:** 0.1 · 2026-12-04
 **Status:** Owner agreed to integrate planetary civilization into the SOL narrative and requested repository documentation changes. Detailed settlement names, roster, placement and mechanics below are design proposals; no runtime activation or production commissioning.

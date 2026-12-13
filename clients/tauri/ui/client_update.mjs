@@ -7,7 +7,7 @@ export function bindClientUpdate(button, status, getInvoke) {
     status.hidden = false
     const invoke = getInvoke()
     if (typeof invoke !== "function") {
-      status.textContent = "Client updates require the installed SunRacer desktop app."
+      status.textContent = "Client updates require the installed SpaceNova desktop app."
       return
     }
     button.disabled = true

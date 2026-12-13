@@ -63,7 +63,7 @@ The rendered shuttle pad is 84 × 84 m, extending to X/Z ±42 m. The earlier sur
 
 ## Development commissioning — 2026-12-04
 
-Owner verified the revised geometry with imported DEM and 718 passing Elixir tests. A private development-only opt-in (`SUNRACER_EARTH_STRUCTURES=1`) builds surveyed structures at Core startup. Existing walking substeps use the same wall rectangles emitted as public render boxes; overhead roofs are visual only. The closed depot cannot be occupied on saved-position recovery; invalid legacy wall/depot positions return to the existing arrival pad without changing the parked ship. Public buildings remain unfurnished. Matching current desktop and SBS client builds are required before enabling; older clients may not render the walls. No production activation or story advancement. Tests authored, actual runtime and manual validation pending.
+Owner verified the revised geometry with imported DEM and 718 passing Elixir tests. A private development-only opt-in (`SPACENOVA_EARTH_STRUCTURES=1`) builds surveyed structures at Core startup. Existing walking substeps use the same wall rectangles emitted as public render boxes; overhead roofs are visual only. The closed depot cannot be occupied on saved-position recovery; invalid legacy wall/depot positions return to the existing arrival pad without changing the parked ship. Public buildings remain unfurnished. Matching current desktop and SBS client builds are required before enabling; older clients may not render the walls. No production activation or story advancement. Tests authored, actual runtime and manual validation pending.
 
 ## Scale correction and collision follow-up — 2026-12-04
 

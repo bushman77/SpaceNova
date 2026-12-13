@@ -4,10 +4,10 @@ on:
   push:
     branches: [story_line]
     paths:
-      - "apps/sunracer_web/assets/js/game/client.js"
-      - "apps/sunracer_web/assets/js/game/helmet_client.mjs"
-      - "apps/sunracer_web/assets/js/game/local_visual_pose*.mjs"
-      - "apps/sunracer_web/assets/js/game/sbs_relay_world*.mjs"
+      - "apps/spacenova_web/assets/js/game/client.js"
+      - "apps/spacenova_web/assets/js/game/helmet_client.mjs"
+      - "apps/spacenova_web/assets/js/game/local_visual_pose*.mjs"
+      - "apps/spacenova_web/assets/js/game/sbs_relay_world*.mjs"
       - "clients/tauri/src-tauri/src/sbs_relay_probe.rs"
       - ".github/workflows/sbs-visual-pose-tests.yml"
   workflow_dispatch:
@@ -25,8 +25,8 @@ jobs:
           node-version: "22"
       - name: Check relay/phone JS
         run: |
-          node --check apps/sunracer_web/assets/js/game/client.js
-          node --check apps/sunracer_web/assets/js/game/helmet_client.mjs
+          node --check apps/spacenova_web/assets/js/game/client.js
+          node --check apps/spacenova_web/assets/js/game/helmet_client.mjs
           node --test \
-            apps/sunracer_web/assets/js/game/local_visual_pose_test.mjs \
-            apps/sunracer_web/assets/js/game/sbs_relay_world_test.mjs
+            apps/spacenova_web/assets/js/game/local_visual_pose_test.mjs \
+            apps/spacenova_web/assets/js/game/sbs_relay_world_test.mjs

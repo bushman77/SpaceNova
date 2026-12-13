@@ -241,7 +241,7 @@ defmodule Core.World.ForwardBaseDockingTest do
     assert radius == 600.0
   end
 
-  # Sunracer.PilotLocation refuses to save or restore any planetary pose that
+  # SpaceNova.PilotLocation refuses to save or restore any planetary pose that
   # StationSafety reports as inside a station hull (clearance <= 0). A berth
   # resting exactly on the collision boundary would therefore be dropped on
   # logout, so the berth radius has to leave real clearance. That module

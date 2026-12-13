@@ -196,7 +196,7 @@ Earth is the required destination of the intercept voyage; do not introduce a se
 
 ### Scoped encounter: Breaker-09
 
-Proposed script `leaked_routes_intercept`, class Dart, affiliation existing `independent_raiders`. Use the current Dart class baseline; surrender threshold proposed at 50% hull, matching the proven prologue pattern. No new weapon or equipment required. The actual difficulty and balance require stock-Sunracer playtesting before acceptance.
+Proposed script `leaked_routes_intercept`, class Dart, affiliation existing `independent_raiders`. Use the current Dart class baseline; surrender threshold proposed at 50% hull, matching the proven prologue pattern. No new weapon or equipment required. The actual difficulty and balance require stock-SpaceNova playtesting before acceptance.
 
 - Stage only for the pilot with an active M3 and no committed intercept result, while cruising an authoritative Venus-to-Earth voyage at or beyond 12% progress, with no pending or active tactical encounter. The origin must be verified by Navigation's voyage state or a durable server-owned departure binding, not a client assertion or merely the current destination.
 - Reuse private story contact overlay, encounter hold, tactical controls and authoritative settlement. Script selection, contact and attempt identity are server-owned, distinct from First Run. Preserve the shared Vesper-02 schedule and all other pilots' traffic.
@@ -266,7 +266,7 @@ Step 1 may be derived from a completed prologue until first acceptance; no requi
 
 Use a new chapter key (proposed `sol.leaked_routes`) and revision 1 marker, not reuse `prologue`. Keep step flags, accepted assignment, evidence, receipts and attempt metadata under the existing story transaction boundary as appropriate. Existing progress constraint 1–10 can accommodate this proposed mapping; no migration is authorized in advance. Reward uniqueness and atomic progress/credit settlement are mandatory, including concurrent retries. All three acceptance operations must revalidate contact/offer and current state under the relevant authority.
 
-The existing `Sunracer.Story` progress, public state, topics, events, scenes, `World.recover_story_encounter` and `WorldChannel` prefilters are prologue-specific. Extend minimally to select and dispatch the active chapter, preserve the First Run completion snapshot/receipt, expose correct mission topics, and avoid interpreting a Chapter 1 step 6 as a lost prologue rescue. If a new revision requires different persistence, review and test a compatible migration. Avoid a generic quest engine.
+The existing `SpaceNova.Story` progress, public state, topics, events, scenes, `World.recover_story_encounter` and `WorldChannel` prefilters are prologue-specific. Extend minimally to select and dispatch the active chapter, preserve the First Run completion snapshot/receipt, expose correct mission topics, and avoid interpreting a Chapter 1 step 6 as a lost prologue rescue. If a new revision requires different persistence, review and test a compatible migration. Avoid a generic quest engine.
 
 A committed scene is emitted once for the relevant transition; repeated reads and reconnect snapshots must not replay completion as a new event. A stage notification depends on actual server staging, not merely an intention to stage. If the objective is paused, do not stage new threats. Proposed behavior: optional main-story pause/resume outside active tactical encounters; while paused normal services remain available and durable records persist. Reject pause during a live tactical encounter or require ordinary settlement first. No abandonment/reset of accepted assignments in this chapter. Reassess pause implementation if it requires changes outside the reviewed mission scope; leaving an offer unaccepted is always supported.
 
@@ -325,7 +325,7 @@ No new GLBs, planetary interiors, live wormhole transport, faction systems, gene
 3. Accept Distribution List, speak to Eno and Tarek in either order, report to Juno; verify 200-credit receipt.
 4. Accept Follow the Copy. Try Nadia before Ross, verify no advance. Fly Earth, speak to Ross; fly Venus and obtain audit; verify 400-credit receipt.
 5. Decline and later accept Nadia's return assignment. Fly Venus to Earth. Verify Breaker-09 stage and scope with a second pilot if available.
-6. Test at least one failure and recovery using a fresh valid voyage. Verify a successful settlement with a stock Sunracer; check both surrender/victory paths through automated tests and manual runs as practical.
+6. Test at least one failure and recovery using a fresh valid voyage. Verify a successful settlement with a stock SpaceNova; check both surrender/victory paths through automated tests and manual runs as practical.
 7. Return to Green Starbase; dock, walk to Juno, deliver audit. Verify 600-credit receipt and Chapter 1 complete.
 8. Reconnect, revisit earlier contacts and inspect mission state: no lost records, double reward or shared NPC relocation. Confirm Alpha Centauri remains locked and Chapter 2 is not live.
 9. Record actual playthrough results, combat balance and any friction. Review before proceeding to Following the Money.

@@ -1,4 +1,4 @@
-# SunRacer — Orbital forward bases and planetary transit
+# SpaceNova — Orbital forward bases and planetary transit
 
 **Revision:** 0.2 · 2026-12-03  
 **Status:** Owner-approved direction: dock personal ships at orbital forward mining bases, take a dedicated taxi to accessible planetary surfaces, and retain fatal personal-ship planetary collision. Detailed mechanics below are proposed. Earth selected as first surface gateway by owner on 2026-12-03. Earth berth and read-only transit desk implemented in code; no surface region or actual passenger transfer activated.
@@ -15,7 +15,7 @@ Current source contracts:
 - Core.Universe.Stations defines canonical forward base identities, with Mercury and Earth berths open among planetary forward bases. Other bases retain their collision hulls.
 - Core.World.ForwardBaseDocking defines the server-side berth envelope, safe stationary hold and outward release pose. Core.World.MapServer uses a five-second automatic docking hold.
 - Core.World.PlanetaryCollision.resolve/3 applies fatal swept sphere intersection to personal ship movement regardless of shields; MapServer applies it after manual thrust or autopilot movement. Existing warnings, station impact damage, destruction and respawn behavior stay intact.
-- Sunracer.World checkpoints docking state. Mercury currently has operations attendant Orin Dask and shared interior geometry but no ordinary repair/trade/outfitting authority. A taxi desk is a new, independent service, not a broad grant of Green Starbase services.
+- SpaceNova.World checkpoints docking state. Mercury currently has operations attendant Orin Dask and shared interior geometry but no ordinary repair/trade/outfitting authority. A taxi desk is a new, independent service, not a broad grant of Green Starbase services.
 
 Do not change planetary radii, collision precedence, damage, safe berth geometry, launch direction or existing campaign travel clearance. Do not insert a taxi as an immune ordinary flight entity or toggle a collision exemption on a personal spacecraft. An initial taxi is an abstract, server-authorized passenger transport between two approved endpoints. Any descent cinematic is presentation only, not a physics shortcut or client authorization.
 

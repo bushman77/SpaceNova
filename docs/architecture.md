@@ -2,31 +2,31 @@
 
 ## Public networking
 
-Production targets `https://spacenova.info` via Caddy HTTPS on 443 and private Phoenix HTTP on 127.0.0.1:4000. `PHX_HOST` remains configurable; WebSocket origin checks use the configured endpoint host. Native Tauri origins and local development remain separate. DNS and TLS must be verified before the production hostname and client release are switched; see [release procedure](sunracer-release.md).
+Production targets `https://spacenova.info` via Caddy HTTPS on 443 and private Phoenix HTTP on 127.0.0.1:4000. `PHX_HOST` remains configurable; WebSocket origin checks use the configured endpoint host. Native Tauri origins and local development remain separate. DNS and TLS must be verified before the production hostname and client release are switched; see [release procedure](spacenova-release.md).
 
 ## Umbrella boundaries
 
 - `apps/core` owns configurable game-data catalogs, pure stat, movement,
   combat, and NPC decision mechanics, player sessions, and the supervised OTP
   world runtime. It has no Phoenix, Ecto, or PostgreSQL dependency.
-- `apps/sunracer` owns PostgreSQL persistence and the account, fleet,
+- `apps/spacenova` owns PostgreSQL persistence and the account, fleet,
   inventory, loadout, preference, and title domains. It adapts persisted
   loadouts into pure core stats and delivers core events through Phoenix
   PubSub.
-- `apps/sunracer_web` owns browser-session authentication, the authenticated
+- `apps/spacenova_web` owns browser-session authentication, the authenticated
   game socket and world channel, HTTP routes, and the Canvas 2D client. It
   translates browser intentions and Core events without owning simulation
   mechanics.
 
-`Sunracer.Application` starts the repository, DNS discovery, Phoenix PubSub,
+`SpaceNova.Application` starts the repository, DNS discovery, Phoenix PubSub,
 and then `Core.World.Supervisor`. The world supervisor owns its Registry,
 session manager, and configured map processes as one ephemeral consistency
-boundary. `SunracerWeb.Application` separately supervises web telemetry and
+boundary. `SpaceNovaWeb.Application` separately supervises web telemetry and
 the endpoint.
 
 ## Persistent player-state invariants
 
-1. `Sunracer.Accounts.register_account/1` accepts only username, email, pilot
+1. `SpaceNova.Accounts.register_account/1` accepts only username, email, pilot
    name, and password. Currency, progression, faction, verification, session,
    and active-ship values are server controlled.
 2. Registration inserts the account, one starter ship, both loadout
@@ -128,7 +128,7 @@ the endpoint.
     previous lock even though its catalog spawn-slot ID is stable.
 11. Core emits transport-neutral movement, NPC-state, targeting, engagement,
     laser, damage, destruction, respawn, and world-state events.
-    `Sunracer.World.PubSub` publishes them on `world:<map-id>` topics.
+    `SpaceNova.World.PubSub` publishes them on `world:<map-id>` topics.
 
 ## SOL tactical merchant invariants
 
@@ -225,7 +225,7 @@ the endpoint.
    separate pointer-navigation surfaces and share no local movement state.
 4. Layout payload version 1 stores only finite window coordinates, minimap
    width, visibility, collapsed state, and HUD lock state under
-   `sunracer:cockpit-layout:v1:player:<numeric-player-id>`. Authentication
+   `spacenova:cockpit-layout:v1:player:<numeric-player-id>`. Authentication
    tokens and world state are never persisted. Parse, schema, quota, and
    storage-access failures fall back without interrupting gameplay. Payloads
    created before minimap sizing retain their existing fields and receive the
@@ -257,11 +257,11 @@ the endpoint.
 
 ## Build and release artifact boundaries
 
-1. `apps/sunracer_web/assets/` is the Phoenix browser source package. Its
+1. `apps/spacenova_web/assets/` is the Phoenix browser source package. Its
    `package.json` and `package-lock.json`, CSS, JavaScript, tests, and vendored
    source modules are tracked; `node_modules/` and accidental root-level
    command-token files are ignored.
-2. Undigested files in `apps/sunracer_web/priv/static/` are deployable source
+2. Undigested files in `apps/spacenova_web/priv/static/` are deployable source
    inputs. Original game SVG artwork, the favicon, and `robots.txt` stay under
    source control. `mix assets.build` writes compiled CSS/JavaScript under the
    ignored `priv/static/assets/` directory.
@@ -355,25 +355,25 @@ rewards or consumable ammunition remain deferred.
 
 ## Unified release packaging (2026-11-06)
 
-The umbrella root `mix.exs` is the sole public release-version source. The Linux release manager at `scripts/sunracer` triggers an exact-`sbs`-commit GitHub Actions pipeline; platform-specific Tauri/Cargo/npm version fields are generated in ephemeral CI workspaces. All GitHub release filenames are stable and version-free, while tags and internal OS package metadata remain properly versioned.
+The umbrella root `mix.exs` is the sole public release-version source. The Linux release manager at `scripts/spacenova` triggers an exact-`sbs`-commit GitHub Actions pipeline; platform-specific Tauri/Cargo/npm version fields are generated in ephemeral CI workspaces. All GitHub release filenames are stable and version-free, while tags and internal OS package metadata remain properly versioned.
 
-Release CI gates full Elixir, browser JavaScript and Tauri tests, builds the Ubuntu 24.04 x86_64 `space_mmo` OTP release after asset digestion, exercises a temporary database migration and HTTPS startup, and packages Linux/Windows Tauri installers. The publish job validates installer signatures, creates `SHA256SUMS` and `latest.json`, and publishes all assets together via a draft release. Signing credentials remain in GitHub Actions secrets. EC2 deployment is deliberately independent of release publication; Android SBS remains a server-served viewer. See `docs/sunracer-release.md`.
+Release CI gates full Elixir, browser JavaScript and Tauri tests, builds the Ubuntu 24.04 x86_64 `space_mmo` OTP release after asset digestion, exercises a temporary database migration and HTTPS startup, and packages Linux/Windows Tauri installers. The publish job validates installer signatures, creates `SHA256SUMS` and `latest.json`, and publishes all assets together via a draft release. Signing credentials remain in GitHub Actions secrets. EC2 deployment is deliberately independent of release publication; Android SBS remains a server-served viewer. See `docs/spacenova-release.md`.
 
 Validation status: helper commands were reviewed; full CI signing, release publication and real-device verification are pending.
 
 ### Local server diagnostic isolation (2026-11-06)
 
-The `scripts/sunracer server` diagnostic builds `git archive HEAD` in a temporary isolated workspace. It fetches production dependencies and digests assets there, avoiding the live checkout and ignored local development TLS keys. Official server artifacts remain CI-built on Ubuntu 24.04, with production secrets injected only at deployment.
+The `scripts/spacenova server` diagnostic builds `git archive HEAD` in a temporary isolated workspace. It fetches production dependencies and digests assets there, avoiding the live checkout and ignored local development TLS keys. Official server artifacts remain CI-built on Ubuntu 24.04, with production secrets injected only at deployment.
 
 ### Production network topology reconciliation (2026-11-06)
 
-EC2's current public endpoint is Caddy TLS on 443 forwarding to the private Phoenix HTTP socket at 127.0.0.1:4000. `SUNRACER_PROXY_MODE=true` selects this mode at runtime while preserving direct TLS on port 4000 as an explicitly configured alternative. Phoenix's production SSL plug rewrites Caddy's trusted forwarded scheme to prevent proxy redirect loops and retain HSTS. The launcher defaults to the correct public origin without `:4000`, while preserving local development on loopback port 4000. See `docs/sunracer-port-4000.md`.
+EC2's current public endpoint is Caddy TLS on 443 forwarding to the private Phoenix HTTP socket at 127.0.0.1:4000. `SPACENOVA_PROXY_MODE=true` selects this mode at runtime while preserving direct TLS on port 4000 as an explicitly configured alternative. Phoenix's production SSL plug rewrites Caddy's trusted forwarded scheme to prevent proxy redirect loops and retain HSTS. The launcher defaults to the correct public origin without `:4000`, while preserving local development on loopback port 4000. See `docs/spacenova-port-4000.md`.
 
 ### Public SpaceNova title screen
 
 `PageController.home/2` renders a public HEEx title screen with scoped CSS in `assets/css/spacenova-home.css`. It uses existing browser authentication routes and does not alter the authoritative game or native transport. The approved static WebP belongs at `priv/static/images/landing/spacenova-space.webp`; the existing SVG is a fallback until the artwork is installed. Asset deployment and browser checks are pending.
 
-The public title screen now uses `SunracerWeb.TitleSettings.menu/1`, an auto-dismiss native HTML popover with intrinsic width and translucent styling. Its browser network diagnostics use a same-origin HTTP GET only on demand, with a five-second timeout. They do not measure gameplay transport or change system proxy settings. The native Tauri launcher remains responsible for its own persisted proxy configuration. Manual browser checks and the full local test/build gate are pending.
+The public title screen now uses `SpaceNovaWeb.TitleSettings.menu/1`, an auto-dismiss native HTML popover with intrinsic width and translucent styling. Its browser network diagnostics use a same-origin HTTP GET only on demand, with a five-second timeout. They do not measure gameplay transport or change system proxy settings. The native Tauri launcher remains responsible for its own persisted proxy configuration. Manual browser checks and the full local test/build gate are pending.
 
 The installed Tauri launcher now exposes its original native proxy controls through a top-left settings disclosure. It reads and saves the same local network.json via existing validated commands and restarts to apply the proxy. No remote Phoenix page receives native networking capability. The menu is accessible even when the selected game server cannot be reached. Native rebuild and manual verification remain pending.
 
@@ -439,7 +439,7 @@ The existing server-owned SOL environmental profile is unchanged. The shared des
 
 ## Public account theme
 
-`SunracerWeb.Layouts.auth/1` provides the common SpaceNova account view shell for login, registration, verification, resend and password recovery. It uses the title screen's existing artwork, CSS palette and wordmark, while each view retains its own form and route. Public branding is independent of internal OTP application and deployment names. Controller markup tests cover the common shell and protected token pages; visual acceptance and full compilation remain pending.
+`SpaceNovaWeb.Layouts.auth/1` provides the common SpaceNova account view shell for login, registration, verification, resend and password recovery. It uses the title screen's existing artwork, CSS palette and wordmark, while each view retains its own form and route. Public branding is independent of internal OTP application and deployment names. Controller markup tests cover the common shell and protected token pages; visual acceptance and full compilation remain pending.
 
 ## 2026-11-26 — Cockpit computer and tactical decisions
 
@@ -463,7 +463,7 @@ The existing server-owned SOL environmental profile is unchanged. The shared des
 
 ## 2026-11-26 — Galactic Atlas artwork
 
-- Replaced schematic spiral strokes with a local, photographic-style galaxy art layer inside the interactive SVG. Guide rings, system marker coordinates, labels, selection and zoom remain independent of the image. The approved mockup's clean artwork derivative is supplied separately as `spacenova-galaxy-assets.zip`; extract at repository root and commit `apps/sunracer_web/priv/static/images/game/galaxy/milky-way.webp` before publishing a release. Existing native staging recursively copies game images. A missing asset displays a visible warning without disabling marker interaction. No live travel or catalogue changes. Focused renderer test added; native visual acceptance pending.
+- Replaced schematic spiral strokes with a local, photographic-style galaxy art layer inside the interactive SVG. Guide rings, system marker coordinates, labels, selection and zoom remain independent of the image. The approved mockup's clean artwork derivative is supplied separately as `spacenova-galaxy-assets.zip`; extract at repository root and commit `apps/spacenova_web/priv/static/images/game/galaxy/milky-way.webp` before publishing a release. Existing native staging recursively copies game images. A missing asset displays a visible warning without disabling marker interaction. No live travel or catalogue changes. Focused renderer test added; native visual acceptance pending.
 
 ## 2026-11-26 — Sequential galactic campaign road
 
@@ -475,7 +475,7 @@ The existing server-owned SOL environmental profile is unchanged. The shared des
 
 ## 2026-11-26 — v0.3.8 release compiler gate
 
-- Corrected consecutive `@doc` attributes in `Sunracer.World` by moving the existing story-event documentation to `story_event/2`. No executable code changed. Release, communications and EC2 package jobs failed at `mix compile --warnings-as-errors` on 8f77b40; fresh CI validation pending. Keep the strict compiler gate and retry the existing v0.3.8 version, not a new patch bump.
+- Corrected consecutive `@doc` attributes in `SpaceNova.World` by moving the existing story-event documentation to `story_event/2`. No executable code changed. Release, communications and EC2 package jobs failed at `mix compile --warnings-as-errors` on 8f77b40; fresh CI validation pending. Keep the strict compiler gate and retry the existing v0.3.8 version, not a new patch bump.
 
 ## 2026-11-26 — SOL / Alpha Centauri wormhole flight lab
 
@@ -516,18 +516,18 @@ Invariants:
 2. `Core.World.Entity` carries `docked_station_id`, set when a ship is parked and cleared on launch. The berth is never inferred from the map or from the ship's position. `docking_status/4`, the parked ship report, the world snapshot's `station_avatars`, and the `station_docked` / `station_launched` / `station_docking_started` / `station_docking_cancelled` events all report it.
 3. The five-second automatic hold is unchanged and still runs entirely in the map process. A hold records the station it started at; if the map's live station changes underneath it, the hold is void rather than inherited. Eligibility is re-tested every tick and the station's live authorization is re-checked immediately before the ship is parked.
 4. A forward base keeps the protected bounding-sphere hull that `Core.World.StationSafety` enforces, dockable or not. `Core.World.ForwardBaseDocking` adds only a berth envelope: the spherical shell from the 600 km hull surface out to 120 km beyond it. The swept-hull test runs before docking is considered, so a high-speed arrival registers its impact and speed-dependent damage first and can only begin the hold once that impact has stopped it. Docking is never a cheaper arrival than flying there. The V1 refinery hull has no modelled bay aperture, so the envelope is the full shell rather than an approach corridor; station-specific corridors arrive with station-specific interiors.
-5. Parking normalizes the pose to 20 km of hull clearance on the bearing the pilot arrived from, and is idempotent so a restored berth does not drift. The clearance is load-bearing: `Sunracer.PilotLocation` refuses to save or restore any planetary pose that `StationSafety` reports as inside a station hull, and a berth resting on the collision boundary has zero clearance, so it would be dropped on logout.
+5. Parking normalizes the pose to 20 km of hull clearance on the bearing the pilot arrived from, and is idempotent so a restored berth does not drift. The clearance is load-bearing: `SpaceNova.PilotLocation` refuses to save or restore any planetary pose that `StationSafety` reports as inside a station hull, and a berth resting on the collision boundary has zero clearance, so it would be dropped on logout.
 6. Launch releases the ship at 800 km of hull clearance, radially outward from the planet through the station and facing away from it. That is outside the hull, outside the berth envelope so an idle pilot is not immediately re-docked, and clear of the planet's exclusion sphere on every registered body. The release bearing is deliberately not the pilot's arrival bearing: a station orbits close enough to its planet that releasing a pilot who moored on the planet-facing side along their own approach can reach the exclusion sphere.
 7. Authorization is station-specific. The starbase keeps its live `green_starbase_nearby` / idle / no-encounter check in the pilot's own private region. A forward base requires the map to be that planet's orbital region — which a session can only reach through an authorized orbital entry, so map membership already proves presence — and re-reads Navigation anyway, so a pilot mid-cruise or inside a tactical encounter can never acquire a berth.
 8. A durable berth records its station identifier alongside the pose, and is only ever written, and only ever read back, where the server's own station geometry still agrees with the pose in the matching map. A record naming another station does not restore here. A record with no identifier predates station identity and is read as Green Starbase, which is the only station that could have written one.
 9. Green Starbase owns the shared attendant roster, the mission office and every kiosk transaction. A forward base reuses the interior geometry and walking controls for this milestone and inherits none of that: dialogue, purchases, refits and the scripted hull patch are refused with `:station_services_unavailable`, and the snapshot carries no attendants for a planetary region. The interior architecture is otherwise unchanged and ready for per-station layouts and permanent assignments.
-10. Shared interior presence is scoped by station identifier, not by map. `SunracerWeb.StationPilots` reads each active session's MapServer-verified parked pose, which reports that berth's own station, and keeps only the pilots whose station matches the requester's. Pilots berthed at the same station see each other even though the starbase exists separately inside each pilot's private region, and pilots at different stations never appear in each other's interiors.
+10. Shared interior presence is scoped by station identifier, not by map. `SpaceNovaWeb.StationPilots` reads each active session's MapServer-verified parked pose, which reports that berth's own station, and keeps only the pilots whose station matches the requester's. Pilots berthed at the same station see each other even though the starbase exists separately inside each pilot's private region, and pilots at different stations never appear in each other's interiors.
 11. Campaign docking objectives are Green Starbase objectives. Both paths that can satisfy one — the live `station_docked` event and the offline-dock reconciliation at join — require the berth's station to be `sol:starbase:green`, so a forward base berth is a flight event and nothing more.
 12. `StationSafety.warning/2` reports `station_kind` and `docking_available` for a forward base. `docking_available` states only that the station accepts pilots at all; the stop, the stationary check and the live authorization are what dock a ship, so proximity never implies clearance.
 
 Client presentation only: `station_identity.mjs` maps an identifier to display text and never infers a station from a position, a map or a planet. The docked panel, launch button, auto-dock countdown and collision banner take their station name from the server's own identifier, and the panel hides the Green Starbase service directory at a station that has no crew.
 
-Automated coverage executed against this milestone: `apps/core` 374 tests, `apps/sunracer` 110, `apps/sunracer_web` 120 and 621 JS tests, 0 failures, with every app compiling cleanly. Invariants 8, 10 and 11 are enforced in `apps/sunracer` and `apps/sunracer_web`, whose suites confirm compilation and no regression but contain no test aimed at the forward-base branches specifically; those branches are covered by review and by their `apps/core` counterparts. The berth-clearance dependency in invariant 5 is pinned in `forward_base_docking_test.exs` precisely because the module that enforces it cannot be reached from `apps/core`.
+Automated coverage executed against this milestone: `apps/core` 374 tests, `apps/spacenova` 110, `apps/spacenova_web` 120 and 621 JS tests, 0 failures, with every app compiling cleanly. Invariants 8, 10 and 11 are enforced in `apps/spacenova` and `apps/spacenova_web`, whose suites confirm compilation and no regression but contain no test aimed at the forward-base branches specifically; those branches are covered by review and by their `apps/core` counterparts. The berth-clearance dependency in invariant 5 is pinned in `forward_base_docking_test.exs` precisely because the module that enforces it cannot be reached from `apps/core`.
 
 Not run as a unit: `mix precommit`, whose `format --check-formatted` step cannot pass repo-wide — 84 of 113 `apps/core` files were already unformatted under the CI-pinned Elixir 1.18.4 before this milestone, and no pre-existing file was reformatted here. Not performed: any manual verification of this milestone, including the in-cockpit approach, dock, interior walk, launch and docked reconnect at Mercury, the two-pilot interior check, and the SBS headset view.
 

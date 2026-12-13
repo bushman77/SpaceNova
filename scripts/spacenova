@@ -1,0 +1,480 @@
+#!/usr/bin/env bash
+# SpaceNova build & release helper for Pop!_OS.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+CLIENT="$ROOT/clients/tauri"
+REPO=bushman77/SpaceNova
+BRANCH=main
+die() { echo "Error: $*" >&2; exit 1; }
+require() { command -v "$1" >/dev/null 2>&1 || die "Install $1 first."; }
+gh_ready() { require gh; gh auth status >/dev/null 2>&1 || die "Run 'gh auth login' first."; }
+on_branch() { [[ "$(git -C "$ROOT" branch --show-current)" == "$BRANCH" ]] || die "Switch to the main branch first."; }
+clean_tree() { [[ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]] || die "Commit or stash existing changes first."; }
+version_now() { python3 "$ROOT/scripts/spacenova-version.py" get; }
+usage() {
+cat <<'EOF'
+SpaceNova build and release menu:
+  ./scripts/spacenova             Interactive menu
+  ./scripts/spacenova test        Run launcher tests
+  ./scripts/spacenova linux       Build stable-name Linux .deb + AppImage
+  ./scripts/spacenova server      Build diagnostic Linux server archive
+  ./scripts/spacenova windows     Request Windows .exe build on GitHub
+  ./scripts/spacenova download    Download .exe for the current commit
+  ./scripts/spacenova status      Show recent GitHub Actions runs
+  ./scripts/spacenova version X.Y.Z  Update umbrella mix.exs version only
+  ./scripts/spacenova release patch  Bump, commit, push and publish all packages
+  ./scripts/spacenova release minor  Bump minor version and publish
+  ./scripts/spacenova release major  Bump major version and publish
+  ./scripts/spacenova release X.Y.Z  Publish an already committed version (also retry)
+  ./scripts/spacenova publish ...    Alias for release
+  ./scripts/spacenova deploy [vX.Y.Z]  Deploy verified Ubuntu server build (or published tag)
+  ./scripts/spacenova world-check  Verify local compiled Earth candidate
+  ./scripts/spacenova deploy-world vX.Y.Z  Deploy a signed release plus verified Earth assets
+  ./scripts/spacenova bootstrap  Prepare a fresh Ubuntu 24.04 VPS
+GitHub commands require 'gh auth login' first. SSH uses your local private key.
+EOF
+}
+test_client() {
+  require npm
+  (cd "$ROOT/apps/spacenova_web/assets" && npm ci && npm test)
+  (cd "$CLIENT" && npm ci && npm test)
+}
+linux_build() (
+  require git; require npm; require python3; on_branch; clean_tree
+  local backup file
+  backup="$(mktemp -d)"
+  local files=(
+    clients/tauri/package.json clients/tauri/package-lock.json
+    clients/tauri/src-tauri/tauri.conf.json clients/tauri/src-tauri/Cargo.toml
+    clients/tauri/src-tauri/Cargo.lock
+  )
+  for file in "${files[@]}"; do
+    mkdir -p "$backup/$(dirname "$file")"
+    cp "$ROOT/$file" "$backup/$file"
+  done
+  trap 'for file in "${files[@]}"; do cp "$backup/$file" "$ROOT/$file"; done; rm -rf "$backup"' EXIT
+  python3 "$ROOT/scripts/spacenova-version.py" sync
+  (cd "$ROOT/apps/spacenova_web/assets" && npm ci)
+  (cd "$CLIENT" && npm ci && npm test && npm run build)
+  # Tauri's bundle directories may contain installers from earlier builds.
+  # Select only the currently requested version, not every historical package.
+  local version image deb
+  version="$(version_now)"
+  image="$CLIENT/src-tauri/target/release/bundle/appimage/SpaceNova_${version}_amd64.AppImage"
+  deb="$CLIENT/src-tauri/target/release/bundle/deb/SpaceNova_${version}_amd64.deb"
+  [[ -s "$image" ]] || die "Missing current AppImage: $image"
+  [[ -s "$deb" ]] || die "Missing current Debian package: $deb"
+  mkdir -p "$ROOT/dist/releases"
+  cp -- "$image" "$ROOT/dist/releases/spacenova-linux-x64.AppImage"
+  cp -- "$deb" "$ROOT/dist/releases/spacenova-linux-x64.deb"
+  echo "Linux diagnostic installers: $ROOT/dist/releases"
+  echo "To replace an already installed same-version package:"
+  echo "  sudo dpkg -i \"$ROOT/dist/releases/spacenova-linux-x64.deb\""
+)
+server_build() (
+  require git; require mix; require npm; require tar; on_branch; clean_tree
+  # Build an archive of committed files, never the live workstation checkout.
+  # This excludes ignored/untracked development TLS keys and other local data.
+  umask 077
+  local buildroot output
+  buildroot="$(mktemp -d "${TMPDIR:-/tmp}/spacenova-server.XXXXXXXX")"
+  trap 'rm -rf -- "$buildroot"' EXIT
+  echo "Preparing isolated source from $(git -C "$ROOT" rev-parse --short HEAD)"
+  git -C "$ROOT" archive HEAD | tar -xf - -C "$buildroot"
+
+  # Refuse the archive if anyone accidentally committed a local TLS private key.
+  if find "$buildroot/apps/spacenova_web/priv/cert" -type f -name '*key*' -print -quit 2>/dev/null | grep -q .; then
+    die "A TLS private key is tracked in Git. Refusing to package it."
+  fi
+
+  (cd "$buildroot" &&
+    npm ci --prefix apps/spacenova_web/assets &&
+    MIX_ENV=prod mix deps.get --only prod &&
+    MIX_ENV=prod mix compile --warnings-as-errors &&
+    MIX_ENV=prod mix assets.deploy &&
+    test -s apps/spacenova_web/priv/static/cache_manifest.json &&
+    MIX_ENV=prod mix release space_mmo --overwrite)
+
+  mkdir -p "$ROOT/dist/releases"
+  output="$ROOT/dist/releases/spacenova-server-linux-x64.tar.gz"
+  tar -C "$buildroot/_build/prod/rel" -czf "$output" space_mmo
+  tar -tzf "$output" | grep -F 'space_mmo/bin/space_mmo' >/dev/null
+  tar -tzf "$output" | grep -F 'cache_manifest.json' >/dev/null
+  echo "Local diagnostic archive: $output"
+  echo "The official portable Ubuntu 24.04 release is built on GitHub Actions."
+)
+windows_build() {
+  require git; on_branch; gh_ready
+  gh workflow run spacenova-windows.yml --repo "$REPO" --ref "$BRANCH"
+  echo "Windows build queued. View: https://github.com/$REPO/actions/workflows/spacenova-windows.yml"
+  echo "Once successful: ./scripts/spacenova download"
+}
+download_windows() {
+  require git; on_branch; gh_ready
+  local sha run_id folder
+  sha="$(git -C "$ROOT" rev-parse HEAD)"
+  run_id="$(gh run list --repo "$REPO" --workflow spacenova-windows.yml --branch "$BRANCH" \
+    --limit 40 --json databaseId,headSha,conclusion \
+    --jq ".[] | select(.headSha == \"$sha\" and .conclusion == \"success\") | .databaseId" | head -n1)"
+  [[ -n "$run_id" ]] || die "No successful Windows build for this exact commit. Run 'windows', check 'status', then retry."
+  folder="$CLIENT/dist/windows"
+  mkdir -p "$folder"
+  gh run download "$run_id" --repo "$REPO" --name spacenova-windows-x86_64 --dir "$folder"
+  echo "Installer extracted to: $folder"
+}
+prepare_version() {
+  local v="${1:-}"
+  require git; require python3; on_branch; clean_tree
+  python3 "$ROOT/scripts/spacenova-version.py" set "$v"
+  echo "Only umbrella mix.exs changed. Commit and push to main before releasing."
+}
+publish_release() {
+  local request="${1:-patch}" v confirmed sha current bump=0 remote
+  require git; require python3; on_branch; clean_tree; gh_ready
+  current="$(version_now)"
+  case "$request" in
+    patch|minor|major)
+      v="$(python3 "$ROOT/scripts/spacenova-version.py" next "$request")"
+      bump=1 ;;
+    *)
+      v="$request"
+      python3 "$ROOT/scripts/spacenova-version.py" check "$v" ;;
+  esac
+  git -C "$ROOT" fetch --quiet origin "$BRANCH"
+  sha="$(git -C "$ROOT" rev-parse HEAD)"
+  remote="$(git -C "$ROOT" rev-parse "origin/$BRANCH")"
+  [[ "$sha" == "$remote" ]] ||
+    die "Synchronize main with origin before publishing."
+  # Preserve existing versions. The remote workflow also checks the tag and
+  # exact source commit before publishing.
+  if gh release view "v$v" --repo "$REPO" >/dev/null 2>&1; then die "Release v$v already exists."; fi
+  if gh api "repos/$REPO/git/ref/tags/v$v" >/dev/null 2>&1; then die "Tag v$v already exists."; fi
+
+  if (( bump )); then
+    echo "Prepare v$current -> v$v: commit only mix.exs, push to main, then publish."
+  else
+    echo "Publish existing v$v from commit $sha."
+  fi
+  echo "GitHub runs tests, builds Linux/Windows/server packages, signs updates and publishes."
+  echo "This does NOT deploy to any server."
+  read -r -p 'Type PUBLISH to confirm: ' confirmed
+  [[ "$confirmed" == PUBLISH ]] || die "Cancelled; no version changed."
+
+  if (( bump )); then
+    python3 "$ROOT/scripts/spacenova-version.py" set "$v"
+    git -C "$ROOT" add -- mix.exs
+    git -C "$ROOT" commit -m "Release SpaceNova v$v" -- mix.exs
+    git -C "$ROOT" push origin "HEAD:refs/heads/$BRANCH" ||
+      die "Version commit remains local; push it, then run release $v."
+    sha="$(git -C "$ROOT" rev-parse HEAD)"
+  fi
+  python3 "$ROOT/scripts/spacenova-version.py" check "$v"
+  git -C "$ROOT" fetch --quiet origin "$BRANCH"
+  [[ "$sha" == "$(git -C "$ROOT" rev-parse "origin/$BRANCH")" ]] ||
+    die "Remote branch changed; inspect it before publishing."
+  if ! gh workflow run spacenova-release.yml --repo "$REPO" --ref "$BRANCH" \
+    --raw-field "version=$v" --raw-field "expected_sha=$sha"; then
+    die "Dispatch failed. Check workflow status, then retry with release $v (do not bump again)."
+  fi
+  echo "Release v$v pipeline submitted: https://github.com/$REPO/actions/workflows/spacenova-release.yml"
+  echo "Follow progress with './scripts/spacenova status' or 'gh run watch'."
+  echo "If a build fails before publishing, fix it, push, then retry 'release $v'."
+}
+
+# The configuration is trusted local shell syntax; never source a file from Git.
+deployment_target() {
+  local config="${SPACENOVA_DEPLOY_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/spacenova/deployment.conf}"
+  local env_host="${SPACENOVA_DEPLOY_HOST:-}" env_key="${SPACENOVA_DEPLOY_SSH_KEY:-}"
+  if [[ -f "$config" ]]; then
+    # shellcheck disable=SC1090
+    source "$config"
+  fi
+  target="${env_host:-${SPACENOVA_DEPLOY_HOST:-}}"
+  key="${env_key:-${SPACENOVA_DEPLOY_SSH_KEY:-}}"
+  [[ "$target" =~ ^ubuntu@[a-zA-Z0-9_.-]+$ ]] ||
+    die "Set SPACENOVA_DEPLOY_HOST=ubuntu@host in $config (or the environment)."
+  [[ -n "$key" && -r "$key" ]] ||
+    die "Set SPACENOVA_DEPLOY_SSH_KEY to a readable private key in $config (or the environment)."
+  ssh_args=(-i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes)
+}
+
+bootstrap_server() (
+  require ssh
+  local key target confirmed
+  local -a ssh_args
+  deployment_target
+  echo "Bootstrap destination: $target"
+  echo "Installs Ubuntu packages, creates a private database and configures systemd/Caddy."
+  echo "Existing conflicting configuration will be refused; no release is started."
+  read -r -p "Type BOOTSTRAP to continue: " confirmed
+  [[ "$confirmed" == BOOTSTRAP ]] || die "Cancelled; server unchanged."
+  ssh "${ssh_args[@]}" "$target" 'sudo -n bash -s' < "$ROOT/scripts/spacenova-bootstrap"
+)
+
+world_check() {
+  require python3
+  python3 "$ROOT/scripts/stage-compiled-world.py" "$ROOT/assets"
+}
+
+deploy_server() (
+  require git; require ssh; require scp; require sha256sum; require tar
+  on_branch; gh_ready
+
+  local sha row run_id status conclusion archive_dir key target confirmed stage i
+  local tag="${1:-}" source_description digest
+  local world_mode="${2:-}" world_digest=""
+  if [[ "$world_mode" == world ]]; then
+    require python3
+    [[ -n "$tag" ]] || die "Compiled world deployment requires a published server/client release tag."
+  fi
+  local -a ssh_args
+  deployment_target
+  umask 077
+  archive_dir="$(mktemp -d)"
+  trap 'rm -rf -- "$archive_dir"' EXIT
+  if [[ -n "$tag" ]]; then
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Expected a published tag such as v0.3.10."
+    [[ "$(gh release view "$tag" --repo "$REPO" --json isDraft --jq .isDraft)" == false ]] ||
+      die "Release $tag is not published."
+    gh release download "$tag" --repo "$REPO" --pattern spacenova-server-linux-x64.tar.gz \
+      --pattern SHA256SUMS --dir "$archive_dir"
+    digest="$(awk '$2 == "server/spacenova-server-linux-x64.tar.gz" || $2 == "spacenova-server-linux-x64.tar.gz" {print $1}' "$archive_dir/SHA256SUMS")"
+    [[ "$digest" =~ ^[a-fA-F0-9]{64}$ ]] || die "Missing or ambiguous server checksum in release."
+    printf '%s  spacenova-server-linux-x64.tar.gz\n' "$digest" > "$archive_dir/SHA256SUMS"
+    source_description="published release $tag"
+  else
+  git -C "$ROOT" fetch --quiet origin "$BRANCH"
+  sha="$(git -C "$ROOT" rev-parse "origin/$BRANCH")"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "Cannot determine origin/main commit."
+
+  # Only deploy a successful Ubuntu artifact built from the exact remote main commit.
+  row="$(gh run list --repo "$REPO" --workflow spacenova-server-build.yml \
+    --branch "$BRANCH" --limit 50 \
+    --json databaseId,headSha,status,conclusion \
+    --jq ".[] | select(.headSha == \"$sha\") | [.databaseId, .status, (.conclusion // \"\")] | @tsv" | head -n1)"
+  if [[ -z "$row" ]]; then
+    echo "No server package for $sha; requesting the Ubuntu server build."
+    gh workflow run spacenova-server-build.yml --repo "$REPO" --ref "$BRANCH"
+    for i in $(seq 1 45); do
+      row="$(gh run list --repo "$REPO" --workflow spacenova-server-build.yml \
+        --branch "$BRANCH" --limit 50 \
+        --json databaseId,headSha,status,conclusion \
+        --jq ".[] | select(.headSha == \"$sha\") | [.databaseId, .status, (.conclusion // \"\")] | @tsv" | head -n1)"
+      [[ -n "$row" ]] && break
+      sleep 2
+    done
+  fi
+  [[ -n "$row" ]] || die "GitHub build was not found. Check './scripts/spacenova status' and retry."
+  IFS=$'\t' read -r run_id status conclusion <<< "$row"
+  [[ "$run_id" =~ ^[0-9]+$ ]] || die "Invalid GitHub workflow run ID."
+
+  if [[ "$status" != completed ]]; then
+    echo "Waiting for Ubuntu server build $run_id to finish."
+    gh run watch "$run_id" --repo "$REPO" --exit-status ||
+      die "Server build failed; refusing deployment."
+  fi
+  conclusion="$(gh run view "$run_id" --repo "$REPO" --json conclusion --jq .conclusion)"
+  [[ "$conclusion" == success ]] || die "Server build $run_id is not successful ($conclusion)."
+
+    gh run download "$run_id" --repo "$REPO" --name spacenova-linux-server --dir "$archive_dir"
+    source_description="$sha (successful Ubuntu workflow run $run_id)"
+  fi
+  [[ -s "$archive_dir/spacenova-server-linux-x64.tar.gz" ]] || die "Missing server archive."
+  [[ -s "$archive_dir/SHA256SUMS" ]] || die "Missing artifact checksums."
+  (cd "$archive_dir" && sha256sum -c SHA256SUMS) || die "Server archive checksum mismatch."
+  tar -tzf "$archive_dir/spacenova-server-linux-x64.tar.gz" | grep -x 'space_mmo/bin/space_mmo' >/dev/null ||
+    die "Server archive does not contain the expected executable."
+
+
+  if [[ "$world_mode" == world ]]; then
+    world_digest="$(python3 "$ROOT/scripts/stage-compiled-world.py" "$ROOT/assets" "$archive_dir/compiled-world")" ||
+      die "Local compiled world did not pass preflight."
+    [[ "$world_digest" =~ ^[a-f0-9]{64}$ ]] || die "Invalid world digest."
+    (cd "$archive_dir/compiled-world" &&
+      sha256sum systems/sol/earth/zones/continental_gateway/revisions/0001/{manifest.json,continental_gateway.eqg,collision.bin}) > "$archive_dir/WORLD_SHA256SUMS"
+    echo "Compiled Earth revision 0001: $world_digest"
+    echo "This installs and publicly serves the compiled game archive. Ensure the asset license allows distribution in your game."
+    echo "All players need the matching updated desktop client before entering the compiled zone."
+  fi
+  echo
+  echo "Deploy source: $source_description"
+  echo "Destination: $target:/home/ubuntu/deploy/space_mmo"
+  echo "An upgrade causes a brief outage. Existing database, Caddy and private env stay intact except for schema migrations."
+  echo "The old OTP directory is kept only until the new service passes its health check."
+  read -r -p "Type DEPLOY to install or replace the server release: " confirmed
+  [[ "$confirmed" == DEPLOY ]] || die "Cancelled; server unchanged."
+
+  ssh "${ssh_args[@]}" "$target" \
+    'test -d /home/ubuntu/deploy &&
+     sudo -n test -f /home/ubuntu/.config/space_mmo.env &&
+     sudo -n systemctl cat space-mmo >/dev/null' ||
+    die "Server preflight failed; run bootstrap first on a fresh VPS."
+
+  stage="$(ssh "${ssh_args[@]}" "$target" \
+    'mktemp -d /home/ubuntu/deploy/.spacenova-update.XXXXXXXX')"
+  [[ "$stage" =~ ^/home/ubuntu/deploy/\.spacenova-update\.[A-Za-z0-9]+$ ]] ||
+    die "Unexpected server staging path. Stop and inspect the remote host."
+
+  # If transport fails, remove the temporary upload without touching the live service.
+  if ! scp "${ssh_args[@]}" \
+       "$archive_dir/spacenova-server-linux-x64.tar.gz" "$archive_dir/SHA256SUMS" \
+       "$target:$stage/"; then
+    ssh "${ssh_args[@]}" "$target" "rm -rf -- '$stage'" || true
+    die "Transfer failed; running server unchanged."
+  fi
+
+  if [[ -n "$world_digest" ]]; then
+    if ! scp -r "${ssh_args[@]}" "$archive_dir/compiled-world" "$archive_dir/WORLD_SHA256SUMS" "$target:$stage/"; then
+      ssh "${ssh_args[@]}" "$target" "rm -rf -- '$stage'" || true
+      die "World asset transfer failed; running server unchanged."
+    fi
+  fi
+
+  ssh "${ssh_args[@]}" "$target" bash -se -- "$stage" "$world_digest" <<'REMOTE_DEPLOY'
+set -euo pipefail
+stage="$1"
+world_digest="${2:-}"
+active=/home/ubuntu/deploy/space_mmo
+service=space-mmo
+stopped=0
+switched=0
+previous=0
+keep_stage=0
+
+[[ "$stage" =~ ^/home/ubuntu/deploy/\.spacenova-update\.[A-Za-z0-9]+$ ]] || exit 1
+exec 9>/home/ubuntu/deploy/.spacenova-deploy.lock
+flock -n 9 || { rm -rf -- "$stage"; echo "Another deployment is running." >&2; exit 1; }
+recover() {
+  local rc=$?
+  trap - EXIT
+  if ((rc != 0)); then
+    echo "Deployment failed. Attempting to restore the previous running release." >&2
+    if ((switched)); then
+      sudo -n systemctl stop "$service" || true
+      rm -rf -- "$active"
+      if ((previous)) && ! mv -- "$stage/previous_space_mmo" "$active"; then
+        keep_stage=1
+        echo "ROLLBACK FAILED: previous release remains at $stage/previous_space_mmo" >&2
+      fi
+    fi
+    if ((stopped)) && ((keep_stage == 0)); then
+      sudo -n systemctl start "$service" ||
+        echo "Previous release restored but restart failed; check systemctl status." >&2
+    fi
+  fi
+  if ((keep_stage == 0)); then rm -rf -- "$stage"; fi
+  exit "$rc"
+}
+trap recover EXIT
+
+(cd "$stage" && sha256sum -c SHA256SUMS)
+tar -xzf "$stage/spacenova-server-linux-x64.tar.gz" -C "$stage"
+test -x "$stage/space_mmo/bin/space_mmo"
+
+# Assets and code are one rollback unit. Never silently remove a live compiled world.
+if [[ -n "$world_digest" ]]; then
+  [[ "$world_digest" =~ ^[a-f0-9]{64}$ ]]
+  find "$stage/space_mmo/lib" -name Elixir.SpaceNovaWeb.CompiledZoneController.beam -type f | grep -q .
+  grep -Fq 'compiled-world' "$stage/space_mmo/releases/"*/runtime.exs
+  (cd "$stage/compiled-world" && sha256sum -c "$stage/WORLD_SHA256SUMS")
+  actual="$(sha256sum "$stage/compiled-world/systems/sol/earth/zones/continental_gateway/revisions/0001/continental_gateway.eqg")"
+  [[ "${actual%% *}" == "$world_digest" ]]
+  mv -- "$stage/compiled-world" "$stage/space_mmo/compiled-world"
+elif [[ -e "$active/compiled-world" ]]; then
+  echo "Active compiled world requires deploy-world with matching verified assets; refusing implicit downgrade." >&2
+  exit 1
+fi
+
+sudo -n test -f /home/ubuntu/.config/space_mmo.env
+sudo -n systemctl cat "$service" >/dev/null
+
+if [[ -e "$active" ]]; then
+  test -x "$active/bin/space_mmo"
+  sudo -n systemctl stop "$service"
+  stopped=1
+  mv -- "$active" "$stage/previous_space_mmo"
+  previous=1
+elif sudo -n systemctl is-active --quiet "$service"; then
+  echo "Unexpected running service without an installed release." >&2
+  exit 1
+fi
+switched=1
+mv -- "$stage/space_mmo" "$active"
+
+# Migration needs the private systemd EnvironmentFile (not present in an SSH shell).
+# systemd loads credentials without printing them or requiring ubuntu to read the 0600 file.
+sudo -n systemd-run --unit="spacenova-migrate-$(date +%s)-$RANDOM" \
+  --wait --pipe --collect \
+  --property=User=ubuntu \
+  --property=WorkingDirectory=/home/ubuntu/deploy/space_mmo \
+  --property=EnvironmentFile=/home/ubuntu/.config/space_mmo.env \
+  "$active/bin/space_mmo" eval 'SpaceNova.Release.migrate()' </dev/null
+# The remote commands arrive on stdin over SSH. systemd-run --pipe must not
+# inherit that stream, or it can consume the remainder of this deployment script.
+sudo -n systemctl start "$service"
+for attempt in $(seq 1 40); do
+  if sudo -n systemctl is-active --quiet "$service" &&
+    curl -fsS --max-time 2 -H 'Host: 127.0.0.1' \
+      -H 'X-Forwarded-Proto: https' \
+      http://127.0.0.1:4000/login -o /dev/null; then
+    if [[ -n "$world_digest" ]]; then
+      actual="$(curl -fsS --max-time 60 -H 'Host: 127.0.0.1' \
+        -H 'X-Forwarded-Proto: https' \
+        "http://127.0.0.1:4000/zone-assets/$world_digest/continental_gateway.eqg" | sha256sum)"
+      [[ "${actual%% *}" == "$world_digest" ]] || { echo "Served archive digest mismatch." >&2; exit 1; }
+      echo "Compiled world archive verified through the running Phoenix server."
+    fi
+    sudo -n systemctl enable "$service" >/dev/null
+    echo "SpaceNova updated successfully; Phoenix responds on 127.0.0.1:4000."
+    exit 0
+  fi
+  sleep 1
+done
+echo "New server failed its health check." >&2
+exit 1
+REMOTE_DEPLOY
+  echo "Server deployment completed. Verify https://spacenova.info/login and email delivery."
+)
+
+menu() {
+  cat <<'EOF'
+
+SpaceNova desktop build manager
+  1) Test
+  2) Build Linux installers
+  3) Build Windows .exe
+  4) Download Windows .exe
+  5) Build status
+  6) Prepare new version
+  7) Bump and publish server and client release
+  8) Compile local Linux server (diagnostic)
+  9) Deploy Ubuntu server release to configured VPS
+  10) Bootstrap a fresh Ubuntu VPS
+  11) Verify local compiled Earth assets
+  12) Deploy signed server release with compiled Earth assets
+  0) Exit
+EOF
+  local answer ver
+  read -r -p 'Choose: ' answer
+  case "$answer" in
+    1) test_client;; 2) linux_build;; 3) windows_build;; 4) download_windows;;
+    5) gh_ready; gh run list --repo "$REPO" --branch "$BRANCH" --limit 12;;
+    6) read -r -p 'Version (X.Y.Z): ' ver; prepare_version "$ver";;
+    7) read -r -p 'Version (patch/minor/major or X.Y.Z) [patch]: ' ver; publish_release "${ver:-patch}";;
+    8) server_build;; 9) read -r -p 'Published tag (blank for main build): ' ver; deploy_server "$ver";;
+    10) bootstrap_server;;
+    11) world_check;;
+    12) read -r -p 'Published tag (vX.Y.Z): ' ver; deploy_server "$ver" world;;
+    0) exit 0;; *) die "Invalid choice";;
+  esac
+}
+case "${1:-menu}" in
+  menu) menu;; help|-h|--help) usage;; test) test_client;;
+  linux) linux_build;; windows) windows_build;; download) download_windows;;
+  status) gh_ready; gh run list --repo "$REPO" --branch "$BRANCH" --limit 12;;
+  version) prepare_version "${2:-}";; release|publish) publish_release "${2:-patch}";;
+  server) server_build;; deploy) deploy_server "${2:-}";;
+  world-check) world_check;; deploy-world) deploy_server "${2:-}" world;;
+  bootstrap) bootstrap_server;;
+  *) usage; exit 1;;
+esac

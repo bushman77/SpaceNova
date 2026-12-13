@@ -75,7 +75,7 @@ def main():
     parser.add_argument("--pine", type=Path, default=Path.home()/"Downloads"/"pine_tree_01_4k.blend.zip")
     parser.add_argument("--fir", type=Path, default=Path.home()/"Downloads"/"fir_tree_01_4k.blend.zip")
     parser.add_argument("--blender", default="blender")
-    parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"sunracer"/"tree-sources")
+    parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"spacenova"/"tree-sources")
     args = parser.parse_args()
     try:
         blender = shutil.which(args.blender)

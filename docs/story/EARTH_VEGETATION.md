@@ -3,7 +3,7 @@
 Run the existing terrain virtualenv interpreter from repository root:
 
 ```sh
-"$HOME/.venvs/sunracer-terrain/bin/python" scripts/setup_earth_vegetation.py
+"$HOME/.venvs/spacenova-terrain/bin/python" scripts/setup_earth_vegetation.py
 ```
 
 Uses ESA WorldCover 2021 v200 (CC BY 4.0, https://doi.org/10.5281/zenodo.7254221), reads the two intersecting 3-degree COGs and resamples nearest-neighbor to the same WGS84 AEQD arrival frame as the local DEM. Crop 800×800 at 20 m; class 10 only permits trees. --offline uses cached crop; --source-dir accepts local TIFFs. No live fetch during gameplay. Geographic data is current-era inspiration, not a future Earth species census. Pine/fir selected by an elevation heuristic; LANDFIRE and canopy density still need integration.
@@ -24,11 +24,11 @@ Desktop: <=110 m near (24), <=500 m middle (700), <=1600 m far (3500).
 Low-power: <=65 m near (6), <=250 m middle (180), <=950 m far (1000).
 Overflow drops to lower tier; far overflow culled. Near uses optimized GLB when loaded, otherwise same layered tree geometry as middle; far is low-poly silhouette, not a textured billboard yet. Candidate positions fixed; LOD recomputed after 12 m movement or tile change. No tree collision, logging or harvest.
 
-Run npm test --prefix apps/sunracer_web/assets and mix precommit, rebuild native assets and test desktop/SBS. Check forest distribution, model scale, alpha foliage, LOD transitions, frame time and memory. No real asset imports or GPU tests run in editing environment.
+Run npm test --prefix apps/spacenova_web/assets and mix precommit, rebuild native assets and test desktop/SBS. Check forest distribution, model scale, alpha foliage, LOD transitions, frame time and memory. No real asset imports or GPU tests run in editing environment.
 
 ## Original Blender archives
 
-If the 4K Poly Haven archives are already in Downloads, run `python3 scripts/inspect_earth_tree_sources.py`. The tool caches extracted sources under ~/.cache/sunracer/tree-sources and uses Blender with autoexec disabled to inventory objects and textures. Allow sufficient disk space for extracted files. The output is diagnostic only; use it to identify complete tree specimens before generating LODs. No originals modified. Use --pine/--fir to override archive paths.
+If the 4K Poly Haven archives are already in Downloads, run `python3 scripts/inspect_earth_tree_sources.py`. The tool caches extracted sources under ~/.cache/spacenova/tree-sources and uses Blender with autoexec disabled to inventory objects and textures. Allow sufficient disk space for extracted files. The output is diagnostic only; use it to identify complete tree specimens before generating LODs. No originals modified. Use --pine/--fir to override archive paths.
 
 ## Automated near-model preparation from local ZIPs
 

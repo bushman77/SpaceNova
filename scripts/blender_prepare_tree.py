@@ -92,7 +92,7 @@ def collapse(obj, target):
     before = triangles(obj)
     if before > target:
         select_only(obj)
-        modifier = obj.modifiers.new("SunRacer static tree decimation", "DECIMATE")
+        modifier = obj.modifiers.new("SpaceNova static tree decimation", "DECIMATE")
         modifier.decimate_type = "COLLAPSE"
         modifier.ratio = target / before
         bpy.ops.object.modifier_apply(modifier=modifier.name)
@@ -314,9 +314,9 @@ def render_impostor(obj, output):
     if size.z <= 0 or max(size.x, size.y) > size.z * 1.08:
         raise RuntimeError("Unexpected upright tree dimensions for impostor")
     # A separate scene excludes other source meshes, cameras and lighting.
-    scene = bpy.data.scenes.new("SunRacer tree impostor")
+    scene = bpy.data.scenes.new("SpaceNova tree impostor")
     scene.collection.objects.link(obj)
-    world = bpy.data.worlds.new("SunRacer impostor world")
+    world = bpy.data.worlds.new("SpaceNova impostor world")
     world.use_nodes = True
     background = world.node_tree.nodes.get("Background")
     background.inputs["Color"].default_value = (.65, .72, .85, 1)

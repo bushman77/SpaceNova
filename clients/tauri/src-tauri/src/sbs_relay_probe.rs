@@ -32,12 +32,12 @@ const MAX_RELAY_ENTITIES: usize = 256;
 
 const PROOF_PAGE: &str = r##"<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SunRacer - LAN Relay Proof</title>
+<title>SpaceNova - LAN Relay Proof</title>
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#030b16;color:#d9fff5;font:16px system-ui,sans-serif}
 main{max-width:26rem;border:1px solid #56d3c2;border-radius:12px;padding:1.5rem;margin:1rem;background:#0b2530}
 h1{font-size:1.25rem;margin-top:0}small{color:#a1c5ca}
-</style></head><body><main><h1>SUNRACER - LOCAL LINK</h1>
+</style></head><body><main><h1>SPACENOVA - LOCAL LINK</h1>
 <p id="status" role="status">Checking secure laptop connection...</p>
 <small>Encrypted LAN world-state relay. Flight and combat remain laptop-only.</small>
 </main><script>
@@ -50,8 +50,8 @@ h1{font-size:1.25rem;margin-top:0}small{color:#a1c5ca}
       window.parent.postMessage(message,"https://"+location.hostname+":4443");
     }
   };
-  const report=(passed)=>postParent({type:"sunracer:relay-proof",passed});
-  const reportHeartbeat=()=>postParent({type:"sunracer:relay-heartbeat"});
+  const report=(passed)=>postParent({type:"spacenova:relay-proof",passed});
+  const reportHeartbeat=()=>postParent({type:"spacenova:relay-heartbeat"});
   const token=location.hash.startsWith("#")?location.hash.slice(1):"";
   history.replaceState(null,"","/relay-check");
   if(!/^[0-9a-f]{48}$/.test(token)){
@@ -89,7 +89,7 @@ h1{font-size:1.25rem;margin-top:0}small{color:#a1c5ca}
       if(!Number.isSafeInteger(frame.seq)||frame.seq<=since||
          !frame.map||!Array.isArray(frame.map.entities))throw new Error("Invalid LAN world");
       since=frame.seq;
-      postParent({type:"sunracer:relay-world",frame});
+      postParent({type:"spacenova:relay-world",frame});
     }
   }catch{
     status.textContent="Connection failed. Check LAN reachability and the trusted TLS certificate.";
@@ -181,7 +181,7 @@ fn select_bind(helmet_origin: Option<&str>, override_address: Option<&str>) -> R
 }
 
 fn bind_address(helmet_origin: Option<&str>) -> Result<SocketAddr, String> {
-    select_bind(helmet_origin, std::env::var("SUNRACER_SBS_BIND").ok().as_deref())
+    select_bind(helmet_origin, std::env::var("SPACENOVA_SBS_BIND").ok().as_deref())
 }
 
 #[derive(Deserialize, Serialize)]
@@ -195,7 +195,7 @@ fn credentials_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn credentials(app: &AppHandle) -> Result<RelayCredentials, String> {
     // Explicit overrides remain a developer escape hatch, not a requirement.
-    match (std::env::var_os("SUNRACER_SBS_CERT"), std::env::var_os("SUNRACER_SBS_KEY")) {
+    match (std::env::var_os("SPACENOVA_SBS_CERT"), std::env::var_os("SPACENOVA_SBS_KEY")) {
         (Some(cert), Some(key)) => return Ok(RelayCredentials {cert: cert.into(), key: key.into()}),
         (None, None) => {},
         _ => return Err("Both optional SBS certificate overrides must be supplied together.".into()),
@@ -212,7 +212,7 @@ fn credentials(app: &AppHandle) -> Result<RelayCredentials, String> {
     if local.cert.is_file() && local.key.is_file() {return Ok(local)}
     // Compatibility with existing local Phoenix development installations.
     if let Ok(home) = app.path().home_dir() {
-        let dev = home.join("SunRacer/apps/sunracer_web/priv/cert");
+        let dev = home.join("SpaceNova/apps/spacenova_web/priv/cert");
         let local = RelayCredentials {cert:dev.join("localhost.pem"),key:dev.join("localhost-key.pem")};
         if local.cert.is_file() && local.key.is_file() {return Ok(local)}
     }

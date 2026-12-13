@@ -1,4 +1,4 @@
-# SunRacer — Planetary surface architecture
+# SpaceNova — Planetary surface architecture
 
 **Revision:** 0.1 · 2026-12-03  
 **Status:** Owner requires a genuinely massive Earth and surface access from the Earth Forward Refinery. Planet-wide addressing, a planned port anchor and the passenger checkpoint contract are implemented in Core. Terrain generation, persistence writer, simulation and passenger boarding are not yet live.

@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs"
 import {convertGameMarkup, nativeGameDocument} from "../scripts/native-game-markup.mjs"
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8")
-const template = read("../../../apps/sunracer_web/lib/sunracer_web/controllers/game_html/show.html.heex")
+const template = read("../../../apps/spacenova_web/lib/spacenova_web/controllers/game_html/show.html.heex")
 const css = read("../ui/native_shell.css")
 const config = JSON.parse(read("../src-tauri/tauri.conf.json"))
 
@@ -25,7 +25,7 @@ test("native modal defaults are CSP-safe and shared controllers can still open t
   assert.match(html, /<link rel="stylesheet" href="\.\/native_shell\.css">/)
   assert.match(css, /#game-client\s+\[data-native-initially-hidden\]\s*\{\s*display:\s*none\s*;\s*\}/)
   assert.match(config.app.security.csp, /(?:^|;\s*)style-src 'self';/)
-  const inventory = read("../../../apps/sunracer_web/assets/js/game/pilot_inventory_panel.mjs")
+  const inventory = read("../../../apps/spacenova_web/assets/js/game/pilot_inventory_panel.mjs")
   assert.match(inventory, /this\.root\.style\.display = "flex"/)
   assert.match(inventory, /this\.root\.style\.display = "none"/)
 })

@@ -4,10 +4,10 @@ on:
   push:
     branches: [native_client, story_line]
     paths:
-      - "apps/sunracer_web/lib/sunracer_web/world_stream_*.ex"
-      - "apps/sunracer_web/lib/sunracer_web/channels/world_channel.ex"
-      - "apps/sunracer_web/test/sunracer_web/world_stream_*.exs"
-      - "apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs"
+      - "apps/spacenova_web/lib/spacenova_web/world_stream_*.ex"
+      - "apps/spacenova_web/lib/spacenova_web/channels/world_channel.ex"
+      - "apps/spacenova_web/test/spacenova_web/world_stream_*.exs"
+      - "apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs"
       - ".github/workflows/world-stream-elixir-tests.yml"
   workflow_dispatch:
 
@@ -23,7 +23,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: sunracer_test
+          POSTGRES_DB: spacenova_test
         ports:
           - 5432:5432
         options: >-
@@ -45,6 +45,6 @@ jobs:
         run: mix compile
       - name: Verify stream unit and channel integration tests
         run: |
-          mix test apps/sunracer_web/test/sunracer_web/world_stream_delta_test.exs
-          mix test apps/sunracer_web/test/sunracer_web/world_stream_policy_test.exs
-          mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/world_stream_delta_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/world_stream_policy_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs

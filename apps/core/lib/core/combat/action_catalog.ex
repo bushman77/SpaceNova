@@ -10,7 +10,7 @@ defmodule Core.Combat.ActionCatalog do
 
   @slot_count 10
   # Stable internal action IDs preserve old hotbar bindings and tests;
-  # displayed names and equipment stats now follow the Sunracer.
+  # displayed names and equipment stats now follow the SpaceNova.
   @pulse_emitter %{
     id: "pulse_emitter",
     type: :weapon,

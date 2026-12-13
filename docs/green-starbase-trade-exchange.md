@@ -4,7 +4,7 @@
 
 Tarek Sol's trading desk at the Green Starbase Trade Exchange kiosk buys any
 legal cargo from the pilot's hold and sells a short list of common goods.
-Prices are fixed by the server (`Sunracer.Trade.Market`), per one-tonne unit.
+Prices are fixed by the server (`SpaceNova.Trade.Market`), per one-tonne unit.
 The client sends only a cargo id and a whole-unit amount (1-1,000); prices,
 credits, mass and hold capacity are server values.
 
@@ -30,7 +30,7 @@ desk always loses credits (no single-station arbitrage).
 | Mid | 200 | 260 | Titanium, Industrial parts, Spare parts, Brandy, Refined minerals | Medical supplies |
 | Rare | 450 | 585 | Dilithium | Rare ores, Industrial machinery, Survey equipment, Research data |
 
-For scale: the starter Sunracer holds 4 t, so a full hold sells for 300-1,800
+For scale: the starter SpaceNova holds 4 t, so a full hold sells for 300-1,800
 credits. The cheapest fitting (G3N-1010, 20,000 credits) needs more than ten
 full holds of the best cargo. The price book fails the build if it ever
 disagrees with the cargo catalog.

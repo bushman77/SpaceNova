@@ -1,4 +1,4 @@
-# SunRacer — Orbital bases and forward refineries V1
+# SpaceNova — Orbital bases and forward refineries V1
 
 This is the first **server-authoritative** dock/refinery simulation.
 It is deliberately not yet a player-controlled station docking UI.
@@ -13,7 +13,7 @@ git pull --ff-only origin sbs
 mix test apps/core/test/core/universe/space_bases_test.exs
 mix test apps/core/test/core/universe/space_bases_navigation_test.exs
 mix test
-cd apps/sunracer_web/assets
+cd apps/spacenova_web/assets
 npm test
 ```
 

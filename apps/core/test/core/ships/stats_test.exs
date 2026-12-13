@@ -57,7 +57,7 @@ defmodule Core.Ships.StatsTest do
     assert config_two.shields == 2_000
   end
 
-  test "Sunracer built-in Garnet is replaced, not added, by Beryl/Sapphire" do
+  test "SpaceNova built-in Garnet is replaced, not added, by Beryl/Sapphire" do
     assert {:ok, starting} = Stats.calculate(1, %{lasers: [], generators: []})
     assert starting.damage == 10
     assert {:ok, beryl} = Stats.calculate(1, %{lasers: ["beryl"], generators: []})

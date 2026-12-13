@@ -5,19 +5,19 @@ defmodule Core.Ships.CatalogTest do
   alias Core.Ships.Catalog, as: ShipCatalog
 
   test "provides initial ships with all authoritative base statistics" do
-    assert {:ok, sunracer} = ShipCatalog.fetch(1)
-    assert sunracer.name == "Sunracer"
-    assert sunracer.hit_points == 300
-    assert sunracer.shields == 0
-    assert sunracer.speed == 320
-    assert sunracer.damage == 10
-    assert sunracer.cargo_capacity == 4
-    assert sunracer.forward_shield_class == 1
-    assert sunracer.aft_shield_class == 0
-    assert sunracer.missile_tube
-    assert sunracer.cargo_pods == 4
-    assert sunracer.laser_slots == 1
-    assert sunracer.generator_slots == 1
+    assert {:ok, spacenova} = ShipCatalog.fetch(1)
+    assert spacenova.name == "SpaceNova"
+    assert spacenova.hit_points == 300
+    assert spacenova.shields == 0
+    assert spacenova.speed == 320
+    assert spacenova.damage == 10
+    assert spacenova.cargo_capacity == 4
+    assert spacenova.forward_shield_class == 1
+    assert spacenova.aft_shield_class == 0
+    assert spacenova.missile_tube
+    assert spacenova.cargo_pods == 4
+    assert spacenova.laser_slots == 1
+    assert spacenova.generator_slots == 1
   end
 
   test "provides laser, speed generator, and shield definitions" do

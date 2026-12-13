@@ -8,8 +8,8 @@ on:
       - "apps/core/lib/core/universe/sol.ex"
       - "apps/core/lib/core/universe/space_environment.ex"
       - "apps/core/test/core/universe/space_environment_test.exs"
-      - "apps/sunracer_web/assets/js/game/space_environment_field*.mjs"
-      - "apps/sunracer_web/assets/js/game/space_environment_visual.js"
+      - "apps/spacenova_web/assets/js/game/space_environment_field*.mjs"
+      - "apps/spacenova_web/assets/js/game/space_environment_visual.js"
       - "apps/core/lib/core/universe/green_starbase.ex"
       - "apps/core/test/core/universe/green_starbase_test.exs"
       - "apps/core/lib/core/universe/navigation/checkpoint.ex"
@@ -30,16 +30,16 @@ on:
       - "apps/core/test/core/combat/shot_aim_test.exs"
       - "apps/core/lib/core/world/flight_dynamics.ex"
       - "apps/core/test/core/world/flight_dynamics_test.exs"
-      - "apps/sunracer_web/assets/js/game/mouse_steering*.mjs"
-      - "apps/sunracer_web/assets/js/game/flight_controls*.mjs"
-      - "apps/sunracer_web/assets/js/game/flight_input_integration_test.mjs"
+      - "apps/spacenova_web/assets/js/game/mouse_steering*.mjs"
+      - "apps/spacenova_web/assets/js/game/flight_controls*.mjs"
+      - "apps/spacenova_web/assets/js/game/flight_input_integration_test.mjs"
       - "apps/core/lib/core/world/station_safety.ex"
       - "apps/core/lib/core/world/green_starbase_safety.ex"
       - "apps/core/lib/core/world/green_starbase_docking.ex"
       - "apps/core/test/core/world/green_starbase_docking_test.exs"
       - "apps/core/test/core/world/green_starbase_docking_integration_test.exs"
-      - "apps/sunracer/lib/sunracer/pilot_location.ex"
-      - "apps/sunracer/test/sunracer/pilot_location_test.exs"
+      - "apps/spacenova/lib/spacenova/pilot_location.ex"
+      - "apps/spacenova/test/spacenova/pilot_location_test.exs"
       - "apps/core/test/core/world/green_starbase_safety_test.exs"
       - "apps/core/test/core/world/green_starbase_impact_integration_test.exs"
       - "apps/core/lib/core/universe/orbital_entry.ex"
@@ -47,89 +47,89 @@ on:
       - "apps/core/test/core/universe/orbital_entry_test.exs"
       - "apps/core/test/core/universe/space_bases_test.exs"
       - "apps/core/test/core/world/station_impact_integration_test.exs"
-      - "apps/sunracer_web/assets/js/game/station_warning*.mjs"
+      - "apps/spacenova_web/assets/js/game/station_warning*.mjs"
       - "apps/core/test/core/universe/navigation_test.exs"
       - "apps/core/test/core/universe/free_flight_region_test.exs"
       - "apps/core/test/core/world/world_test.exs"
-      - "apps/sunracer/test/sunracer/world_test.exs"
-      - "apps/sunracer/lib/sunracer/world.ex"
-      - "apps/sunracer/lib/sunracer/inventory/view.ex"
-      - "apps/sunracer/test/sunracer/inventory/view_test.exs"
-      - "apps/sunracer_web/assets/js/game/pilot_inventory_panel*.mjs"
-      - "apps/sunracer_web/assets/js/game/flight_input_state*.mjs"
-      - "apps/sunracer/lib/sunracer/story.ex"
-      - "apps/sunracer/lib/sunracer/story/prologue.ex"
-      - "apps/sunracer/lib/sunracer/story/scenes.ex"
-      - "apps/sunracer/test/sunracer/story/scenes_test.exs"
+      - "apps/spacenova/test/spacenova/world_test.exs"
+      - "apps/spacenova/lib/spacenova/world.ex"
+      - "apps/spacenova/lib/spacenova/inventory/view.ex"
+      - "apps/spacenova/test/spacenova/inventory/view_test.exs"
+      - "apps/spacenova_web/assets/js/game/pilot_inventory_panel*.mjs"
+      - "apps/spacenova_web/assets/js/game/flight_input_state*.mjs"
+      - "apps/spacenova/lib/spacenova/story.ex"
+      - "apps/spacenova/lib/spacenova/story/prologue.ex"
+      - "apps/spacenova/lib/spacenova/story/scenes.ex"
+      - "apps/spacenova/test/spacenova/story/scenes_test.exs"
       - "apps/core/lib/core/universe/story_traffic.ex"
       - "apps/core/test/core/universe/story_traffic_navigation_test.exs"
-      - "apps/sunracer/test/sunracer/story/prologue_test.exs"
-      - "apps/sunracer/test/sunracer/story_test.exs"
-      - "apps/sunracer_web/assets/js/game/story_hud*.mjs"
-      - "apps/sunracer_web/assets/js/game/story_radio*.mjs"
+      - "apps/spacenova/test/spacenova/story/prologue_test.exs"
+      - "apps/spacenova/test/spacenova/story_test.exs"
+      - "apps/spacenova_web/assets/js/game/story_hud*.mjs"
+      - "apps/spacenova_web/assets/js/game/story_radio*.mjs"
       - "apps/core/lib/core/world/station_attendants.ex"
       - "apps/core/test/core/world/station_attendants_test.exs"
       - "docs/story-first-run.md"
-      - "apps/sunracer/lib/sunracer/pilot_location.ex"
-      - "apps/sunracer/test/sunracer/pilot_location_test.exs"
-      - "apps/sunracer_web/lib/sunracer_web/channels/world_channel.ex"
-      - "apps/sunracer_web/lib/sunracer_web/channels/helmet_channel.ex"
-      - "apps/sunracer_web/lib/sunracer_web/native_client_cors.ex"
-      - "apps/sunracer_web/test/sunracer_web/native_client_cors_test.exs"
+      - "apps/spacenova/lib/spacenova/pilot_location.ex"
+      - "apps/spacenova/test/spacenova/pilot_location_test.exs"
+      - "apps/spacenova_web/lib/spacenova_web/channels/world_channel.ex"
+      - "apps/spacenova_web/lib/spacenova_web/channels/helmet_channel.ex"
+      - "apps/spacenova_web/lib/spacenova_web/native_client_cors.ex"
+      - "apps/spacenova_web/test/spacenova_web/native_client_cors_test.exs"
       - "config/dev.exs"
-      - "apps/sunracer_web/test/sunracer_web/helmet_https_config_test.exs"
-      - "apps/sunracer_web/lib/sunracer_web/controllers/helmet_html/show.html.heex"
-      - "apps/sunracer_web/test/sunracer_web/channels/helmet_channel_test.exs"
-      - "apps/sunracer_web/assets/js/game/helmet_client.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_relay_test*.mjs"
-      - "apps/sunracer_web/assets/js/game/sbs_relay_world*.mjs"
-      - "apps/sunracer_web/lib/sunracer_web/controllers/helmet_html/show.html.heex"
-      - "apps/sunracer_web/assets/js/game/bandwidth_probe*.mjs"
-      - "apps/sunracer_web/assets/js/game/bandwidth_panel*.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_head_tracking.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_head_tracking_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_gaze_dwell.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_gaze_dwell_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_hud_pages*.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_bandwidth_hud*.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_gaze_integration_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_control.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_network.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_network_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_alignment_keys.mjs"
-      - "apps/sunracer_web/assets/js/game/stereo_view.js"
-      - "apps/sunracer_web/assets/js/game/cockpit_mode_icons*.mjs"
-      - "apps/sunracer_web/assets/js/game/cockpit_mode_layout*.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_mode_gaze*.mjs"
-      - "apps/sunracer_web/assets/js/game/stereo_layout.mjs"
-      - "apps/sunracer_web/assets/js/game/stereo_layout_test.mjs"
-      - "apps/sunracer_web/assets/css/app.css"
-      - "apps/sunracer_web/assets/js/game/green_starbase_visual.js"
-      - "apps/sunracer_web/assets/js/game/green_starbase_visual_test.mjs"
-      - "apps/sunracer_web/assets/js/game/solar_atlas.mjs"
-      - "apps/sunracer_web/assets/js/game/solar_atlas_test.mjs"
-      - "apps/sunracer_web/assets/js/game/ambient_refinery_traffic*.mjs"
-      - "apps/sunracer_web/assets/js/game/stereo_viewport.mjs"
-      - "apps/sunracer_web/assets/js/game/stereo_viewport_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_alignment_keys_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_keyboard_only_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_planetary_navigation*.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_screen_wake*.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_encounter_view.mjs"
-      - "apps/sunracer_web/assets/js/game/planetary_body.js"
-      - "apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs"
-      - "apps/sunracer_web/assets/js/game/navigation_computer.mjs"
-      - "apps/sunracer_web/assets/js/game/client.js"
-      - "apps/sunracer_web/assets/js/game/station_outfitting_panel*.mjs"
-      - "apps/sunracer/lib/sunracer/outfitting.ex"
-      - "apps/sunracer/lib/sunracer/outfitting/shop.ex"
-      - "apps/sunracer/test/sunracer/outfitting_test.exs"
-      - "apps/sunracer/lib/sunracer/trade.ex"
-      - "apps/sunracer/lib/sunracer/trade/**"
-      - "apps/sunracer/test/sunracer/trade_test.exs"
-      - "apps/sunracer_web/assets/js/game/station_trade_panel*.mjs"
-      - "apps/sunracer_web/assets/js/game/solar_atlas_view_test.mjs"
-      - "apps/sunracer_web/assets/js/game/orbital_regions_test.mjs"
+      - "apps/spacenova_web/test/spacenova_web/helmet_https_config_test.exs"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/helmet_html/show.html.heex"
+      - "apps/spacenova_web/test/spacenova_web/channels/helmet_channel_test.exs"
+      - "apps/spacenova_web/assets/js/game/helmet_client.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_relay_test*.mjs"
+      - "apps/spacenova_web/assets/js/game/sbs_relay_world*.mjs"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/helmet_html/show.html.heex"
+      - "apps/spacenova_web/assets/js/game/bandwidth_probe*.mjs"
+      - "apps/spacenova_web/assets/js/game/bandwidth_panel*.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_head_tracking.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_head_tracking_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_gaze_dwell.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_gaze_dwell_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_hud_pages*.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_bandwidth_hud*.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_gaze_integration_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_control.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_network.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_network_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_alignment_keys.mjs"
+      - "apps/spacenova_web/assets/js/game/stereo_view.js"
+      - "apps/spacenova_web/assets/js/game/cockpit_mode_icons*.mjs"
+      - "apps/spacenova_web/assets/js/game/cockpit_mode_layout*.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_mode_gaze*.mjs"
+      - "apps/spacenova_web/assets/js/game/stereo_layout.mjs"
+      - "apps/spacenova_web/assets/js/game/stereo_layout_test.mjs"
+      - "apps/spacenova_web/assets/css/app.css"
+      - "apps/spacenova_web/assets/js/game/green_starbase_visual.js"
+      - "apps/spacenova_web/assets/js/game/green_starbase_visual_test.mjs"
+      - "apps/spacenova_web/assets/js/game/solar_atlas.mjs"
+      - "apps/spacenova_web/assets/js/game/solar_atlas_test.mjs"
+      - "apps/spacenova_web/assets/js/game/ambient_refinery_traffic*.mjs"
+      - "apps/spacenova_web/assets/js/game/stereo_viewport.mjs"
+      - "apps/spacenova_web/assets/js/game/stereo_viewport_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_alignment_keys_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_keyboard_only_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_planetary_navigation*.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_screen_wake*.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_encounter_view.mjs"
+      - "apps/spacenova_web/assets/js/game/planetary_body.js"
+      - "apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs"
+      - "apps/spacenova_web/assets/js/game/navigation_computer.mjs"
+      - "apps/spacenova_web/assets/js/game/client.js"
+      - "apps/spacenova_web/assets/js/game/station_outfitting_panel*.mjs"
+      - "apps/spacenova/lib/spacenova/outfitting.ex"
+      - "apps/spacenova/lib/spacenova/outfitting/shop.ex"
+      - "apps/spacenova/test/spacenova/outfitting_test.exs"
+      - "apps/spacenova/lib/spacenova/trade.ex"
+      - "apps/spacenova/lib/spacenova/trade/**"
+      - "apps/spacenova/test/spacenova/trade_test.exs"
+      - "apps/spacenova_web/assets/js/game/station_trade_panel*.mjs"
+      - "apps/spacenova_web/assets/js/game/solar_atlas_view_test.mjs"
+      - "apps/spacenova_web/assets/js/game/orbital_regions_test.mjs"
       - ".github/workflows/sol-free-flight-tests.yml"
   workflow_dispatch:
 
@@ -145,7 +145,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: sunracer_test
+          POSTGRES_DB: spacenova_test
         ports:
           - 5432:5432
         options: >-
@@ -174,17 +174,17 @@ jobs:
         run: |
           mix test apps/core/test/core/world/flight_dynamics_test.exs
           mix test apps/core/test/core/combat/shot_aim_test.exs
-          node --test apps/sunracer_web/assets/js/game/mouse_steering_test.mjs
-          node --test apps/sunracer_web/assets/js/game/flight_controls_test.mjs
-          node --test apps/sunracer_web/assets/js/game/flight_input_integration_test.mjs
+          node --test apps/spacenova_web/assets/js/game/mouse_steering_test.mjs
+          node --test apps/spacenova_web/assets/js/game/flight_controls_test.mjs
+          node --test apps/spacenova_web/assets/js/game/flight_input_integration_test.mjs
       - name: Test miniature cockpit mode icons
         run: |
-          node --check apps/sunracer_web/assets/js/game/stereo_view.js
-          node --test apps/sunracer_web/assets/js/game/cockpit_mode_icons_test.mjs
-          node --test apps/sunracer_web/assets/js/game/cockpit_mode_layout_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_mode_gaze_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_mode_icon_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_gaze_integration_test.mjs
+          node --check apps/spacenova_web/assets/js/game/stereo_view.js
+          node --test apps/spacenova_web/assets/js/game/cockpit_mode_icons_test.mjs
+          node --test apps/spacenova_web/assets/js/game/cockpit_mode_layout_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_mode_gaze_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_mode_icon_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_gaze_integration_test.mjs
       - name: Test SOL cruise and headless free-flight
         run: |
           mix test apps/core/test/core/factions_test.exs
@@ -196,18 +196,18 @@ jobs:
           mix test apps/core/test/core/universe/green_starbase_test.exs
           mix test apps/core/test/core/universe/free_flight_region_test.exs
           mix test apps/core/test/core/world/world_test.exs
-          mix test apps/sunracer/test/sunracer/world_test.exs
-          mix test apps/sunracer/test/sunracer/outfitting_test.exs
-          mix test apps/sunracer/test/sunracer/trade_test.exs
+          mix test apps/spacenova/test/spacenova/world_test.exs
+          mix test apps/spacenova/test/spacenova/outfitting_test.exs
+          mix test apps/spacenova/test/spacenova/trade_test.exs
           mix test apps/core/test/core/world/station_attendants_test.exs
-          mix test apps/sunracer/test/sunracer/pilot_location_test.exs
+          mix test apps/spacenova/test/spacenova/pilot_location_test.exs
           mix test apps/core/test/core/universe/orbital_entry_test.exs
           mix test apps/core/test/core/universe/space_bases_test.exs
           mix test apps/core/test/core/world/planetary_collision_test.exs
           mix test apps/core/test/core/world/station_safety_test.exs
           mix test apps/core/test/core/world/green_starbase_docking_test.exs
           mix test apps/core/test/core/world/green_starbase_docking_integration_test.exs
-          mix test apps/sunracer/test/sunracer/pilot_location_test.exs
+          mix test apps/spacenova/test/spacenova/pilot_location_test.exs
           mix test apps/core/test/core/world/green_starbase_safety_test.exs
           mix test apps/core/test/core/world/green_starbase_impact_integration_test.exs
           mix test apps/core/test/core/world/station_impact_integration_test.exs
@@ -215,68 +215,68 @@ jobs:
       # integration tests fail later in this workflow.
       - name: Test inventory in Atlas and cockpit
         run: |
-          mix test apps/sunracer/test/sunracer/inventory/view_test.exs
-          node --check apps/sunracer_web/assets/js/game/pilot_inventory_panel.mjs
-          node --test apps/sunracer_web/assets/js/game/pilot_inventory_panel_test.mjs
-          node --test apps/sunracer_web/assets/js/game/flight_input_state_test.mjs
+          mix test apps/spacenova/test/spacenova/inventory/view_test.exs
+          node --check apps/spacenova_web/assets/js/game/pilot_inventory_panel.mjs
+          node --test apps/spacenova_web/assets/js/game/pilot_inventory_panel_test.mjs
+          node --test apps/spacenova_web/assets/js/game/flight_input_state_test.mjs
       - name: Test station outfitting console
         run: |
-          node --check apps/sunracer_web/assets/js/game/station_outfitting_panel.mjs
-          node --test apps/sunracer_web/assets/js/game/station_outfitting_panel_test.mjs
-          node --test apps/sunracer_web/assets/js/game/station_npc_integration_test.mjs
+          node --check apps/spacenova_web/assets/js/game/station_outfitting_panel.mjs
+          node --test apps/spacenova_web/assets/js/game/station_outfitting_panel_test.mjs
+          node --test apps/spacenova_web/assets/js/game/station_npc_integration_test.mjs
       - name: Test First Run story and NPC assignment contract
         run: |
-          mix test apps/sunracer/test/sunracer/story/prologue_test.exs
-          mix test apps/sunracer/test/sunracer/story_test.exs
-          mix test apps/sunracer/test/sunracer/story/scenes_test.exs
+          mix test apps/spacenova/test/spacenova/story/prologue_test.exs
+          mix test apps/spacenova/test/spacenova/story_test.exs
+          mix test apps/spacenova/test/spacenova/story/scenes_test.exs
           mix test apps/core/test/core/universe/story_traffic_navigation_test.exs
-          node --test apps/sunracer_web/assets/js/game/story_hud_test.mjs
-          node --test apps/sunracer_web/assets/js/game/story_radio_test.mjs
+          node --test apps/spacenova_web/assets/js/game/story_hud_test.mjs
+          node --test apps/spacenova_web/assets/js/game/story_radio_test.mjs
       - name: Test authenticated Phoenix handoffs
         run: |
-          mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
-          mix test apps/sunracer_web/test/sunracer_web/channels/helmet_channel_test.exs
-          mix test apps/sunracer_web/test/sunracer_web/native_client_cors_test.exs
-          mix test apps/sunracer_web/test/sunracer_web/helmet_https_config_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/channels/helmet_channel_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/native_client_cors_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/helmet_https_config_test.exs
       - name: Test navigation controls and map ID validation
         run: |
-          node --test apps/sunracer_web/assets/js/game/solar_atlas_view_test.mjs
-          node --test apps/sunracer_web/assets/js/game/solar_atlas_test.mjs
-          node --test apps/sunracer_web/assets/js/game/flight_input_state_test.mjs
-          node --test apps/sunracer_web/assets/js/game/flight_input_integration_test.mjs
-          node --test apps/sunracer_web/assets/js/game/space_laser_trigger_test.mjs
-          node --test apps/sunracer_web/assets/js/game/station_npc_integration_test.mjs
-          node --test apps/sunracer_web/assets/js/game/station_outfitting_panel_test.mjs
-          node --test apps/sunracer_web/assets/js/game/station_trade_panel_test.mjs
-          node --test apps/sunracer_web/assets/js/game/bandwidth_probe_test.mjs
-          node --test apps/sunracer_web/assets/js/game/bandwidth_panel_test.mjs
-          node --test apps/sunracer_web/assets/js/game/space_environment_field_test.mjs
-          node --check apps/sunracer_web/assets/js/game/space_environment_visual.js
-          node --test apps/sunracer_web/assets/js/game/green_starbase_visual_test.mjs
-          node --test apps/sunracer_web/assets/js/game/orbital_regions_test.mjs
-          node --test apps/sunracer_web/assets/js/game/stereo_viewport_test.mjs
-          node --test apps/sunracer_web/assets/js/game/stereo_layout_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_alignment_keys_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_alignment_test.mjs
-          node --check apps/sunracer_web/assets/js/game/stereo_view.js
-          node --test apps/sunracer_web/assets/js/game/cockpit_mode_icons_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_mode_icon_test.mjs
-          node --check apps/sunracer_web/assets/js/game/helmet_client.mjs
-          node --check apps/sunracer_web/assets/js/game/helmet_relay_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_relay_test_test.mjs
-          node --test apps/sunracer_web/assets/js/game/sbs_relay_world_test.mjs
+          node --test apps/spacenova_web/assets/js/game/solar_atlas_view_test.mjs
+          node --test apps/spacenova_web/assets/js/game/solar_atlas_test.mjs
+          node --test apps/spacenova_web/assets/js/game/flight_input_state_test.mjs
+          node --test apps/spacenova_web/assets/js/game/flight_input_integration_test.mjs
+          node --test apps/spacenova_web/assets/js/game/space_laser_trigger_test.mjs
+          node --test apps/spacenova_web/assets/js/game/station_npc_integration_test.mjs
+          node --test apps/spacenova_web/assets/js/game/station_outfitting_panel_test.mjs
+          node --test apps/spacenova_web/assets/js/game/station_trade_panel_test.mjs
+          node --test apps/spacenova_web/assets/js/game/bandwidth_probe_test.mjs
+          node --test apps/spacenova_web/assets/js/game/bandwidth_panel_test.mjs
+          node --test apps/spacenova_web/assets/js/game/space_environment_field_test.mjs
+          node --check apps/spacenova_web/assets/js/game/space_environment_visual.js
+          node --test apps/spacenova_web/assets/js/game/green_starbase_visual_test.mjs
+          node --test apps/spacenova_web/assets/js/game/orbital_regions_test.mjs
+          node --test apps/spacenova_web/assets/js/game/stereo_viewport_test.mjs
+          node --test apps/spacenova_web/assets/js/game/stereo_layout_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_alignment_keys_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_alignment_test.mjs
+          node --check apps/spacenova_web/assets/js/game/stereo_view.js
+          node --test apps/spacenova_web/assets/js/game/cockpit_mode_icons_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_mode_icon_test.mjs
+          node --check apps/spacenova_web/assets/js/game/helmet_client.mjs
+          node --check apps/spacenova_web/assets/js/game/helmet_relay_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_relay_test_test.mjs
+          node --test apps/spacenova_web/assets/js/game/sbs_relay_world_test.mjs
           node --test clients/tauri/tests/native_game_markup.test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_network_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_head_tracking_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_gaze_dwell_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_hud_pages_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_delta_integration_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_bandwidth_hud_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_gaze_integration_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_keyboard_only_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_screen_wake_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_planetary_navigation_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_encounter_view_test.mjs
-          node --test apps/sunracer_web/assets/js/game/planetary_body_test.mjs
-          node --test apps/sunracer_web/assets/js/game/ambient_refinery_traffic_test.mjs
-          node --test apps/sunracer_web/assets/js/game/station_warning_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_network_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_head_tracking_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_gaze_dwell_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_hud_pages_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_delta_integration_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_bandwidth_hud_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_gaze_integration_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_keyboard_only_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_screen_wake_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_planetary_navigation_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_encounter_view_test.mjs
+          node --test apps/spacenova_web/assets/js/game/planetary_body_test.mjs
+          node --test apps/spacenova_web/assets/js/game/ambient_refinery_traffic_test.mjs
+          node --test apps/spacenova_web/assets/js/game/station_warning_test.mjs

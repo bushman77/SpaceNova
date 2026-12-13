@@ -4,8 +4,8 @@ import {readFile,lstat,writeFile,link,unlink} from "node:fs/promises"
 import {createHash,randomUUID} from "node:crypto"
 import {inflateSync} from "node:zlib"
 import path from "node:path"
-import {readStaticEqg} from "../apps/sunracer_web/assets/js/game/eqg_archive.mjs"
-import {compileCollision} from "../apps/sunracer_web/assets/js/game/eqg_collision.mjs"
+import {readStaticEqg} from "../apps/spacenova_web/assets/js/game/eqg_archive.mjs"
+import {compileCollision} from "../apps/spacenova_web/assets/js/game/eqg_collision.mjs"
 const root=path.resolve("assets/systems")
 const [system,body,zone,revision,regionId]=process.argv.slice(2)
 const id=/^[a-z][a-z0-9_]{0,31}$/

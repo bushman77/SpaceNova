@@ -1,0 +1,115 @@
+name: Validate SpaceNova pilot registration and verification
+
+on:
+  push:
+    branches: [native_client, story_line]
+    paths:
+      - "apps/spacenova/lib/spacenova/accounts/**"
+      - "apps/spacenova/lib/spacenova/pilot_location.ex"
+      - "apps/spacenova/lib/spacenova/pilot_location/**"
+      - "apps/spacenova/priv/repo/migrations/20261108010000_create_pilot_location_checkpoints.exs"
+      - "apps/spacenova/test/spacenova/pilot_location_test.exs"
+      - "apps/spacenova/lib/spacenova/accounts.ex"
+      - "apps/spacenova/lib/spacenova/mailer.ex"
+      - "apps/spacenova/lib/spacenova/email/**"
+      - "apps/spacenova/test/spacenova/email/**"
+      - "apps/spacenova/mix.exs"
+      - "mix.lock"
+      - "config/runtime.exs"
+      - "apps/spacenova/test/spacenova/accounts_test.exs"
+      - "apps/spacenova/test/support/fixtures/accounts_fixtures.ex"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/registration_controller.ex"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/registration_html/**"
+      - "apps/spacenova_web/lib/spacenova_web/registration_email.ex"
+      - "apps/spacenova_web/lib/spacenova_web/router.ex"
+      - "apps/spacenova_web/lib/spacenova_web/native_client_cors.ex"
+      - "apps/spacenova_web/lib/spacenova_web/native_login_limiter.ex"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/native_client_controller.ex"
+      - "apps/spacenova_web/lib/spacenova_web/endpoint.ex"
+      - "apps/spacenova_web/lib/spacenova_web/application.ex"
+      - "apps/spacenova_web/test/spacenova_web/controllers/native_client_controller_test.exs"
+      - "apps/spacenova_web/test/spacenova_web/controllers/registration_controller_test.exs"
+      - ".github/workflows/spacenova-account-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registration:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: spacenova_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3"
+          elixir-version: "1.18.4"
+      - name: Fetch dependencies
+        run: mix deps.get
+      - name: Compile with warnings as errors
+        run: mix compile --warnings-as-errors
+      - name: Verify account lifecycle and registration recovery
+        run: |
+          mix test apps/spacenova/test/spacenova/email/probe_test.exs
+          mix test apps/spacenova/test/spacenova/accounts_test.exs
+          mix test apps/spacenova/test/spacenova/pilot_location_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/controllers/registration_controller_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/controllers/session_controller_test.exs
+          mix test apps/spacenova_web/test/spacenova_web/controllers/native_client_controller_test.exs
+      - name: Check production SMTP runtime (no email sent)
+        env:
+          MIX_ENV: prod
+          DATABASE_URL: ecto://postgres:postgres@127.0.0.1/spacenova_test
+          SECRET_KEY_BASE: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          PHX_HOST: spacenova.info
+          SPACENOVA_PROXY_MODE: 'true'
+          SPACENOVA_EMAIL_PROVIDER: smtp
+          SMTP_HOST: smtp.example.test
+          SMTP_PORT: '587'
+          SMTP_USERNAME: ci-smtp-user
+          SMTP_PASSWORD: ci-not-a-real-secret
+          REGISTRATION_FROM_EMAIL: noreply@example.test
+          SPACENOVA_REGISTRATION_OPEN: 'false'
+        run: |
+          mix run --no-start -e '
+            cfg = Application.fetch_env!(:spacenova, SpaceNova.Mailer)
+            unless cfg[:adapter] == Swoosh.Adapters.SMTP and
+                   cfg[:tls] == :always and cfg[:tls_options][:verify] == :verify_peer and
+                   cfg[:tls_options][:depth] == 10 and
+                   cfg[:tls_options][:versions] == [:"tlsv1.2", :"tlsv1.3"] and
+                   cfg[:tls_options][:server_name_indication] == ~c"smtp.example.test" and
+                   is_list(cfg[:tls_options][:cacerts]) and
+                   cfg[:port] == 587 and
+                   Application.get_env(:spacenova_web, :email_delivery_configured) == true and
+                   Application.get_env(:spacenova_web, :registration_email_enabled) == false do
+              raise "SMTP transport misconfigured or registration accidentally enabled"
+            end
+            IO.puts("SMTP runtime verified; public signup remains closed")
+          '
+          SMTP_PORT=465 mix run --no-start -e '
+            cfg = Application.fetch_env!(:spacenova, SpaceNova.Mailer)
+            unless cfg[:adapter] == Swoosh.Adapters.SMTP and
+                   cfg[:port] == 465 and cfg[:ssl] == true and
+                   cfg[:sockopts][:verify] == :verify_peer and
+                   cfg[:sockopts][:depth] == 10 and
+                   cfg[:sockopts][:versions] == [:"tlsv1.2", :"tlsv1.3"] do
+              raise "Implicit TLS 465 socket verification is misconfigured"
+            end
+            IO.puts("Implicit TLS options verified")
+          '

@@ -2,7 +2,7 @@
 import {readFile,stat} from "node:fs/promises"
 import {createHash} from "node:crypto"
 import {inflateSync} from "node:zlib"
-import {readStaticEqg} from "../apps/sunracer_web/assets/js/game/eqg_archive.mjs"
+import {readStaticEqg} from "../apps/spacenova_web/assets/js/game/eqg_archive.mjs"
 const [file,zone]=process.argv.slice(2)
 if(!file||!zone){console.error("Usage: node scripts/inspect-eqg.mjs FILE.eqg ZONE_NAME");process.exit(2)}
 try{

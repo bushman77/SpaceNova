@@ -16,14 +16,14 @@ test("game source module imports use bundled Three.js, not a CDN", () => {
 })
 
 test("desktop packaging stages renderer and assets without build-time network access", async () => {
-  const temp = await mkdtemp(path.join(tmpdir(), "sunracer-stage-"))
+  const temp = await mkdtemp(path.join(tmpdir(), "spacenova-stage-"))
   const client = path.join(temp, "clients/tauri")
-  const game = path.join(temp, "apps/sunracer_web/assets/js/game")
-  const vendor = path.join(temp, "apps/sunracer_web/assets/node_modules/three")
-  const images = path.join(temp, "apps/sunracer_web/priv/static/images/game/ships")
-  const station = path.join(temp, "apps/sunracer_web/priv/static/images/game/station")
-  const landing = path.join(temp, "apps/sunracer_web/priv/static/images/landing")
-  const titleCss = path.join(temp, "apps/sunracer_web/assets/css")
+  const game = path.join(temp, "apps/spacenova_web/assets/js/game")
+  const vendor = path.join(temp, "apps/spacenova_web/assets/node_modules/three")
+  const images = path.join(temp, "apps/spacenova_web/priv/static/images/game/ships")
+  const station = path.join(temp, "apps/spacenova_web/priv/static/images/game/station")
+  const landing = path.join(temp, "apps/spacenova_web/priv/static/images/landing")
+  const titleCss = path.join(temp, "apps/spacenova_web/assets/css")
   try {
     for (const dir of [path.join(client, "ui"), game,
       path.join(vendor, "build"), path.join(vendor, "examples/jsm/loaders"),

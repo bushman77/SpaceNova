@@ -1,0 +1,75 @@
+name: Verify SpaceNova communications and parties
+
+on:
+  push:
+    branches: [native_client, story_line]
+    paths:
+      - "apps/spacenova_web/lib/**"
+      - "apps/spacenova_web/test/**"
+      - "apps/spacenova_web/assets/js/game/global_chat*.mjs"
+      - "apps/spacenova_web/assets/js/game/atlas_pilot_markers*.mjs"
+      - "apps/spacenova_web/assets/js/game/station_pilot_models*.mjs"
+      - "apps/core/lib/core/world/map_server.ex"
+      - "apps/core/lib/core/world/session_manager.ex"
+      - "apps/core/lib/core/universe/navigation.ex"
+      - "apps/core/test/core/universe/navigation_test.exs"
+      - "apps/spacenova_web/mix.exs"
+      - "apps/spacenova/lib/**"
+      - "apps/spacenova/test/support/**"
+      - "apps/spacenova/test/spacenova/guilds_test.exs"
+      - "apps/spacenova/priv/repo/migrations/**"
+      - "apps/spacenova/mix.exs"
+      - "config/**"
+      - "mix.exs"
+      - "mix.lock"
+      - ".github/workflows/spacenova-comms-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  communications:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: spacenova_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "27.3"
+          elixir-version: "1.18.4"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch dependencies
+        run: mix deps.get
+      - name: Compile with warnings as errors
+        run: mix compile --warnings-as-errors
+      - name: Verify authenticated communications and party membership
+        run: |
+          mix test apps/core/test/core/universe/navigation_test.exs
+          mix test apps/spacenova/test/spacenova/guilds_test.exs
+          mix test \
+            apps/spacenova_web/test/spacenova_web/atlas_pilots_test.exs \
+            apps/spacenova_web/test/spacenova_web/channels/guild_chat_channel_test.exs \
+            apps/spacenova_web/test/spacenova_web/party_manager_test.exs \
+            apps/spacenova_web/test/spacenova_web/channels/party_chat_channel_test.exs \
+            apps/spacenova_web/test/spacenova_web/channels/direct_chat_channel_test.exs \
+            apps/spacenova_web/test/spacenova_web/channels/global_chat_channel_test.exs
+      - name: Verify communications client routing and history
+        run: node --test apps/spacenova_web/assets/js/game/global_chat_test.mjs apps/spacenova_web/assets/js/game/atlas_pilot_markers_test.mjs apps/spacenova_web/assets/js/game/station_pilot_models_test.mjs

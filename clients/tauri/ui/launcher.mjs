@@ -34,7 +34,7 @@ function selectServer(value) {
   error.hidden = true
   const origin = serverOrigin(value)
   localStorage.setItem(storageKey, origin)
-  sessionStorage.setItem("sunracer-native-server", origin)
+  sessionStorage.setItem("spacenova-native-server", origin)
   input.value = origin
   connection.textContent = origin
   return origin

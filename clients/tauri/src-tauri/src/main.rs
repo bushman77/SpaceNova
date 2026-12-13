@@ -91,14 +91,14 @@ fn main() {
                     let allowed = network::bundled_url(url);
                     if !allowed {
                         // Avoid logging query strings or credentials.
-                        eprintln!("SunRacer: blocked main navigation to {}://{}:{}",
+                        eprintln!("SpaceNova: blocked main navigation to {}://{}:{}",
                             url.scheme(), url.host_str().unwrap_or(""), url.port_or_known_default().unwrap_or(0));
                     }
                     allowed
                 })
                 .on_page_load(|_window, payload| {
                     let url = payload.url();
-                    eprintln!("SunRacer: main page {:?} {}://{}{}",
+                    eprintln!("SpaceNova: main page {:?} {}://{}{}",
                         payload.event(), url.scheme(), url.host_str().unwrap_or(""),
                         if network::bundled_url(url) { url.path() } else { "" });
                 });
@@ -106,7 +106,7 @@ fn main() {
             let proxy = network::startup_proxy(app.handle());
             if let Some(proxy_url) = proxy.as_ref() {
                 window = window.proxy_url(proxy_url.parse()?);
-                eprintln!("SunRacer: native webview proxy enabled ({proxy_url})");
+                eprintln!("SpaceNova: native webview proxy enabled ({proxy_url})");
             }
 
             let main = window.build()?;
@@ -124,13 +124,13 @@ fn main() {
                 if let Err(error) = check_for_updates(handle).await {
                     // Never block game access when GitHub Releases is unreachable
                     // (for example, on a restricted institutional network).
-                    eprintln!("SunRacer update check unavailable: {error}");
+                    eprintln!("SpaceNova update check unavailable: {error}");
                 }
             });
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("failed to launch the SunRacer desktop client");
+        .expect("failed to launch the SpaceNova desktop client");
 }
 
 async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
@@ -152,21 +152,21 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
         .build().map_err(|error| error.to_string())?;
 
     let Some(update) = updater.check().await.map_err(|error| error.to_string())? else {
-        return Ok("SunRacer is up to date.".into());
+        return Ok("SpaceNova is up to date.".into());
     };
     let version = update.version.clone();
     let (send, receive) = tokio::sync::oneshot::channel();
     app.dialog()
         .message(format!(
-            "SunRacer {version} is available. Download and install the signed update now?"
+            "SpaceNova {version} is available. Download and install the signed update now?"
         ))
-        .title("SunRacer update available")
+        .title("SpaceNova update available")
         .buttons(MessageDialogButtons::OkCancel)
         .show(move |accepted| { let _ = send.send(accepted); });
 
     let accepted = receive.await.unwrap_or(false);
     if !accepted {
-        return Ok(format!("SunRacer {version} is available. Update postponed."));
+        return Ok(format!("SpaceNova {version} is available. Update postponed."));
     }
 
     match update.download_and_install(|_, _| {}, || {}).await {
@@ -175,14 +175,14 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
             #[cfg(not(target_os = "windows"))]
             app.restart();
             #[allow(unreachable_code)]
-            Ok("Update installed. Restarting SunRacer.".into())
+            Ok("Update installed. Restarting SpaceNova.".into())
         }
         Err(error) => {
-            eprintln!("SunRacer update installation failed: {error}");
+            eprintln!("SpaceNova update installation failed: {error}");
             app.dialog()
                 .message("The signed update could not be installed.")
                 .kind(MessageDialogKind::Error)
-                .title("SunRacer update failed")
+                .title("SpaceNova update failed")
                 .show(|_| {});
             Err(error.to_string())
         }

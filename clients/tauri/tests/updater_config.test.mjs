@@ -19,7 +19,7 @@ test("desktop version and updater verification settings are consistent", () => {
   assert.match(config.plugins.updater.pubkey, /^[A-Za-z0-9+/=]+$/)
   assert.ok(config.plugins.updater.pubkey.length > 100)
   assert.deepEqual(config.plugins.updater.endpoints, [
-    "https://github.com/bushman77/SunRacer/releases/latest/download/latest.json"
+    "https://github.com/bushman77/SpaceNova/releases/latest/download/latest.json"
   ])
   assert.equal(config.plugins.updater.windows.installMode, "basicUi")
 })
@@ -49,7 +49,7 @@ test("production window creates with optional native SOCKS5 proxy only on opt-in
   assert.equal(config.app.windows[0].create, false)
   assert.match(rustSource, /WebviewWindowBuilder::from_config/)
   const networkSource = readText("../src-tauri/src/network.rs")
-  assert.doesNotMatch(networkSource, /SUNRACER_USE_SOCKS_TUNNEL/)
+  assert.doesNotMatch(networkSource, /SPACENOVA_USE_SOCKS_TUNNEL/)
   assert.ok(networkSource.includes("socks5://{}:{}"))
   assert.match(networkSource, /require_local/)
   assert.match(rustSource, /window\.proxy_url\(proxy_url\.parse\(\)\?\)/)
@@ -58,14 +58,14 @@ test("production window creates with optional native SOCKS5 proxy only on opt-in
 })
 
 test("Native package identity remains stable while the launcher displays SpaceNova", () => {
-  assert.equal(config.productName, "SunRacer")
+  assert.equal(config.productName, "SpaceNova")
   assert.equal(config.app.windows[0].title, "SpaceNova")
-  assert.equal(packageConfig.name, "sunracer-client")
-  assert.match(cargoSource, /^name = "sunracer-client"$/m)
-  assert.match(readText("../src-tauri/Cargo.lock"), /name = "sunracer-client"/)
+  assert.equal(packageConfig.name, "spacenova-client")
+  assert.match(cargoSource, /^name = "spacenova-client"$/m)
+  assert.match(readText("../src-tauri/Cargo.lock"), /name = "spacenova-client"/)
   const npmLock = JSON.parse(readText("../package-lock.json"))
-  assert.equal(npmLock.name, "sunracer-client")
-  assert.equal(npmLock.packages[""].name, "sunracer-client")
+  assert.equal(npmLock.name, "spacenova-client")
+  assert.equal(npmLock.packages[""].name, "spacenova-client")
   assert.match(readText("../ui/index.html"), /<title>SpaceNova/)
   assert.match(readText("../ui/index.html"), /Space<span>Nova<\/span>/)
 })

@@ -1,4 +1,4 @@
-# SunRacer — global quests and dynamic world events
+# SpaceNova — global quests and dynamic world events
 
 **Status:** Owner-approved architectural direction, 2026-12-02. Global quest support and quest-triggered events (including solar flares and pirate raids) approved in principle. Specific event mechanics, frequencies, balance and production activation remain proposed. No runtime implementation or new playable content in this change.
 
@@ -24,7 +24,7 @@ Do not dispatch on every physics tick. Index subscriptions by event kind, scope 
 
 ## 3. Authoring layout (proposed)
 
-Under apps/sunracer/priv/quests:
+Under apps/spacenova/priv/quests:
 
 - sol/green_starbase/juno_rook.exs and existing NPC paths: dialogue and contact bindings.
 - campaign/sol/...: personal campaign missions.
@@ -32,7 +32,7 @@ Under apps/sunracer/priv/quests:
 - global/world/...: shared contribution quests.
 - global/npc/...: future shared NPC event bindings, not unrestricted callbacks.
 
-Separate world-event definitions may live in apps/sunracer/priv/world_events/sol/ or a dedicated equivalent. Each root requires an explicit schema and loader. The current NPC loader scans .exs files outside campaign; reserve/exclude global before adding any such scripts. No unsupported files are silently accepted. Continue using literal-only maps, never evaluate scripts or permit arbitrary executable effects.
+Separate world-event definitions may live in apps/spacenova/priv/world_events/sol/ or a dedicated equivalent. Each root requires an explicit schema and loader. The current NPC loader scans .exs files outside campaign; reserve/exclude global before adding any such scripts. No unsupported files are silently accepted. Continue using literal-only maps, never evaluate scripts or permit arbitrary executable effects.
 
 Example proposed world quest outcome (illustration only; not accepted by the current parser/schema):
 
@@ -71,7 +71,7 @@ Natural flares should normally originate in the environment scheduler; a quest m
 
 ## 6. Authority and fairness
 
-Core remains database-free and owns simulation consequences. Sunracer owns durable quest/event orchestration, participation, credits and evidence; the client presents state and sends authenticated action requests. Scripts are data only. The world-event coordinator may schedule only known event definitions and validated targets, never arbitrary commands. Normal NPC posts, baseline services, established routes, passage locks and private encounters are preserved. Use additive, temporary public event actors rather than replacing persistent NPCs. No global quest may advance another player's personal campaign, force mission acceptance, remove critical services, or make the only campaign path permanently impossible. Warning and safe retreat/alternative access precede damaging events. Avoid offline damage and griefing by event activation; no paid or repeatable farming loophole.
+Core remains database-free and owns simulation consequences. SpaceNova owns durable quest/event orchestration, participation, credits and evidence; the client presents state and sends authenticated action requests. Scripts are data only. The world-event coordinator may schedule only known event definitions and validated targets, never arbitrary commands. Normal NPC posts, baseline services, established routes, passage locks and private encounters are preserved. Use additive, temporary public event actors rather than replacing persistent NPCs. No global quest may advance another player's personal campaign, force mission acceptance, remove critical services, or make the only campaign path permanently impossible. Warning and safe retreat/alternative access precede damaging events. Avoid offline damage and griefing by event activation; no paid or repeatable farming loophole.
 
 World quests may track community totals separately from individual contributions. Require qualifying participation for rewards; choose contribution rules, caps and join/expiry behavior explicitly per reviewed quest. Deduplicate committed cargo transfers and combat settlement IDs; protect concurrent increments and terminal settlement in a transaction. Server/world namespace, instance, objective and participant must be part of appropriate identities. Shared quest instances are not the existing 1–10 personal chapter rows. Design shared persistence only when the first real world quest is reviewed.
 

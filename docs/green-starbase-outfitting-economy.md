@@ -43,7 +43,7 @@ estimated reliably until that system exists.
 
 ## Balancing assumptions and next gates
 
-- Starter Sunracer: one upgradeable laser hardpoint (built-in Garnet: 10 damage)
+- Starter SpaceNova: one upgradeable laser hardpoint (built-in Garnet: 10 damage)
   and one generator hardpoint; two saved loadout configurations.
 - The prices are initial manual tuning targets. The effect magnitudes in the
   current equipment catalog are also provisional.

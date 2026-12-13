@@ -3,7 +3,7 @@
 import {readFileSync, readdirSync} from "node:fs"
 import {fileURLToPath} from "node:url"
 import path from "node:path"
-const dir = fileURLToPath(new URL("../../../apps/sunracer_web/priv/static/images/game/station/", import.meta.url))
+const dir = fileURLToPath(new URL("../../../apps/spacenova_web/priv/static/images/game/station/", import.meta.url))
 let failures = 0
 for (const name of readdirSync(dir).filter(n => n.endsWith(".glb"))) {
   try {

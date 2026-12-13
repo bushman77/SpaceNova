@@ -4,11 +4,11 @@ on:
   push:
     branches: [story_line]
     paths:
-      - "apps/sunracer_web/assets/js/game/client.js"
-      - "apps/sunracer_web/assets/js/game/helmet_control.mjs"
-      - "apps/sunracer_web/assets/js/game/vr_only_rendering*.mjs"
-      - "apps/sunracer_web/lib/sunracer_web/controllers/game_html/show.html.heex"
-      - "apps/sunracer_web/assets/css/app.css"
+      - "apps/spacenova_web/assets/js/game/client.js"
+      - "apps/spacenova_web/assets/js/game/helmet_control.mjs"
+      - "apps/spacenova_web/assets/js/game/vr_only_rendering*.mjs"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/game_html/show.html.heex"
+      - "apps/spacenova_web/assets/css/app.css"
       - ".github/workflows/vr-only-rendering-tests.yml"
   workflow_dispatch:
 
@@ -25,6 +25,6 @@ jobs:
           node-version: "22"
       - name: Check presentation-only desktop VR optimization
         run: |
-          node --check apps/sunracer_web/assets/js/game/client.js
-          node --check apps/sunracer_web/assets/js/game/helmet_control.mjs
-          node --test apps/sunracer_web/assets/js/game/vr_only_rendering_test.mjs
+          node --check apps/spacenova_web/assets/js/game/client.js
+          node --check apps/spacenova_web/assets/js/game/helmet_control.mjs
+          node --test apps/spacenova_web/assets/js/game/vr_only_rendering_test.mjs

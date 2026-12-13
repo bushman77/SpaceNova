@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare SunRacer Earth terrain data on Linux, macOS or Windows.
+"""Prepare SpaceNova Earth terrain data on Linux, macOS or Windows.
 
 Run with Python 3.10+ from any directory. Stop the server and native client
 before preparing build inputs. No OS package installation or app launch.
@@ -19,10 +19,10 @@ import urllib.request
 import venv
 
 ROOT = Path(__file__).resolve().parents[1]
-CACHE = Path.home() / ".cache" / "sunracer"
-VENV = Path.home() / ".venvs" / "sunracer-terrain"
+CACHE = Path.home() / ".cache" / "spacenova"
+VENV = Path.home() / ".venvs" / "spacenova-terrain"
 LOCAL_CORE = ROOT / "apps/core/priv/terrain/earth_arrival.b64"
-LOCAL_JS = ROOT / "apps/sunracer_web/assets/js/game/earth_dem_data.mjs"
+LOCAL_JS = ROOT / "apps/spacenova_web/assets/js/game/earth_dem_data.mjs"
 SOURCE_NAME = "ETOPO_2022_v1_60s_N90W180_surface.tif"
 SOURCE_URL = ("https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/"
               "60s/60s_surface_elev_gtif/" + SOURCE_NAME)
@@ -210,10 +210,10 @@ def main():
             revision = verify_packs(pack_dir)
         if not args.client_only:
             print("Verified global revision:", revision)
-            print("Set SUNRACER_TERRAIN_PACK_DIR to:", pack_dir)
+            print("Set SPACENOVA_TERRAIN_PACK_DIR to:", pack_dir)
             print("Then start your Phoenix server with that environment variable.")
         print("Recompile Phoenix if hosting locally and rebuild native client assets.")
-        print("Run mix precommit and npm test --prefix apps/sunracer_web/assets.")
+        print("Run mix precommit and npm test --prefix apps/spacenova_web/assets.")
         print("Do not commit generated local DEM files or terrain source/pack data.")
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         print("Earth terrain setup failed:", error, file=sys.stderr)

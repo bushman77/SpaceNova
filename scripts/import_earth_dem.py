@@ -31,7 +31,7 @@ ATTRIBUTION = ("produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 "
                "and © Airbus Defence and Space GmbH 2014-2018 provided under "
                "COPERNICUS by the European Union and ESA; all rights reserved.")
 ELIXIR_DATA = ROOT / "apps/core/priv/terrain/earth_arrival.b64"
-JS_DATA = ROOT / "apps/sunracer_web/assets/js/game/earth_dem_data.mjs"
+JS_DATA = ROOT / "apps/spacenova_web/assets/js/game/earth_dem_data.mjs"
 
 def source_names():
     return [f"Copernicus_DSM_COG_10_N{lat:02d}_00_W{abs(lon):03d}_00_DEM"
@@ -107,7 +107,7 @@ def atomic_write(path, content):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, default=Path.home() / ".cache/sunracer/copernicus-dem")
+    parser.add_argument("--source-dir", type=Path, default=Path.home() / ".cache/spacenova/copernicus-dem")
     parser.add_argument("--offline", action="store_true", help="use the four cached named COGs")
     parser.add_argument("--accept-license", action="store_true", help="accept Copernicus GLO-30 licence terms")
     args = parser.parse_args()

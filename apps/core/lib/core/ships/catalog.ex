@@ -13,9 +13,9 @@ defmodule Core.Ships.Catalog do
     %Ship{
       id: 1,
       # Keep ID 1: existing accounts retain ownership of their starter ship.
-      # 1989 Sunracer: 300 armor, built-in Garnet-10 beam, four cargo pods,
+      # 1989 SpaceNova: 300 armor, built-in Garnet-10 beam, four cargo pods,
       # forward-class-1 shield, standard missile tube and .20 G drive.
-      name: "Sunracer",
+      name: "SpaceNova",
       hit_points: 300,
       shields: 0,
       # Existing simulation units are not m/s; movement balance remains

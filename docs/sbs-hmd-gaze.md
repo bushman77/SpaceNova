@@ -1,4 +1,4 @@
-# SunRacer — HMD gaze HUD interaction
+# SpaceNova — HMD gaze HUD interaction
 
 **Branch:** `star_base` · **Scope:** phone headset display only · **No server/gameplay authority changes**
 

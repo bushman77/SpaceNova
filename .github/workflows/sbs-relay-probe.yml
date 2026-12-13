@@ -11,14 +11,14 @@ on:
       - "clients/tauri/src-tauri/Cargo.lock"
       - "clients/tauri/src-tauri/build.rs"
       - "clients/tauri/src-tauri/tauri.conf.json"
-      - "apps/sunracer_web/assets/js/game/helmet_relay_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_relay_test_test.mjs"
-      - "apps/sunracer_web/assets/js/game/helmet_control.mjs"
-      - "apps/sunracer_web/assets/js/game/sbs_relay_world*.mjs"
-      - "apps/sunracer_web/lib/sunracer_web/channels/helmet_channel.ex"
-      - "apps/sunracer_web/assets/js/game/helmet_client.mjs"
-      - "apps/sunracer_web/lib/sunracer_web/controllers/game_html/show.html.heex"
-      - "apps/sunracer_web/lib/sunracer_web/controllers/helmet_html/show.html.heex"
+      - "apps/spacenova_web/assets/js/game/helmet_relay_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_relay_test_test.mjs"
+      - "apps/spacenova_web/assets/js/game/helmet_control.mjs"
+      - "apps/spacenova_web/assets/js/game/sbs_relay_world*.mjs"
+      - "apps/spacenova_web/lib/spacenova_web/channels/helmet_channel.ex"
+      - "apps/spacenova_web/assets/js/game/helmet_client.mjs"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/game_html/show.html.heex"
+      - "apps/spacenova_web/lib/spacenova_web/controllers/helmet_html/show.html.heex"
       - "clients/tauri/ui/index.html"
       - "clients/tauri/scripts/dev-sbs-relay.sh"
       - "clients/tauri/tests/sbs_relay_probe.test.mjs"
@@ -37,12 +37,12 @@ jobs:
         with:
           node-version: "22"
       - run: |
-          node --check apps/sunracer_web/assets/js/game/helmet_control.mjs
-          node --check apps/sunracer_web/assets/js/game/helmet_client.mjs
-          node --check apps/sunracer_web/assets/js/game/helmet_relay_test.mjs
-          node --check apps/sunracer_web/assets/js/game/sbs_relay_world.mjs
-          node --test apps/sunracer_web/assets/js/game/sbs_relay_world_test.mjs
-          node --test apps/sunracer_web/assets/js/game/helmet_relay_test_test.mjs
+          node --check apps/spacenova_web/assets/js/game/helmet_control.mjs
+          node --check apps/spacenova_web/assets/js/game/helmet_client.mjs
+          node --check apps/spacenova_web/assets/js/game/helmet_relay_test.mjs
+          node --check apps/spacenova_web/assets/js/game/sbs_relay_world.mjs
+          node --test apps/spacenova_web/assets/js/game/sbs_relay_world_test.mjs
+          node --test apps/spacenova_web/assets/js/game/helmet_relay_test_test.mjs
           node --test clients/tauri/tests/launcher_markup.test.mjs clients/tauri/tests/sbs_relay_probe.test.mjs clients/tauri/tests/native_game_markup.test.mjs
           bash -n clients/tauri/scripts/dev-sbs-relay.sh
   rust-probe-tests:

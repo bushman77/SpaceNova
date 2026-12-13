@@ -19,7 +19,7 @@ from rasterio.enums import Resampling
 from import_earth_dem import atomic_write, LAT, LON
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "apps/sunracer_web/assets/js/game/earth_vegetation_data.mjs"
+OUTPUT = ROOT / "apps/spacenova_web/assets/js/game/earth_vegetation_data.mjs"
 HALF, STEP, SIDE = 8000, 20, 800
 LOCAL = CRS.from_string(f"+proj=aeqd +lat_0={LAT} +lon_0={LON} +datum=WGS84 +units=m +no_defs")
 TRANSFORM = from_origin(-HALF, HALF, STEP, STEP)
@@ -27,7 +27,7 @@ BASE = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/"
 NAMES = [f"ESA_WorldCover_10m_2021_v200_N{lat:02d}W111_Map.tif" for lat in (42, 45)]
 CLASSES = {10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100}
 CREDIT = ("ESA WorldCover 10 m 2021 v200, © ESA WorldCover consortium, CC BY 4.0. "
-          "Cropped and resampled for SunRacer. https://doi.org/10.5281/zenodo.7254221")
+          "Cropped and resampled for SpaceNova. https://doi.org/10.5281/zenodo.7254221")
 
 
 def validate(grid):
@@ -60,7 +60,7 @@ def main():
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--source-dir", type=Path, help="directory with both named source TIFFs")
     parser.add_argument("--cache-dir", type=Path,
-                        default=Path.home()/".cache"/"sunracer"/"earth-vegetation")
+                        default=Path.home()/".cache"/"spacenova"/"earth-vegetation")
     args = parser.parse_args()
     cache = args.cache_dir.expanduser() / "worldcover-v200-arrival-20m.json"
     try:

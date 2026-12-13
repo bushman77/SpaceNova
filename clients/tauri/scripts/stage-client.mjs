@@ -42,11 +42,11 @@ export async function stageClient({
   compiledDev = false,
 } = {}) {
   const uiSource = path.join(client, "ui")
-  const gameSource = path.join(sourceRoot, "apps/sunracer_web/assets/js/game")
-  const gameImages = path.join(sourceRoot, "apps/sunracer_web/priv/static/images/game")
-  const landingImages = path.join(sourceRoot, "apps/sunracer_web/priv/static/images/landing")
-  const titleCss = path.join(sourceRoot, "apps/sunracer_web/assets/css/spacenova-home.css")
-  const threeSource = path.join(sourceRoot, "apps/sunracer_web/assets/node_modules/three")
+  const gameSource = path.join(sourceRoot, "apps/spacenova_web/assets/js/game")
+  const gameImages = path.join(sourceRoot, "apps/spacenova_web/priv/static/images/game")
+  const landingImages = path.join(sourceRoot, "apps/spacenova_web/priv/static/images/landing")
+  const titleCss = path.join(sourceRoot, "apps/spacenova_web/assets/css/spacenova-home.css")
+  const threeSource = path.join(sourceRoot, "apps/spacenova_web/assets/node_modules/three")
   const vendor = path.join(destination, "game", "vendor")
 
   // Refuse to stage a partial runtime. Installing the web assets' locked npm
@@ -56,7 +56,7 @@ export async function stageClient({
       await readFile(path.join(threeSource, sourcePath))
     } catch {
       throw new Error(
-        "Three.js vendor files are missing. Run: npm ci --prefix apps/sunracer_web/assets",
+        "Three.js vendor files are missing. Run: npm ci --prefix apps/spacenova_web/assets",
       )
     }
   }
@@ -98,7 +98,7 @@ export async function stageClient({
   }
 
   if (includeNativeGame) {
-    const publicAssets = path.join(sourceRoot, "apps/sunracer_web/priv/static/assets")
+    const publicAssets = path.join(sourceRoot, "apps/spacenova_web/priv/static/assets")
     const compiled = [
       ["native_game.js", "native_game.js"],
       ["helmet_gateway.js", "helmet_gateway.js"],
@@ -113,7 +113,7 @@ export async function stageClient({
       }
     }
     const template = await readFile(path.join(sourceRoot,
-      "apps/sunracer_web/lib/sunracer_web/controllers/game_html/show.html.heex"), "utf8")
+      "apps/spacenova_web/lib/spacenova_web/controllers/game_html/show.html.heex"), "utf8")
     const gameHtml = nativeGameDocument(convertGameMarkup(template))
     await writeFile(path.join(destination, "game.html"), gameHtml)
   }
@@ -144,7 +144,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const compiledDev=process.argv.includes("--dev")&&process.env.SPACENOVA_EQG_DEV==="1"
   stageClient({previewPack,compiledDev}).then(
     ({destination, modules}) =>
-      console.log("SunRacer: staged " + modules + " game modules and graphics in " + destination),
+      console.log("SpaceNova: staged " + modules + " game modules and graphics in " + destination),
     error => { console.error(error); process.exitCode = 1 },
   )
 }

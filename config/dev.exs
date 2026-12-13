@@ -1,11 +1,11 @@
 import Config
 
 # Configure your database
-config :sunracer, Sunracer.Repo,
+config :spacenova, SpaceNova.Repo,
   username: "postgres",
   password: "postgres",
   hostname: "localhost",
-  database: "sunracer_dev",
+  database: "spacenova_dev",
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
@@ -16,13 +16,13 @@ config :sunracer, Sunracer.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
-config :sunracer_web, SunracerWeb.Endpoint,
+config :spacenova_web, SpaceNovaWeb.Endpoint,
   # Dev cockpit and paired HMD must both reach the same Phoenix server.
   # Bind all interfaces by default for LAN headset access. Run on a trusted
-  # network; set SUNRACER_LOOPBACK_ONLY=1 to restrict access to this laptop.
+  # network; set SPACENOVA_LOOPBACK_ONLY=1 to restrict access to this laptop.
   http: [
     ip:
-      if(System.get_env("SUNRACER_LOOPBACK_ONLY") == "1", do: {127, 0, 0, 1}, else: {0, 0, 0, 0}),
+      if((System.get_env("SPACENOVA_LOOPBACK_ONLY") || System.get_env("SUNRACER_LOOPBACK_ONLY")) == "1", do: {127, 0, 0, 1}, else: {0, 0, 0, 0}),
     port: 4000
   ],
   check_origin: false,
@@ -30,17 +30,17 @@ config :sunracer_web, SunracerWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "kqIfy3kcJcfaUSA/cHfmnWh/ByQViFIZM0odCFjLAj1O+aVK6y2MXqB56Gnqng2I",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:sunracer_web, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:sunracer_web, ~w(--watch)]}
+    esbuild: {Esbuild, :install_and_run, [:spacenova_web, ~w(--sourcemap=inline --watch)]},
+    tailwind: {Tailwind, :install_and_run, [:spacenova_web, ~w(--watch)]}
   ]
 
 # Trusted local HTTPS replaces local HTTP on the SAME port 4000. Generate
 # certificates with mkcert (see clients/tauri/README.md) and opt in with
-# SUNRACER_DEV_HTTPS=1. HTTP remains the default in development.
-if System.get_env("SUNRACER_DEV_HTTPS") == "1" do
-  cert_dir = Path.expand("../apps/sunracer_web/priv/cert", __DIR__)
+# SPACENOVA_DEV_HTTPS=1. HTTP remains the default in development.
+if (System.get_env("SPACENOVA_DEV_HTTPS") || System.get_env("SUNRACER_DEV_HTTPS")) == "1" do
+  cert_dir = Path.expand("../apps/spacenova_web/priv/cert", __DIR__)
 
-  config :sunracer_web, SunracerWeb.Endpoint,
+  config :spacenova_web, SpaceNovaWeb.Endpoint,
     http: false,
     url: [host: "localhost", scheme: "https", port: 4000],
     https: [
@@ -65,7 +65,7 @@ end
 # interactive local development requires locally trusted HMD certificates.
 if System.get_env("CI") != "true" do
   lan_host =
-    case System.get_env("SUNRACER_DEV_LAN_HOST") do
+    case (System.get_env("SPACENOVA_DEV_LAN_HOST") || System.get_env("SUNRACER_DEV_LAN_HOST")) do
       host when is_binary(host) and host != "" ->
         String.trim(host)
 
@@ -103,7 +103,7 @@ if System.get_env("CI") != "true" do
 
           nil ->
             raise "No active private LAN IPv4 for the headset. " <>
-                    "Connect Wi-Fi or set SUNRACER_DEV_LAN_HOST to the laptop's LAN IP."
+                    "Connect Wi-Fi or set SPACENOVA_DEV_LAN_HOST to the laptop's LAN IP."
         end
     end
 
@@ -118,7 +118,7 @@ if System.get_env("CI") != "true" do
       raise "Headset HTTPS needs a private LAN IPv4 address; got #{inspect(lan_host)}"
   end
 
-  cert_dir = Path.expand("../apps/sunracer_web/priv/cert", __DIR__)
+  cert_dir = Path.expand("../apps/spacenova_web/priv/cert", __DIR__)
   certfile = Path.join(cert_dir, "localhost.pem")
   keyfile = Path.join(cert_dir, "localhost-key.pem")
 
@@ -132,7 +132,7 @@ if System.get_env("CI") != "true" do
     """
   end
 
-  config :sunracer_web, SunracerWeb.Endpoint,
+  config :spacenova_web, SpaceNovaWeb.Endpoint,
     https: [
       ip: {0, 0, 0, 0},
       port: 4443,
@@ -141,11 +141,11 @@ if System.get_env("CI") != "true" do
       keyfile: keyfile
     ]
 
-  config :sunracer_web, :helmet_dev_lan_https_origin, "https://" <> lan_host <> ":4443"
+  config :spacenova_web, :helmet_dev_lan_https_origin, "https://" <> lan_host <> ":4443"
 end
 
 # Reload browser tabs when matching files change.
-config :sunracer_web, SunracerWeb.Endpoint,
+config :spacenova_web, SpaceNovaWeb.Endpoint,
   live_reload: [
     web_console_logger: true,
     patterns: [
@@ -154,29 +154,29 @@ config :sunracer_web, SunracerWeb.Endpoint,
       # Gettext translations
       ~r"priv/gettext/.*\.po$",
       # Router, Controllers, LiveViews and LiveComponents
-      ~r"lib/sunracer_web/router\.ex$",
-      ~r"lib/sunracer_web/(controllers|live|components)/.*\.(ex|heex)$"
+      ~r"lib/spacenova_web/router\.ex$",
+      ~r"lib/spacenova_web/(controllers|live|components)/.*\.(ex|heex)$"
     ]
   ]
 
 # Development registration emails remain local (Swoosh.Local).
-config :sunracer_web,
+config :spacenova_web,
   registration_email_enabled: true,
   registration_from: "noreply@localhost"
 
 # The Tauri development webview uses its own local origin while Phoenix
 # listens on 4000. Keep this allowlist development-only and exact-match.
 # Production does not load config/dev.exs.
-config :sunracer_web, native_dev_socket_origins: ["http://127.0.0.1:1430"]
+config :spacenova_web, native_dev_socket_origins: ["http://127.0.0.1:1430"]
 
 # HMD pairing uses the laptop's discovered LAN address (e.g. 192.168.x.x)
 # but /socket has its own origin check. In development only, accept HTTP
 # WebSocket origins matching this machine's active HMD LAN host list.
 # Production does not load this setting.
-config :sunracer_web, allow_hmd_lan_socket_origin: true
+config :spacenova_web, allow_hmd_lan_socket_origin: true
 
 # Enable dev routes for dashboard and mailbox
-config :sunracer_web, dev_routes: true
+config :spacenova_web, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"

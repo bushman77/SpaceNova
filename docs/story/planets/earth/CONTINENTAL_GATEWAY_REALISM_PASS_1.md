@@ -12,7 +12,7 @@ Preserve Continental Gateway, its three canonical facility IDs, the existing arr
 ## 0. Verify the baseline
 
 Check working-tree status and HEAD; preserve locally generated DEM/material/model files and stashes. Do not reset, clean or overwrite untracked work. Inspect current `config/runtime.exs`, Core startup and the client build paths.
-Start local Phoenix with both `SUNRACER_SCRIPTED_QUESTS=1` and `SUNRACER_EARTH_STRUCTURES=1`, retaining any existing terrain-pack environment settings. In IEx, confirm `Application.get_env(:core, :earth_structures_enabled)` is true and `length(Core.World.SurfaceStructureLayout.current().buildings)` is three. If not, inspect the survey/startup failure rather than bypassing terrain validation. Verify the structure payload reaches browser, desktop and phone SBS; the flag alone does not prove rendering. Do not activate production features.
+Start local Phoenix with both `SPACENOVA_SCRIPTED_QUESTS=1` and `SPACENOVA_EARTH_STRUCTURES=1`, retaining any existing terrain-pack environment settings. In IEx, confirm `Application.get_env(:core, :earth_structures_enabled)` is true and `length(Core.World.SurfaceStructureLayout.current().buildings)` is three. If not, inspect the survey/startup failure rather than bypassing terrain validation. Verify the structure payload reaches browser, desktop and phone SBS; the flag alone does not prove rendering. Do not activate production features.
 
 ## 1. Site design and physical constraints
 
@@ -62,10 +62,10 @@ Inspect:
 - apps/core/lib/core/world/surface_structure_layout.ex
 - apps/core/lib/core/world/surface_structures.ex
 - apps/core/lib/core/world/earth_settlement_survey.ex
-- apps/sunracer_web/assets/js/game/earth_surface_art.mjs
-- apps/sunracer_web/assets/js/game/surface_structure_boxes.mjs
+- apps/spacenova_web/assets/js/game/earth_surface_art.mjs
+- apps/spacenova_web/assets/js/game/surface_structure_boxes.mjs
 - existing facadePlan, surfaceSitePlan, surfaceOfficeArt helpers (locate their modules)
-- apps/sunracer_web/assets/js/game/sbs_relay_world.mjs
+- apps/spacenova_web/assets/js/game/sbs_relay_world.mjs
 - scripts/prepare_earth_tree_lods.py and related setup/check scripts
 
 Use the existing server-supplied boxes as the source of truth. Derive decoration deterministically from valid facility IDs and geometry. Empty/malformed layout should never produce floating buildings. Retain current structure key/update and disposal behavior, and account for async texture/model cancellation on scene change. No gameplay dependency on downloaded art. Reuse materials and geometry, instance repeating decorative elements where useful, bound per-scene lights and draw calls; low-power SBS should use the same layout with simpler materials/dressing. Measure before/after frame time, draw calls, triangles and memory; no unmeasured FPS guarantees.
@@ -76,7 +76,7 @@ Use the existing server-supplied boxes as the source of truth. Derive decoration
 - Ground: visibly improved concrete and markings in desktop and SBS; no clipping, flicker, blocked return route or floating details.
 - Exteriors: each facility legible and distinct from pad; existing doors, swept collision, office furniture and restricted depot remain correct; safe restored poses.
 - Assets: provenance/manifest validated, offline packaged client works, missing/corrupt optional art safely falls back; no runtime network dependency, no leaks after repeated scene entry/exit.
-- Tests: `mix format`, focused Core structure tests, `mix precommit`, `npm test --prefix apps/sunracer_web/assets`, asset check and `mix assets.build`. Add targeted JS fixtures for deterministic placement, valid geometry and safe missing-asset behavior. Rebuild matching native and SBS viewers through the existing workflow.
+- Tests: `mix format`, focused Core structure tests, `mix precommit`, `npm test --prefix apps/spacenova_web/assets`, asset check and `mix assets.build`. Add targeted JS fixtures for deterministic placement, valid geometry and safe missing-asset behavior. Rebuild matching native and SBS viewers through the existing workflow.
 - Manual: take before/after screenshots from same viewpoint, walk terminal/office doors, test depot wall, return shuttle, reconnect, Atlas and low-power SBS. Report measured performance, remaining limitations and exact files changed.
 - Stop after each visual slice for owner review. No merge or deployment without approval.
 
@@ -92,7 +92,7 @@ The payload path and the client wiring were both traced and are **not** the faul
 
 Two things upstream of that are worth checking first, in this order.
 
-**The flag is environment gated.** `config/runtime.exs` sets `:earth_structures_enabled` only when `config_env() == :dev` *and* `SUNRACER_EARTH_STRUCTURES == "1"`. Under any other `MIX_ENV` the flag is false with no warning, and `SurfaceStructureLayout.current/0` returns empty rather than failing.
+**The flag is environment gated.** `config/runtime.exs` sets `:earth_structures_enabled` only when `config_env() == :dev` *and* `SPACENOVA_EARTH_STRUCTURES == "1"`. Under any other `MIX_ENV` the flag is false with no warning, and `SurfaceStructureLayout.current/0` returns empty rather than failing.
 
 **A survey failure takes down Core startup instead of reporting which candidate failed.** `SurfaceStructures.descriptor/1` accepts a candidate only when `report.within_terrain_limits? and report.relief_m == 0.0`. That second clause is exact float equality against zero, while `SurfaceFootprint` already passes anything with grade ≤ 0.1 and relief ≤ 1.0 m. Any terrain source that gives a candidate even sub-millimetre relief fails, `Enum.reduce_while` halts on the first failure, and commissioning is all-or-nothing: one candidate removes all three buildings. `SurfaceStructureLayout.configure(true)` then returns the bare `{:error, :unsuitable_foundation}` or `{:error, :terrain_unavailable}` from its `with`, and because `Core.Application.start/2` wraps that in `with :ok <- ...`, the error becomes the application's start result. Core fails to boot with a bare reason rather than naming the candidate, the terrain source or the measured relief.
 

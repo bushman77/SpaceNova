@@ -1,4 +1,4 @@
-# SunRacer — Merchant Cargo and Faction Playtest
+# SpaceNova — Merchant Cargo and Faction Playtest
 
 Branch: `sbs`. This is a manual acceptance checklist for the first
 server-authoritative combat → surrender → cargo → reputation slice.
@@ -11,7 +11,7 @@ Run from the umbrella root after installing dependencies and applying migrations
 git status --short
 git pull --ff-only origin sbs
 mix ecto.migrate
-mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
+mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
 mix test
 ```
 
@@ -28,7 +28,7 @@ map-verified settlement paths.
 
 ## Live cockpit and SBS check
 
-1. Start with room in the Sunracer hold; check `/equipment` for capacity,
+1. Start with room in the SpaceNova hold; check `/equipment` for capacity,
    the current cargo manifest and existing SOL faction standings. Those
    standings persist between sessions and might not begin at 0.
 2. In Atlas, set a course that encounters neutral merchant traffic. Hail
@@ -53,7 +53,7 @@ map-verified settlement paths.
 
 V1 maps **ten abstract strategic manifest units to one 1-tonne crate**.
 For example, an unmodified Harbor trader carries 32 industrial-parts units;
-an empty four-tonne Sunracer can seize 3 crates (3 tonnes), leaving 2
+an empty four-tonne SpaceNova can seize 3 crates (3 tonnes), leaving 2
 strategic units aboard that merchant.
 
 Cargo contents and faction names differ for other merchant routes, and a

@@ -22,7 +22,7 @@ from inspect_earth_tree_sources import digest, safe_members
 
 ROOT = Path(__file__).resolve().parents[1]
 INSPECTOR = ROOT / "scripts/blender_inspect_architecture.py"
-DEFAULT_CACHE = Path.home() / ".cache" / "sunracer" / "architecture-sources"
+DEFAULT_CACHE = Path.home() / ".cache" / "spacenova" / "architecture-sources"
 
 
 def archive_contents(path):

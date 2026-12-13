@@ -95,7 +95,7 @@ fn require_main_window_label(label: &str) -> Result<(), String> {
     if label == "main" {
         Ok(())
     } else {
-        Err("Native launcher commands are restricted to the SunRacer main window.".into())
+        Err("Native launcher commands are restricted to the SpaceNova main window.".into())
     }
 }
 
@@ -111,7 +111,7 @@ pub fn startup_proxy(app: &AppHandle) -> Option<String> {
         }
         Ok(_) => None,
         Err(error) => {
-            eprintln!("SunRacer: invalid local network preferences ({error}); using system proxy");
+            eprintln!("SpaceNova: invalid local network preferences ({error}); using system proxy");
             None
         }
     }
@@ -166,7 +166,7 @@ pub(crate) fn local_proxy_bypass(window: &WebviewWindow, proxy: String, reload_l
                 view.load_uri("tauri://localhost/index.html");
             }
         } else {
-            eprintln!("SunRacer: local proxy bypass could not be applied; use Connection recovery.");
+            eprintln!("SpaceNova: local proxy bypass could not be applied; use Connection recovery.");
         }
     })
 }
@@ -241,11 +241,11 @@ mod tests {
     fn bundled_and_account_origins_stay_separate() {
         assert!(bundled_url(&Url::parse("tauri://localhost/index.html").unwrap()));
         assert!(bundled_url(&Url::parse("http://tauri.localhost/game.html").unwrap()));
-        assert!(!bundled_url(&Url::parse("https://sunracer.ddns.net/register").unwrap()));
-        assert!(account_destination("https://sunracer.ddns.net/register").is_ok());
+        assert!(!bundled_url(&Url::parse("https://spacenova.info/register").unwrap()));
+        assert!(account_destination("https://spacenova.info/register").is_ok());
         assert!(account_destination("http://127.0.0.1:4000/forgot-password").is_ok());
         for invalid in ["tauri://localhost/index.html", "http://tauri.localhost/",
-            "https://tauri.localhost/", "https://sunracer.ddns.net/play",
+            "https://tauri.localhost/", "https://spacenova.info/play",
             "http://example.com/register", "https://user:secret@example.com/register"] {
             assert!(account_destination(invalid).is_err(), "{invalid}");
         }

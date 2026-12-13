@@ -209,7 +209,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path)
     parser.add_argument("--output", type=Path,
-                        default=Path.home() / ".cache/sunracer/terrain/etopo2022-l5")
+                        default=Path.home() / ".cache/spacenova/terrain/etopo2022-l5")
     parser.add_argument("--max-level", type=int, choices=range(8), default=5)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()

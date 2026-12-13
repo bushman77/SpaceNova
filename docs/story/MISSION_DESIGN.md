@@ -91,19 +91,19 @@ The existing code establishes a useful functional design:
 
 | Component | Current responsibility |
 | --- | --- |
-| Sunracer.Story.Prologue | Pure transition function, eligibility checks, prompts, dialogue and effect intents |
-| Sunracer.Story | Reads verified facts, locks progress, applies transitions and durable effects, broadcasts changes |
-| Sunracer.Story.Progress | One persisted row per pilot and chapter |
-| Sunracer.Story.Reward | Unique reward receipt per pilot and reward ID |
-| Sunracer.Story.Scenes | Radio scenes on committed step changes |
+| SpaceNova.Story.Prologue | Pure transition function, eligibility checks, prompts, dialogue and effect intents |
+| SpaceNova.Story | Reads verified facts, locks progress, applies transitions and durable effects, broadcasts changes |
+| SpaceNova.Story.Progress | One persisted row per pilot and chapter |
+| SpaceNova.Story.Reward | Unique reward receipt per pilot and reward ID |
+| SpaceNova.Story.Scenes | Radio scenes on committed step changes |
 | Core.Universe.StoryTraffic | Private, server-staged prologue vessels |
 | Core.World.StationAttendants | Fixed service roster and validated conversation |
-| Sunracer.World / SunracerWeb.WorldChannel | Integration with authenticated world actions and pilot-specific updates |
+| SpaceNova.World / SpaceNovaWeb.WorldChannel | Integration with authenticated world actions and pilot-specific updates |
 | story_hud.mjs / story_radio.mjs / SBS story HUD | Objective and narrative presentation |
 
 Current facts that matter before implementing Chapter 1:
 
-- `Sunracer.Story` is hardcoded to Prologue for progress lookup, row locking, transitions, topics, completion, public state and scenes. Broadcast currently uses the SOL topic and the channel filters by pilot.
+- `SpaceNova.Story` is hardcoded to Prologue for progress lookup, row locking, transitions, topics, completion, public state and scenes. Broadcast currently uses the SOL topic and the channel filters by pilot.
 - The database already has a unique index on `(user_id, chapter)`, but the `story_progress_step_range` constraint requires step 1–10 for every row. Do not assume it supports arbitrary chapter lengths.
 - `story_rewards` has a unique index on `(user_id, reward_id)`. The current prologue settlement consumes three medical crates, grants 500 credits, records a license flag and +5 Helios standing, using the existing receipt and faction-event mechanisms.
 - The pure Prologue.apply/3 engine returns `:ignore` or next progress and effect intents. It does not own a clock, database or socket.

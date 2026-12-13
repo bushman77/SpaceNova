@@ -1,4 +1,4 @@
-# SunRacer
+# SpaceNova
 
 An experimental Elixir/OTP and Phoenix space-MMO server. The server is being
 built as an authoritative game system: clients submit intentions, while
@@ -18,11 +18,11 @@ client for sector 1-1.
   development and test configuration, or equivalent local config overrides
 
 The existing production EC2 deployment uses Caddy HTTPS on port 443 with
-Phoenix bound privately to 127.0.0.1:4000 (`SUNRACER_PROXY_MODE=true`).
+Phoenix bound privately to 127.0.0.1:4000 (`SPACENOVA_PROXY_MODE=true`).
 Direct Phoenix TLS on port 4000 is an optional separate deployment mode.
 Production requires `DATABASE_URL` and `SECRET_KEY_BASE`.
-See [the networking guide](docs/sunracer-port-4000.md) and
-[the email registration guide](docs/sunracer-registration.md).
+See [the networking guide](docs/spacenova-port-4000.md) and
+[the email registration guide](docs/spacenova-registration.md).
 Never commit production secrets or certificate private keys.
 
 ## Development
@@ -34,7 +34,7 @@ mix setup
 mix phx.server
 ```
 
-The setup alias fetches dependencies, creates and migrates `sunracer_dev`,
+The setup alias fetches dependencies, creates and migrates `spacenova_dev`,
 seeds two playable pilots, and installs/builds the browser assets. Open
 <http://localhost:4000> after the server starts, choose **Launch browser
 client**, and sign in with either development account:
@@ -63,7 +63,7 @@ mix hex.audit
 
 `mix precommit` compiles with warnings treated as errors, removes unused lock
 entries, formats the project, and runs the complete umbrella test suite. The
-test aliases create and migrate `sunracer_test` automatically. Run
+test aliases create and migrate `spacenova_test` automatically. Run
 `mix hex.audit` before releases to check the locked Hex packages against current
 retirements and security advisories.
 
@@ -72,7 +72,7 @@ short-lived signed socket token. Channel commands contain only movement,
 target-selection, target-clearing, and laser-fire intentions. Core owns
 sessions, map bounds, positions, health, damage, cooldowns, NPC decisions, and
 simulation ticks. Original placeholder graphics live under
-`apps/sunracer_web/priv/static/images/game`; their categories and dimensions
+`apps/spacenova_web/priv/static/images/game`; their categories and dimensions
 are defined in `assets/js/game/asset_catalog.js`.
 
 ## Earth terrain setup (developer machines)
@@ -91,7 +91,7 @@ On Windows use PowerShell:
     py -3 scripts/setup_earth_terrain.py --accept-license --client-only
 
 Ask the host for the local DEM SHA256 printed by their installer (or the
-DEM_SHA256 line in apps/sunracer_web/assets/js/game/earth_dem_data.mjs).
+DEM_SHA256 line in apps/spacenova_web/assets/js/game/earth_dem_data.mjs).
 Pass --expected-local-sha256 HASH to verify it before building. Import output
 can differ by source or library versions; if mismatched, coordinate a matching
 licensed build input pair rather than disabling the compatibility check.
@@ -100,7 +100,7 @@ If hosting your own server, omit --client-only:
 
     python3 scripts/setup_earth_terrain.py --accept-license
 
-This creates/reuses ~/.venvs/sunracer-terrain and ~/.cache/sunracer, imports
+This creates/reuses ~/.venvs/spacenova-terrain and ~/.cache/spacenova, imports
 the four Copernicus files and the ~444 MiB NOAA raster, and builds/verifies
 the immutable L0-L5 packs. Allow several GB of free disk and memory for the
 offline import. Existing valid inputs are reused; corrupt or mismatched
@@ -110,17 +110,17 @@ No operating-system packages, secrets or certificates are installed.
 
 After setup, for a Linux/macOS host:
 
-    export SUNRACER_TERRAIN_PACK_DIR="$HOME/.cache/sunracer/terrain/etopo2022-l5"
+    export SPACENOVA_TERRAIN_PACK_DIR="$HOME/.cache/spacenova/terrain/etopo2022-l5"
     mix precommit
-    npm test --prefix apps/sunracer_web/assets
+    npm test --prefix apps/spacenova_web/assets
     mix assets.build
     iex -S mix phx.server
 
 On a Windows PowerShell host (use py -3 for the installer):
 
-    $env:SUNRACER_TERRAIN_PACK_DIR = Join-Path $HOME ".cache/sunracer/terrain/etopo2022-l5"
+    $env:SPACENOVA_TERRAIN_PACK_DIR = Join-Path $HOME ".cache/spacenova/terrain/etopo2022-l5"
     mix precommit
-    npm test --prefix apps/sunracer_web/assets
+    npm test --prefix apps/spacenova_web/assets
     mix assets.build
     iex -S mix phx.server
 
@@ -239,13 +239,13 @@ See [SBS flight and navigation notes](docs/sbs-3d.md).
 ### Rebuild the 3D cockpit JavaScript after changes
 
 The umbrella root forwards `mix assets.setup`, `mix assets.build`, and
-`mix assets.deploy` to `apps/sunracer_web`, where the Phoenix
+`mix assets.deploy` to `apps/spacenova_web`, where the Phoenix
 esbuild/Tailwind aliases are defined. After updating `sbs`, stop the
 server and from the repository root run:
 
 ```sh
 mix assets.build
-grep -n -m1 'lastPitchKey' apps/sunracer_web/priv/static/assets/js/app.js
+grep -n -m1 'lastPitchKey' apps/spacenova_web/priv/static/assets/js/app.js
 ```
 
 If that grep does not match, the compiled JS is still outdated or the
@@ -331,7 +331,7 @@ the player's nose and the two authoritative rays still determine hits.
 
 The demo now starts with **one** NPC instead of three: an orange **Dart**
 pirate fighter, modelled as original low-poly delta-wing geometry in
-`apps/sunracer_web/assets/js/game/dart_model.mjs`. Its pointed nose,
+`apps/spacenova_web/assets/js/game/dart_model.mjs`. Its pointed nose,
 wide swept wings, compact dark canopy, dorsal fin and lit rear engines are
 an original Three.js interpretation of the 1989 *Space Rogue* Dart
 recognition-guide silhouette. The NPC is available in both 3D and stereo
@@ -341,7 +341,7 @@ Only one Dart can be present at a time; after destruction it respawns
 following the existing three-second test-sector delay. A broader,
 event-driven spawning system remains future work.
 
-Reference: 1989 *Sunracer Owner's Guide and Navigation Manual*,
+Reference: 1989 *SpaceNova Owner's Guide and Navigation Manual*,
 Traveller's Recognition Guide p. 32:
 https://cdn.steamstatic.com/steam/apps/569200/manuals/space_rogue_manual.pdf#page=36
 
@@ -378,12 +378,12 @@ ahead of server-owned star-system regions, real ephemeris/celestial
 coordinates, travel, stations and an encounter director.
 
 Presentation modules:
-- `apps/sunracer_web/assets/js/game/solar_system.mjs` — Solar System
+- `apps/spacenova_web/assets/js/game/solar_system.mjs` — Solar System
   catalog; star/planet/dwarf classification, mean AU, orbital period and
   schematic chart projection
-- `apps/sunracer_web/assets/js/game/solar_atlas.mjs` — SVG orbital
+- `apps/spacenova_web/assets/js/game/solar_atlas.mjs` — SVG orbital
   rings, selectable object markers, information pane
-- `apps/sunracer_web/assets/js/game/navigation_computer.mjs` —
+- `apps/spacenova_web/assets/js/game/navigation_computer.mjs` —
   system/sector tab orchestration and isolation of existing helm
   commands
 
@@ -437,7 +437,7 @@ The new modules in `apps/core` are:
   travel FSM with Earth as initial location, travel progress, abort,
   arrival and world event delivery.
 
-`SunracerWeb.WorldChannel` provides `solar_set_course` and
+`SpaceNovaWeb.WorldChannel` provides `solar_set_course` and
 `solar_cancel_course` intentions on the authenticated connection,
 and sends the initial `solar_navigation` snapshot with every
 successful join. SOL progress broadcasts are per player; the client
@@ -522,7 +522,7 @@ with M or Esc while cruise continues. No change to cruise lockouts.
 Test targeted changes from `apps/core` with
 `mix test test/core/universe/planetary_view_test.exs
 test/core/universe/navigation_test.exs`, and frontend with
-`npm test --prefix apps/sunracer_web/assets` from the umbrella root.
+`npm test --prefix apps/spacenova_web/assets` from the umbrella root.
 
 ### Interplanetary cruise V2 — real-time sublight travel (2026-11-02)
 
@@ -592,7 +592,7 @@ apparent size updates as the ship's distance changes. This is a
 planetary-relative tactical **staging** system: no orbital gravity,
 terrain, docking, atmospheric entry, or surface landings yet.
 
-`SunracerWeb.WorldChannel` enforces the server-resolved region on
+`SpaceNovaWeb.WorldChannel` enforces the server-resolved region on
 join, publishes SOL navigation to a dedicated shared topic, and pushes
 `world_region_changed` when the voyage arrives. The browser leaves
 its old channel, re-enters the destination region and refreshes its
@@ -613,8 +613,8 @@ orbital regions, not gravitationally simulated orbits.
 cd apps/core
 mix test test/core/universe/orbital_entry_test.exs test/core/universe/navigation_test.exs test/core/world/flight_dynamics_test.exs test/core/world/world_test.exs
 cd ../..
-npm test --prefix apps/sunracer_web/assets
-mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
+npm test --prefix apps/spacenova_web/assets
+mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
 ```
 
 ### Fatal planetary collisions V1 — hard approach limit (2026-11-03)
@@ -649,7 +649,7 @@ mix test test/core/world/planetary_collision_test.exs \
   test/core/world/planetary_impact_integration_test.exs \
   test/core/world/flight_dynamics_test.exs
 cd ../..
-npm test --prefix apps/sunracer_web/assets
+npm test --prefix apps/spacenova_web/assets
 ```
 
 
@@ -693,7 +693,7 @@ mix test test/core/world/planetary_proximity_test.exs \
   test/core/world/planetary_impact_integration_test.exs \
   test/core/world/planetary_collision_test.exs
 cd ../..
-npm test --prefix apps/sunracer_web/assets
+npm test --prefix apps/spacenova_web/assets
 mix assets.build
 ```
 
@@ -737,8 +737,8 @@ mix test test/core/universe/sol_test.exs \
   test/core/world/planetary_proximity_test.exs \
   test/core/world/planetary_impact_integration_test.exs
 cd ../..
-mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
-npm test --prefix apps/sunracer_web/assets
+mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
+npm test --prefix apps/spacenova_web/assets
 mix assets.build
 ```
 
@@ -796,8 +796,8 @@ mix test test/core/universe/traffic_test.exs \
   test/core/universe/encounters_test.exs \
   test/core/universe/navigation_test.exs
 cd ../..
-mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
-npm test --prefix apps/sunracer_web/assets
+mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
+npm test --prefix apps/spacenova_web/assets
 mix assets.build
 ```
 
@@ -836,8 +836,8 @@ mix test apps/core/test/core/universe/encounter_director_test.exs \
   apps/core/test/core/universe/encounters_test.exs \
   apps/core/test/core/universe/navigation_test.exs \
   apps/core/test/core/universe/traffic_test.exs
-mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
-npm test --prefix apps/sunracer_web/assets
+mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
+npm test --prefix apps/spacenova_web/assets
 mix precommit
 ```
 
@@ -878,8 +878,8 @@ Suggested checks from the umbrella root:
 
 ```sh
 mix test apps/core/test/core/universe/navigation_test.exs
-mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
-npm test --prefix apps/sunracer_web/assets
+mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
+npm test --prefix apps/spacenova_web/assets
 mix assets.build
 mix precommit
 ```
@@ -899,7 +899,7 @@ paired SBS headset/phone on the **same trusted LAN** can access the laptop at
 the laptop but cannot be used from a separate device.
 
 Run normally: `iex -S mix phx.server`. To deliberately restrict the dev server
-to the laptop, launch with `SUNRACER_LOOPBACK_ONLY=1 iex -S mix phx.server`.
+to the laptop, launch with `SPACENOVA_LOOPBACK_ONLY=1 iex -S mix phx.server`.
 This dev configuration is not intended for untrusted/public networks;
 `check_origin: false` remains enabled for development and should not be
 used for a public deployment. Firewalls and Wi-Fi client isolation can still
@@ -1093,7 +1093,7 @@ Regression tests cover SOL encounter classification, different Scow
 combat stats and render selection for dynamically named Scow NPCs.
 Run Core World and Universe Traffic tests, Phoenix WorldChannel tests,
 Node assets tests, then assets build. The original source reference is
-the published 1989 Sunracer Owner's Guide, recognition guide p. 31.
+the published 1989 SpaceNova Owner's Guide, recognition guide p. 31.
 
 
 ### Scow render continuity and future directional damage (2026-11-03)
@@ -1116,7 +1116,7 @@ the generic fallback. The cockpit target readout includes `SCOW` or
 Tests cover preview class-switch cleanup, pending contacts, model identity,
 and map snapshot class forwarding.
 
-**Historical hit locations:** In Space Rogue's original Sunracer Owner's
+**Historical hit locations:** In Space Rogue's original SpaceNova Owner's
 Guide (combat p.12 and defenses p.16), damage can affect global hull armor
 or separately disable onboard components (engines, beam weapon, missile
 launcher, shields and ECM). Shields are **forward and aft hemispheres**:
@@ -1188,41 +1188,41 @@ https://cdn.steamstatic.com/steam/apps/569200/manuals/space_rogue_manual.pdf
 Tests to run: `mix test apps/core/test/core/npc/ai_test.exs`,
 `mix test apps/core/test/core/npc/cruise_route_test.exs`,
 `mix test apps/core/test/core/world/world_test.exs`,
-`mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs`,
-`npm test --prefix apps/sunracer_web/assets`, and `mix assets.build`.
+`mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs`,
+`npm test --prefix apps/spacenova_web/assets`, and `mix assets.build`.
 Full Mix/browser/HMD execution is still pending on the player's machine.
 
 
-### Sunracer starter, equipment locker, and civilian survival V1 (2026-11-03)
+### SpaceNova starter, equipment locker, and civilian survival V1 (2026-11-03)
 
-The original Space Rogue (1989) Sunracer Owner's Guide specifies a
+The original Space Rogue (1989) SpaceNova Owner's Guide specifies a
 12-metre scout with 300 armor (upgradable to 500), a Garnet laser (10),
 a standard missile launcher, Forward-1 directional shield, 0.20G
 acceleration, 45°/s turn and four 1-tonne cargo pods (eight maximum).
 See https://cdn.steamstatic.com/steam/apps/569200/manuals/space_rogue_manual.pdf
 in "Your Ship" (printed p.2).
 
-**Ship catalog ID 1 is now Sunracer**, preserving all existing account
+**Ship catalog ID 1 is now SpaceNova**, preserving all existing account
 ship ownership and its two saved configurations. The existing runtime's
 320 game-units/s speed is intentionally unchanged: it is not the
-original 0.20G acceleration model. Other SunRacer-influenced hulls
+original 0.20G acceleration model. Other SpaceNova-influenced hulls
 remain in the catalog for future ship ownership and purchases.
 
-Core.Ships.Stats now derives Sunracer's base 300 hull, 10 Garnet damage,
-four-tonne cargo capacity and the installed system metadata. Sunracer's
+Core.Ships.Stats now derives SpaceNova's base 300 hull, 10 Garnet damage,
+four-tonne cargo capacity and the installed system metadata. SpaceNova's
 single laser hardpoint is a **replacement**, not an additive mounting:
 Beryl (15), Sapphire (20), and previously owned LF-class modules
 replace the current 10-damage Garnet when fitted. Removing an upgrade
 restores the built-in Garnet at 10. Multi-slot later ships retain the
-existing additive SunRacer-style calculation. The hotbar retains
+existing additive SpaceNova-style calculation. The hotbar retains
 its internal stable action IDs so saved controls continue to work;
 the visible name is Garnet.
 
 **Important combat limitation:** Forward-1 shielding and the standard
-missile tube are recorded as installed Sunracer equipment, but the
+missile tube are recorded as installed SpaceNova equipment, but the
 existing combat implementation still uses aggregate damage/shield
 pools and has no physical fore/aft arcs or missile launch/inventory.
-Sunracer's generic pool remains zero to avoid fabricating an energy
+SpaceNova's generic pool remains zero to avoid fabricating an energy
 buffer. Directional shielding, acceleration and subsystem damage are
 separate physical-system milestones.
 
@@ -1240,10 +1240,10 @@ simulation; return to cockpit to start a new runtime session.
 
 **Persistent cargo hold:** The existing `player_equipment.items`
 inventory JSON now carries a separate `cargo` stack map. Typed
-`Sunracer.Cargo.Catalog` commodities currently weigh one tonne
-per quantity. `Sunracer.Inventory.add_cargo/remove_cargo` use DB
+`SpaceNova.Cargo.Catalog` commodities currently weigh one tonne
+per quantity. `SpaceNova.Inventory.add_cargo/remove_cargo` use DB
 locks, account-checked active ship capacity, and server-supplied
-catalog masses. Sunracer is limited to four tonnes; unknown cargo
+catalog masses. SpaceNova is limited to four tonnes; unknown cargo
 identifiers and negative or excessive quantities are rejected.
 A starter account has an empty hold, with no client API to mint
 cargo. Station shop transactions, cargo pods upgrades, transfer from
@@ -1267,13 +1267,13 @@ Testing:
 ```sh
 mix test apps/core/test/core/ships/stats_test.exs
 mix test apps/core/test/core/world/world_test.exs
-mix test apps/sunracer/test/sunracer/accounts_test.exs
-mix test apps/sunracer/test/sunracer/inventory_test.exs
-mix test apps/sunracer/test/sunracer/ship_stats_test.exs
-mix test apps/sunracer/test/sunracer/loadouts_test.exs
-mix test apps/sunracer_web/test/sunracer_web/controllers/equipment_controller_test.exs
-mix test apps/sunracer_web/test/sunracer_web/channels/world_channel_test.exs
-npm test --prefix apps/sunracer_web/assets
+mix test apps/spacenova/test/spacenova/accounts_test.exs
+mix test apps/spacenova/test/spacenova/inventory_test.exs
+mix test apps/spacenova/test/spacenova/ship_stats_test.exs
+mix test apps/spacenova/test/spacenova/loadouts_test.exs
+mix test apps/spacenova_web/test/spacenova_web/controllers/equipment_controller_test.exs
+mix test apps/spacenova_web/test/spacenova_web/channels/world_channel_test.exs
+npm test --prefix apps/spacenova_web/assets
 mix assets.build
 ```
 All tests and browser/HMD acceptance require local execution. No new

@@ -67,7 +67,7 @@ Eligibility requires completed `sol.following_money` step 10, all its evidence a
 
 **Elias Mercer (proposed):** "I can certify the declaration and the handling requirements associated with it. They don't agree. Here is the consignment reference. I cannot tell you what was actually loaded or where it went after leaving our jurisdiction."
 
-**Mara:** "I remember the emitter damage on your Sunracer. Some of these classifications overlap with military-grade hardware. That doesn't tell me who built the weapons that hit you. It tells me what to look for in an actual shipment record."
+**Mara:** "I remember the emitter damage on your SpaceNova. Some of these classifications overlap with military-grade hardware. That doesn't tell me who built the weapons that hit you. It tells me what to look for in an actual shipment record."
 
 **Juno:** "Then let's establish whether the freight exists."
 

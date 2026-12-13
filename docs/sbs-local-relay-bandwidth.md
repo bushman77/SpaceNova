@@ -1,4 +1,4 @@
-# SunRacer — SBS Local Relay and Bandwidth Budget
+# SpaceNova — SBS Local Relay and Bandwidth Budget
 
 **Status:** Stage 0 instrumentation implemented; secure LAN relay NOT implemented.
 **Branch:** `star_base`. No new branches, automatic EC2 deployment or `mix format`.
@@ -14,7 +14,7 @@
 
 ## Stage 0 — in-client bandwidth probes (implemented)
 
-The desktop and phone expose `window.sunRacerBandwidth.snapshot()` in their respective browser consoles.
+The desktop and phone expose `window.SpaceNovaBandwidth.snapshot()` in their respective browser consoles.
 The probe records only event names, message counts and UTF-8 JSON PAYLOAD byte estimates, not credentials, game-state objects, raw messages or player IDs.
 Capture at least 30 seconds in each situation: idle Atlas, cruise, asteroid-belt free flight, combat, and disconnect/reconnect.
 Inspect `receivedBytesPerSecond`, `sentBytesPerSecond`, `window`, `total` and `byEvent`. The phone's `helmet_control/world_state` count reveals duplicated snapshots.
@@ -53,7 +53,7 @@ Do not move this milestone to EC2 production until the local secure relay and ne
 ## Reading the stage-0 estimates
 
 On the laptop, open **NET** at the bottom-right of the Tauri game window.
-On the headset, use `window.sunRacerBandwidth.snapshot()` in the browser console
+On the headset, use `window.SpaceNovaBandwidth.snapshot()` in the browser console
 to inspect the JSON payload estimates collected during play. The SBS cockpit
 has no per-eye RX/TX readout.
 
@@ -78,7 +78,7 @@ The S21 showed ~19.4 KiB/s incoming JSON while stationary. The existing headset 
 
 The native Tauri launcher has a new opt-in **SBS relay test**. It starts a
 restricted HTTPS listener **only** after a local user clicks Start, and only
-on a single explicit private LAN IPv4 address (`SUNRACER_SBS_BIND`, port
+on a single explicit private LAN IPv4 address (`SPACENOVA_SBS_BIND`, port
 4455 in the developer script). It reuses the phone-trusted mkcert certificate
 and never falls back to plaintext. The existing login bridge, Phoenix stream,
 and HMD rendering are untouched.
@@ -253,7 +253,7 @@ and traffic measurements.
 
 ## 2026-11-25 — Installed headset relay: no command-line configuration
 
-- Opening the HMD panel selects the already discovered private HTTPS headset IPv4 and binds port 4455 on that exact interface. The optional developer bind override must match. No wildcard/public/loopback bind, no listener at app startup, no TLS downgrade. Existing trusted local Phoenix certificate/key are discovered in the standard app config directory or the existing ~/SunRacer checkout. A native Certificate setup button selects and validates a certificate/key pair once and saves only local file paths; retry requires no relaunch or environment variables. Existing Phoenix pairing is preserved on relay failure.
+- Opening the HMD panel selects the already discovered private HTTPS headset IPv4 and binds port 4455 on that exact interface. The optional developer bind override must match. No wildcard/public/loopback bind, no listener at app startup, no TLS downgrade. Existing trusted local Phoenix certificate/key are discovered in the standard app config directory or the existing ~/SpaceNova checkout. A native Certificate setup button selects and validates a certificate/key pair once and saves only local file paths; retry requires no relaunch or environment variables. Existing Phoenix pairing is preserved on relay failure.
 - The trusted HTTPS phone page on the same LAN IP:4443 and phone CA trust remain prerequisites for the optimized local stream. Public EC2 phone origins retain direct Phoenix connectivity; fully automatic trusted certificate provisioning and local asset serving for arbitrary installations remain separate work. No secrets bundled or transferred. Added Rust address validation and native markup/IPC checks; full builds and Galaxy acceptance pending.
 
 

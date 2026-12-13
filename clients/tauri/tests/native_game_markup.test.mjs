@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {convertGameMarkup, nativeGameDocument} from "../scripts/native-game-markup.mjs"
 
-const template = readFileSync(new URL("../../../apps/sunracer_web/lib/sunracer_web/controllers/game_html/show.html.heex", import.meta.url), "utf8")
+const template = readFileSync(new URL("../../../apps/spacenova_web/lib/spacenova_web/controllers/game_html/show.html.heex", import.meta.url), "utf8")
 const markup = convertGameMarkup(template)
 const document = nativeGameDocument(markup)
 
@@ -82,7 +82,7 @@ test("native sign-in shares the SpaceNova title screen and retains its auth cont
   assert.match(document, /id="native-password" type="password" name="password" autocomplete="current-password"/)
   assert.match(document, /href="\.\/index\.html">← Return to launcher/)
   assert.match(document, /id="game-client" hidden/)
-  assert.doesNotMatch(document, /SUNRACER \/ SECURE UPLINK/)
+  assert.doesNotMatch(document, /SPACENOVA \/ SECURE UPLINK/)
   const css = readFileSync(new URL("../ui/native_shell.css", import.meta.url), "utf8")
   assert.match(css, /background:rgb\(3 9 20 \/ 80%\)/)
   assert.match(css, /\.native-login\[hidden\],#game-client\[hidden\],#native-login-error\[hidden\] \{display:none!important\}/)

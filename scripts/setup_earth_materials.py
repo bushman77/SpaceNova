@@ -13,7 +13,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "apps/sunracer_web/assets/js/game/earth_material_data.mjs"
+OUTPUT = ROOT / "apps/spacenova_web/assets/js/game/earth_material_data.mjs"
 API = "https://api.polyhaven.com/files/"
 ASSETS = {"grass": "aerial_grass_rock", "rock": "rocky_terrain"}
 # API channel labels differ from the on-disk filename suffixes.
@@ -22,7 +22,7 @@ ALIASES = {"Diffuse": ("Diffuse", "diff", "diffuse"),
            "nor_gl": ("nor_gl",),
            "Rough": ("Rough", "rough", "roughness")}
 LIMIT = 3 * 1024 * 1024
-USER_AGENT = "SunRacer-TerrainBuild/1.0 (github.com/bushman77/SunRacer)"
+USER_AGENT = "SpaceNova-TerrainBuild/1.0 (github.com/bushman77/SpaceNova)"
 
 
 def atomic_write(path, data):
@@ -127,7 +127,7 @@ def prepare(cache, offline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="use verified cached files only")
-    parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"sunracer"/"earth-materials")
+    parser.add_argument("--cache-dir", type=Path, default=Path.home()/".cache"/"spacenova"/"earth-materials")
     args = parser.parse_args()
     try:
         prepare(args.cache_dir.expanduser(), args.offline)

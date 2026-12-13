@@ -1,4 +1,4 @@
-defmodule Sunracer.Umbrella.MixProject do
+defmodule SpaceNova.Umbrella.MixProject do
   use Mix.Project
 
   def project do
@@ -10,8 +10,8 @@ defmodule Sunracer.Umbrella.MixProject do
       releases: [
         space_mmo: [
           applications: [
-            sunracer: :permanent,
-            sunracer_web: :permanent
+            spacenova: :permanent,
+            spacenova_web: :permanent
           ]
         ]
       ],
@@ -75,7 +75,7 @@ defmodule Sunracer.Umbrella.MixProject do
   end
 
   defp run_web_asset_task(task) do
-    project_dir = Path.expand("apps/sunracer_web", __DIR__)
+    project_dir = Path.expand("apps/spacenova_web", __DIR__)
     Mix.shell().info("Building assets in #{project_dir} via mix #{task}")
 
     case System.cmd("mix", [task], cd: project_dir, stderr_to_stdout: true) do

@@ -4,12 +4,12 @@ on:
   push:
     branches: [star_base, story_line]
     paths:
-      - "apps/sunracer_web/assets/js/game/mouse_steering.mjs"
-      - "apps/sunracer_web/assets/js/game/mouse_steering_test.mjs"
-      - "apps/sunracer_web/assets/js/game/camera_response.mjs"
-      - "apps/sunracer_web/assets/js/game/camera_response_test.mjs"
-      - "apps/sunracer_web/assets/js/game/flight_controls.mjs"
-      - "apps/sunracer_web/assets/js/game/flight_controls_test.mjs"
+      - "apps/spacenova_web/assets/js/game/mouse_steering.mjs"
+      - "apps/spacenova_web/assets/js/game/mouse_steering_test.mjs"
+      - "apps/spacenova_web/assets/js/game/camera_response.mjs"
+      - "apps/spacenova_web/assets/js/game/camera_response_test.mjs"
+      - "apps/spacenova_web/assets/js/game/flight_controls.mjs"
+      - "apps/spacenova_web/assets/js/game/flight_controls_test.mjs"
       - ".github/workflows/mouse-steering-smoothing.yml"
   workflow_dispatch:
 
@@ -26,8 +26,8 @@ jobs:
           node-version: "22"
       - name: Verify native mouse flight smoothing and immediate safety stops
         run: |
-          node --check apps/sunracer_web/assets/js/game/mouse_steering.mjs
-          node --check apps/sunracer_web/assets/js/game/camera_response.mjs
-          node --test apps/sunracer_web/assets/js/game/mouse_steering_test.mjs
-          node --test apps/sunracer_web/assets/js/game/camera_response_test.mjs
-          node --test apps/sunracer_web/assets/js/game/flight_controls_test.mjs
+          node --check apps/spacenova_web/assets/js/game/mouse_steering.mjs
+          node --check apps/spacenova_web/assets/js/game/camera_response.mjs
+          node --test apps/spacenova_web/assets/js/game/mouse_steering_test.mjs
+          node --test apps/spacenova_web/assets/js/game/camera_response_test.mjs
+          node --test apps/spacenova_web/assets/js/game/flight_controls_test.mjs

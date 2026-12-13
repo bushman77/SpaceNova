@@ -12,7 +12,7 @@ Humanity has been an interstellar civilization for **500 years since the first s
 
 Earth remains humanity's ancestral home, but it is no longer the center of every society's political or economic life. Five centuries of travel, settlement, commerce, migration and local conflict have produced distinct communities across the charted 29-system network. The local histories of those communities have yet to be written.
 
-People depend on trade for materials, medical supplies, equipment and livelihoods. A courier is therefore an essential worker, not merely a tutorial character. The pilot begins as one such worker, with an inexpensive Sunracer, a license to earn and a delivery to complete.
+People depend on trade for materials, medical supplies, equipment and livelihoods. A courier is therefore an essential worker, not merely a tutorial character. The pilot begins as one such worker, with an inexpensive SpaceNova, a license to earn and a delivery to complete.
 
 For the purpose of authoring the timeline, the first successful crossing is the reference event, year 0; the opening of First Run is approximately year 500. This relative dating convention is a working tool, not yet an in-universe calendar name or an agreed Gregorian year. See [TIMELINE.md](TIMELINE.md) for the approved broad historical periods; exact intervening events and dates remain open.
 

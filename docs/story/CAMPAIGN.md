@@ -8,7 +8,7 @@
 
 ## 1. Narrative promise
 
-The player is not a prophesied savior. They start as a newly licensed Helios courier in an inexpensive Sunracer, earning a living in SOL. Their first rescue exposes a leak of confidential navigation information. Following that evidence reveals an interstellar monopoly in the making: control the passages, control the price of food and medicine, control who can leave.
+The player is not a prophesied savior. They start as a newly licensed Helios courier in an inexpensive SpaceNova, earning a living in SOL. Their first rescue exposes a leak of confidential navigation information. Following that evidence reveals an interstellar monopoly in the making: control the passages, control the price of food and medicine, control who can leave.
 
 A pilot becomes consequential by keeping promises, learning to fly, making difficult decisions, building relationships, and surviving the consequences. The story should be enjoyable even for a player who prefers commerce, exploration, rescue or diplomacy over combat.
 
@@ -166,7 +166,7 @@ Chapter 2's approved revision distinguishes VX-204 (a single transaction) from t
 
 The campaign promises that a player who prefers commerce, exploration, rescue or diplomacy to combat can still finish the story. The way to honour that is not to let every fight be avoided, which teaches a player to disengage from all of them and cheapens the encounters that are meant to be fought. It is to build exactly one encounter that **cannot be won**, and make survival the victory.
 
-Chapter 4 is where it belongs. By then the pilot has already resolved the First Run, Leaked Routes and Following the Money raider encounters and has learned to expect that a hostile contact is a problem they can shoot. Supply Line deliberately requires no combat: it establishes the concealed physical freight network before this encounter demonstrates operational capability. Chapter 4 takes them to an unauthorized experiment in the outer system, somewhere they have no business being. What comes out to meet them is not a raider in a Dart. It is the first direct sight of what the money has been buying, it is far beyond a Sunracer, and the only correct response is to run.
+Chapter 4 is where it belongs. By then the pilot has already resolved the First Run, Leaked Routes and Following the Money raider encounters and has learned to expect that a hostile contact is a problem they can shoot. Supply Line deliberately requires no combat: it establishes the concealed physical freight network before this encounter demonstrates operational capability. Chapter 4 takes them to an unauthorized experiment in the outer system, somewhere they have no business being. What comes out to meet them is not a raider in a Dart. It is the first direct sight of what the money has been buying, it is far beyond a SpaceNova, and the only correct response is to run.
 
 Design requirements, to be specified in that chapter:
 

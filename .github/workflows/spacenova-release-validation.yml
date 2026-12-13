@@ -1,0 +1,47 @@
+name: Verify SpaceNova release manager
+on:
+  push:
+    paths:
+      - "scripts/spacenova"
+      - "scripts/spacenova-version.py"
+      - "scripts/test_spacenova_*.py"
+      - "scripts/spacenova-bootstrap"
+      - "scripts/spacenova-tunnel"
+      - ".github/workflows/spacenova-server-build.yml"
+      - ".github/workflows/spacenova-windows.yml"
+      - "mix.exs"
+      - "config/runtime.exs"
+      - "config/prod.exs"
+      - "clients/tauri/ui/**"
+      - "clients/tauri/tests/**"
+      - ".github/workflows/spacenova-release.yml"
+      - ".github/workflows/spacenova-release-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-manager:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release manager Bash syntax
+        run: |
+          bash -n scripts/spacenova
+          bash -n scripts/spacenova-bootstrap
+          bash -n scripts/spacenova-tunnel
+      - name: Validate Elixir version authority and generated metadata
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_spacenova_*.py' -v
+          python3 scripts/spacenova-version.py check "$(python3 scripts/spacenova-version.py get)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate launcher origins and markup
+        working-directory: clients/tauri
+        run: |
+          npm ci
+          npm test
+      - name: Confirm no whitespace errors
+        run: git diff --check

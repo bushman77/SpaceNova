@@ -5,8 +5,8 @@ authenticated server state machine. The player receives **one** mission: the
 medical consignment from Dispatcher Halden Ross. The following encounters
 and station visits are *objectives of that same mission*, not extra contracts.
 
-The core implementation is `Sunracer.Story.Prologue`, the persistence layer
-is `Sunracer.Story`, the radio scenes are `Sunracer.Story.Scenes`, and the
+The core implementation is `SpaceNova.Story.Prologue`, the persistence layer
+is `SpaceNova.Story`, the radio scenes are `SpaceNova.Story.Scenes`, and the
 pilot-facing clients are `story_hud.mjs` and `story_radio.mjs`.
 Dialogue is scripted; no LLM is required.
 
@@ -14,7 +14,7 @@ Dialogue is scripted; no LLM is required.
 
 | Step | Speaker / event | Player action | Verified transition | Radio scene |
 | --- | --- | --- | --- | --- |
-| 1 | Ross: preflight | Throttle and rotate the Sunracer | MapServer accepted both inputs | `systems_green` |
+| 1 | Ross: preflight | Throttle and rotate the SpaceNova | MapServer accepted both inputs | `systems_green` |
 | 2 | Ross: medical consignment | Open Ross's comms, read the offer, accept | Explicit authenticated offer and channel-scoped acceptance; three cargo crates loaded once | `consignment_loaded` |
 | 3 | Ross: clearance | Plot Mars and engage SOL cruise | Authenticated voyage traveling to Mars | `outbound_lane` |
 | 4 | Captain Varga: Vesper-02 | Hail her, or continue the verified encounter | Server-authorized Vesper hail or held-encounter resolution | `vesper_distress` |

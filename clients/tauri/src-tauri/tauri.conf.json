@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SunRacer",
+  "productName": "SpaceNova",
   "version": "0.3.1",
   "identifier": "game.sbs.space",
   "build": {
@@ -27,7 +27,7 @@
       "capabilities": [
         {
           "identifier": "local-networking-settings",
-          "description": "Only bundled SunRacer pages can manage networking and use the restricted local JSON bridge.",
+          "description": "Only bundled SpaceNova pages can manage networking and use the restricted local JSON bridge.",
           "windows": [
             "main"
           ],
@@ -72,7 +72,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU4N0JBRjU3RTZEMTdBQjMKUldTemV0SG1WNjk3V0tKOUE5WHFxSGVJQkxHNlFXelVqM2tQQkFnN01ZUjI4R0s4MlpkL0VyTWMK",
       "endpoints": [
-        "https://github.com/bushman77/SunRacer/releases/latest/download/latest.json"
+        "https://github.com/bushman77/SpaceNova/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "basicUi"

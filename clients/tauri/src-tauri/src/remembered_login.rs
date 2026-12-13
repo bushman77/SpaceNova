@@ -152,7 +152,7 @@ mod tests {
     use super::*;
     #[test]
     fn origin_and_credential_are_bounded() {
-        assert!(valid_origin("https://sunracer.ddns.net"));
+        assert!(valid_origin("https://spacenova.info"));
         assert!(valid_origin("http://127.0.0.1:4000"));
         assert!(!valid_origin("http://example.org:4000"));
         assert!(!valid_origin("https://example.org/path"));

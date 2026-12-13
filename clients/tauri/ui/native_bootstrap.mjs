@@ -13,7 +13,7 @@ const busy = document.querySelector("#native-login-submit")
 const game = document.querySelector("#game-client")
 const status = document.querySelector("#native-session-status")
 const server = document.querySelector("#native-server-name")
-const authStorageKey = "sunracer-native-server"
+const authStorageKey = "spacenova-native-server"
 const fallbackStorageKey = "sbs-space-server-origin"
 let token = null
 let origin = DEFAULT_SERVER_URL
@@ -94,7 +94,7 @@ async function activateSession(session) {
   game.dataset.socketToken = session.token
   game.dataset.layoutPlayerId = String(session.pilot_id)
   game.dataset.serverOrigin = origin
-  window.SUNRACER_SERVER_ORIGIN = origin
+  window.SPACENOVA_SERVER_ORIGIN = origin
   login.hidden = true
   game.hidden = false
   status.textContent = "Secure pilot session active"

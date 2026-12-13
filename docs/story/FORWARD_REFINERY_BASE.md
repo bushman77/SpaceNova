@@ -1,4 +1,4 @@
-# SunRacer — Forward refinery base
+# SpaceNova — Forward refinery base
 
 **Revision:** 0.1 · 2026-12-03  
 **Status:** Earth-first interior implementation; local compilation and gameplay verification pending. Mercury and Green Starbase retain their existing geometry for this milestone.

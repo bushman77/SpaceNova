@@ -5,7 +5,7 @@ import {createHash} from "node:crypto"
 import path from "node:path"
 import {fileURLToPath} from "node:url"
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..")
-const assets=path.join(root,"apps/sunracer_web/assets")
+const assets=path.join(root,"apps/spacenova_web/assets")
 const vendor=path.join(assets,"node_modules/three")
 const zone=process.argv[3]||"continental_gateway"
 const archive=path.resolve(process.argv[2]||path.join(root,"assets/systems/sol/earth/zones/continental_gateway/revisions/0001/continental_gateway.eqg"))

@@ -262,7 +262,7 @@ defmodule Core.World.FlightDynamics do
 
   Ships are rated in g, after the Space Rogue recognition guide, but
   simulation units are not metres per second, so the rating is scaled rather
-  than taken literally. `@g_acceleration` is set so the Sunracer's 0.20 g
+  than taken literally. `@g_acceleration` is set so the SpaceNova's 0.20 g
   reaches its 320 top speed in five seconds.
 
   This rate must stay well below the nose's turn rate or the model breaks: a

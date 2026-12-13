@@ -10,8 +10,8 @@
 import Config
 
 # Configure Mix tasks and generators
-config :sunracer,
-  ecto_repos: [Sunracer.Repo]
+config :spacenova,
+  ecto_repos: [SpaceNova.Repo]
 
 # Configure the mailer
 #
@@ -20,7 +20,7 @@ config :sunracer,
 #
 # For production it's recommended to configure a different adapter
 # at the `config/runtime.exs`.
-config :sunracer, Sunracer.Mailer, adapter: Swoosh.Adapters.Local
+config :spacenova, SpaceNova.Mailer, adapter: Swoosh.Adapters.Local
 
 # Core.World.Supervisor owns the default SOL map catalogue: legacy Earth 1-1
 # plus all eight planetary orbital regions. Do not set a single-map "maps"
@@ -32,56 +32,56 @@ config :sunracer, Sunracer.Mailer, adapter: Swoosh.Adapters.Local
 config :core, Core.World,
   tick_ms: 100,
   auto_tick: true,
-  event_sink: Sunracer.World.PubSub
+  event_sink: SpaceNova.World.PubSub
 
-config :sunracer_web,
-  ecto_repos: [Sunracer.Repo],
-  generators: [context_app: :sunracer]
+config :spacenova_web,
+  ecto_repos: [SpaceNova.Repo],
+  generators: [context_app: :spacenova]
 
 # Configures the endpoint
-config :sunracer_web, SunracerWeb.Endpoint,
+config :spacenova_web, SpaceNovaWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
   render_errors: [
-    formats: [html: SunracerWeb.ErrorHTML, json: SunracerWeb.ErrorJSON],
+    formats: [html: SpaceNovaWeb.ErrorHTML, json: SpaceNovaWeb.ErrorJSON],
     layout: false
   ],
-  pubsub_server: Sunracer.PubSub,
+  pubsub_server: SpaceNova.PubSub,
   live_view: [signing_salt: "+Xyxr2l/"]
 
 # Configure esbuild (the version is required)
 config :esbuild,
   version: "0.25.4",
-  sunracer_web: [
+  spacenova_web: [
     args:
       ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
-    cd: Path.expand("../apps/sunracer_web/assets", __DIR__),
+    cd: Path.expand("../apps/spacenova_web/assets", __DIR__),
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
   ]
 
 # A standalone client entrypoint bundles only Phoenix Channels and game code;
 # no LiveView/cookie or server-rendered page assets are required at runtime.
-config :esbuild, :sunracer_native,
+config :esbuild, :spacenova_native,
   args:
     ~w(js/native_game.js --bundle --target=es2022 --outfile=../priv/static/assets/native_game.js --external:/fonts/* --external:/images/* --alias:@=.),
-  cd: Path.expand("../apps/sunracer_web/assets", __DIR__),
+  cd: Path.expand("../apps/spacenova_web/assets", __DIR__),
   env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
 
-config :esbuild, :sunracer_helmet_gateway,
+config :esbuild, :spacenova_helmet_gateway,
   args:
     ~w(js/helmet_gateway.js --bundle --target=es2022 --outfile=../priv/static/assets/helmet_gateway.js --external:/fonts/* --external:/images/* --alias:@=.),
-  cd: Path.expand("../apps/sunracer_web/assets", __DIR__),
+  cd: Path.expand("../apps/spacenova_web/assets", __DIR__),
   env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
 
 # Configure tailwind (the version is required)
 config :tailwind,
   version: "4.1.12",
-  sunracer_web: [
+  spacenova_web: [
     args: ~w(
       --input=assets/css/app.css
       --output=priv/static/assets/css/app.css
     ),
-    cd: Path.expand("../apps/sunracer_web", __DIR__)
+    cd: Path.expand("../apps/spacenova_web", __DIR__)
   ]
 
 # Configure Elixir's Logger

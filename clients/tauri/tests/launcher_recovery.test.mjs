@@ -23,7 +23,7 @@ test("main launcher never navigates to a remote account page", () => {
   assert.deepEqual(config.app.security.capabilities[0].windows, ["main"])
   assert.equal(config.app.security.capabilities[0].remote, undefined)
   assert.ok(config.app.security.capabilities[0].permissions.includes("allow-open-account-page"))
-  assert.doesNotMatch(network, /SUNRACER_USE_SOCKS_TUNNEL/)
+  assert.doesNotMatch(network, /SPACENOVA_USE_SOCKS_TUNNEL/)
 })
 
 test("native recovery is independent of the webview and Linux proxy excludes local hosts", () => {

@@ -96,7 +96,7 @@
 - First art slice of the owner-approved realism pass, on `bushman77/continental-gateway-art-pass`. Added a reusable architectural asset pipeline modelled on the existing Earth tree scripts: inspect, prepare and setup drivers plus two Blender background scripts, reading only the four supported local Poly Haven archives (`concrete_pavement`, `asphalt_floor`, `corrugated_iron`, `utility_box_01`) from a configurable source directory defaulting to `~/Downloads`. Archives are read-only and extracted once into a SHA-256 addressed cache through the existing unsafe-member guard; layout is observed rather than assumed. Conversion runs with `--factory-startup --disable-autoexec`, writes 1K square maps (configurable 512/1k/2k) retaining the 4K sources in cache, keeps base colour sRGB JPEG and normal/roughness/AO/metalness linear `Non-Color` with lossless PNG normals, requires OpenGL normals, rejects DirectX normals, and sets aside displacement and packed ARM. Manifest records source page, archive and output SHA-256, byte sizes, pixel dimensions read back from the written file headers, formats, colour spaces, triangle count and exact conversion settings; GLB reuses the shared no-decoder-extension rules under a 6000 triangle and 2 MiB site-prop budget. Offline `--check` verifies a prepared pack with no Blender, archives or network, and reports missing or corrupt assets honestly. Processed maps embed as base64 into `earth_architecture_data.mjs`, which the existing esbuild tasks already compile into the Phoenix, Tauri and SBS bundles; no new asset path, no runtime Poly Haven or CDN dependency, and neither archives, 4K sources nor payload are committed. The checked-in module stays null, preserving flat fallbacks.
 - Landing pad: replaced the plain gray pad material and four hardcoded marking boxes with a deterministic pure-function decal plan — 12 m slab seams, restrained painted perimeter, directional guidance to both public building approaches, passenger safety markings around the return terminal canopy, painted settlement designation, asphalt freight service lane meeting the existing restricted apron, and low-profile edge markers. Each role occupies its own vertical band so no coplanar decals share a top plane; maximum relief 0.19 units, well under a step. Preserved the 84 × 84 footprint, 0.12 slab thickness, authoritative terrain elevation, server descriptors, doors, furniture, shuttle interaction area and clear return route. No collision shape, route permission, terrain edit, avatar rescale, NPC, mission or solid prop introduced. One shared texture set tiles by world-scaled geometry UVs instead of per-mesh texture copies; repeated dressing instances down to 18 draw calls from 70 decals; low power keeps the same layout with thinner dressing. Existing site paving and restricted apron now resolve to the same concrete and asphalt surfaces. Per-surface non-fatal fallback: a surface is promoted only once its own base colour decodes, otherwise the previous flat colour and all geometry remain.
 - Executed: 729 JS tests pass (705 before, 24 added) and 29 new Python pipeline tests pass; extraction, cache addressing, role classification and the full offline check and embed path were exercised on synthetic fixture archives and a fixture pack. Pre-existing unrelated failure left untouched: `test_crown_gets_most_of_available_budget` asserts 3850 against the documented actual 3849 retained twig triangles.
-- Not executed and required from the owner: Blender conversion of the real archives, `mix format`, `mix precommit`, `mix assets.build`, the Phoenix server with `SUNRACER_SCRIPTED_QUESTS=1` and `SUNRACER_EARTH_STRUCTURES=1`, actual browser/desktop/SBS rendering, before/after screenshots and measured frame time, draw calls, triangles and VRAM. No Blender or Elixir toolchain and no source archives were available in the editing environment, so no texture was converted and no rendering or performance claim is made. Structure commissioning was inspected statically only; see the realism pass notes for the exact failure chain to check first. Corrugated iron and the utility box are prepared but deliberately unplaced, pending owner visual review of the pad.
+- Not executed and required from the owner: Blender conversion of the real archives, `mix format`, `mix precommit`, `mix assets.build`, the Phoenix server with `SPACENOVA_SCRIPTED_QUESTS=1` and `SPACENOVA_EARTH_STRUCTURES=1`, actual browser/desktop/SBS rendering, before/after screenshots and measured frame time, draw calls, triangles and VRAM. No Blender or Elixir toolchain and no source archives were available in the editing environment, so no texture was converted and no rendering or performance claim is made. Structure commissioning was inspected statically only; see the realism pass notes for the exact failure chain to check first. Corrugated iron and the utility box are prepared but deliberately unplaced, pending owner visual review of the pad.
 
 ## 2026-12-05 — Following the Money: scripted mission sequencing
 
@@ -196,12 +196,12 @@
 
 ## 2026-12-04 — Opt-in Continental Gateway structure commissioning
 
-- Owner verified revised imported-DEM geometry and full Mix precommit (419 Core, 175 Sunracer, 124 Web; 718 tests, zero failures) at 9d03d96. Added development-only SUNRACER_EARTH_STRUCTURES=1, startup-built immutable surveyed wall/roof layout, server walking swept collision and legacy blocked/depot checkpoint recovery to existing shuttle arrival. No production enablement, NPCs, story objectives or new assets.
+- Owner verified revised imported-DEM geometry and full Mix precommit (419 Core, 175 SpaceNova, 124 Web; 718 tests, zero failures) at 9d03d96. Added development-only SPACENOVA_EARTH_STRUCTURES=1, startup-built immutable surveyed wall/roof layout, server walking swept collision and legacy blocked/depot checkpoint recovery to existing shuttle arrival. No production enablement, NPCs, story objectives or new assets.
 - Earth map public snapshot emits only bounded geometric boxes derived from the same collision walls, plus overhead roofs. Shared desktop/SBS renderer consumes these boxes and disposes replaced geometry. JS and Rust LAN relay explicitly project only geometry fields, not arbitrary nested state. Rebuild matching server/desktop/phone assets; old clients can omit geometry so do not enable on public servers. No runtime hot-switch supported. Three Core and two JS tests authored; full suite, formatter, native/Rust build and manual desktop/SBS validation not executed in editing environment. Next: private development playthrough, verify wall/door/return and reconnect; then permanent inspector.
 
 ## 2026-12-04 — Preview structure geometry and swept collision
 
-- Owner verified imported DEM terrain tests (10/10) and full Mix precommit (415 Core, 175 Sunracer, 124 Web; 714 total, zero failures) at b68b3d0. Renderer inspection found the actual concrete shuttle pad is 84 x 84 m, not merely the central approach. Revised unapproved survey rectangles outside the full pad: terminal 20 x 40 m, depot 20 x 40 m, office 20 x 30 m. All remain inside the deliberately graded area and existing decorative tree exclusion. No claim of new survey execution.
+- Owner verified imported DEM terrain tests (10/10) and full Mix precommit (415 Core, 175 SpaceNova, 124 Web; 714 total, zero failures) at b68b3d0. Renderer inspection found the actual concrete shuttle pad is 84 x 84 m, not merely the central approach. Revised unapproved survey rectangles outside the full pad: terminal 20 x 40 m, depot 20 x 40 m, office 20 x 30 m. All remain inside the deliberately graded area and existing decorative tree exclusion. No claim of new survey execution.
 - Added preview-only SurfaceStructures descriptors using flat surveyed foundations, provisional heights 6/9/5 m, 0.4 m walls and 4 m terminal/office entrances; depot remains closed. Pure conservative swept horizontal collision against wall rectangles expanded by 0.4 m pilot radius. Four tests authored for geometry, doorway clearance, thin-wall sweep and approach routes. No live collision hook, scene rendering, NPC, checkpoint migration, new asset or quest changes. No invisible obstacles introduced. Exact dimensions and clearance assumptions are provisional. Formatter, tests and manual playthrough not run here. Next: validate preview, implement one shared server-to-client descriptor contract and activate matching render/collision together, with checkpoint compatibility.
 
 ## 2026-12-04 — Imported DEM survey verification and compile warning correction
@@ -280,14 +280,14 @@
 ## 2026-12-03 — Optional supervised coarse terrain delivery
 
 - Owner verified actual pack snapshot {5, 35675640, 36}, EGM2008 arrival 2383.21 m, Ottawa 69.24 m, Everest 6215.92 m and Pacific -4449.71 m. Coarse interpolation is not summit-grade elevation or walking collision.
-- Added optional SunracerWeb.TerrainStore supervisor child, enabled via SUNRACER_TERRAIN_PACK_DIR (ignored in test). Failed load logs and leaves terrain disabled without preventing ordinary gameplay. The existing authenticated WorldChannel terrain_tiles request provides info or version-checked batches of up to eight explicit public Earth tile keys, base64 encoding, 500 ms per-channel rate limit and no runtime disk access. Public elevation queries grant no movement permissions. Rate limit is per channel, not a production per-account/global egress quota; before public deployment add shared rate limits and measure load. Client renderer not wired; no automatic proximity selection yet.
+- Added optional SpaceNovaWeb.TerrainStore supervisor child, enabled via SPACENOVA_TERRAIN_PACK_DIR (ignored in test). Failed load logs and leaves terrain disabled without preventing ordinary gameplay. The existing authenticated WorldChannel terrain_tiles request provides info or version-checked batches of up to eight explicit public Earth tile keys, base64 encoding, 500 ms per-channel rate limit and no runtime disk access. Public elevation queries grant no movement permissions. Rate limit is per channel, not a production per-account/global egress quota; before public deployment add shared rate limits and measure load. Client renderer not wired; no automatic proximity selection yet.
 - Three Web tests authored for disabled store, encoding, stale/invalid/oversized/duplicate requests. New tests, channel integration, Mix precommit and live client delivery not verified here. No asset, migration or movement boundary changes. Next: exercise supervised store with actual packs, test channel transport and build Three.js spherical mesh and bounded visual cache.
 
 
 ## 2026-12-03 — Verified coarse terrain pack snapshot
 
 - Owner reported the corrected importer self-test and real NOAA import succeeded: 8,190 tiles, 36 packs, 35,675,640 raw bytes, zero no-data samples; revision etopo2022-v1-60s-cube-bilinear-v1-9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e.
-- Added Core.World.TerrainPacks and SunracerWeb.TerrainPackLoader. The explicit loader uses existing Jason, validates complete manifests, fixed filenames, sizes and SHA256 before publishing a shared immutable binary snapshot. Hard 64 MiB raw payload budget; levels above 5 exceed it and are refused. Lookup slices verified binaries by tile offset without disk or network I/O; no per-pilot copy intended. This is a coarse dataset snapshot, not the future high-resolution dynamic tile cache. No automatic startup integration, route, rendering, collision, migration or new dependency.
+- Added Core.World.TerrainPacks and SpaceNovaWeb.TerrainPackLoader. The explicit loader uses existing Jason, validates complete manifests, fixed filenames, sizes and SHA256 before publishing a shared immutable binary snapshot. Hard 64 MiB raw payload budget; levels above 5 exceed it and are refused. Lookup slices verified binaries by tile offset without disk or network I/O; no per-pilot copy intended. This is a coarse dataset snapshot, not the future high-resolution dynamic tile cache. No automatic startup integration, route, rendering, collision, migration or new dependency.
 - Three Core tests authored for offsets, pure lookup after file deletion, bad coordinates, corruption, missing pack, invalid manifests and budget. Tests and mix precommit not executed here; local real pack load and manual playthrough pending. Next: verify pack samples on owner machine, then connect supervised shared snapshot and bounded tile delivery to client. Preserve all local Copernicus/Mara assets.
 
 
@@ -373,13 +373,13 @@
 
 ## 2026-12-02 — External quest-engine review corrections (quest_engine only)
 
-- Baseline owner verification before this review: Core 377, Sunracer 165, SunracerWeb 121, JavaScript 627; all 1,290 passed, with completed Account Holder HUD, both checks, 300-credit receipt, updated Juno greeting and footer shown in the desktop client.
+- Baseline owner verification before this review: Core 377, SpaceNova 165, SpaceNovaWeb 121, JavaScript 627; all 1,290 passed, with completed Account Holder HUD, both checks, 300-credit receipt, updated Juno greeting and footer shown in the desktop client.
 - Compatible forward content revisions restore saved progress to the current revision after checking objective IDs, evidence, dependencies, fee funding, scope shape and minimum consumed-event history. Persist the new revision only on a successful mutation under the existing locks. Completed rows and payout receipts are not rewritten merely by reading them. Downgrades/incompatible saved facts fail closed with a named warning; there is no automatic reset. This is a saved-fact compatibility strategy, not archival of old definitions: unrecorded objective semantics and changed future rewards cannot be inferred from a legacy row. Review incompatible changes explicitly before deployment; do not use revision bumps to change settled evidence or fee amounts.
 - Added structured feature-gated debug diagnostics for rejected transitions, routing, dialogue and prerequisite failures, and warnings for decode failures, missing receipts and rolled-back settlement. Disabled invalid catalog content logs an error without aborting application startup. Enabled invalid content still fails startup.
 - Moved mission HUD prompts, chapter title and contact labels into validated presentation data; readiness derives from the actual objective set. Eligibility consumes the legacy Story.public completion fact instead of a numeric terminal step; Persistence owns eligibility/receipt DB reads and retains the prologue-first lock order and receipt invariant.
 - Catalog discovers every campaign/**/*.exs, validates roster and Router, rejects duplicate mission IDs/revisions and ambiguous cross-mission topic IDs, and publishes the immutable snapshot through persistent_term (owned by the supervised process). Channel routes known topics, not a hardcoded chapter prefix; existing following_money topics remain compatible, new content uses quest.*. No arbitrary client event or content execution. HUD chooses active, then available, then completed, with stable mission ID as a deterministic tie-break; explicit dependencies between scripted missions remain future work. Station returns the selected HUD projection from its already-loaded/committed state, avoiding a redundant load of that mission in the channel. Other eligible missions still require reads; this is not a bulk query optimization or a dynamic reload implementation.
 - Named unknown literal keys and non-existent parser atoms without atom creation; simplified expiry diagnostics without altering authorization. An abandoned/unfinished mission with an advance incurs no debit until turn-in. There is no abandonment/reset API today and mission identity is once-only, so it cannot be farmed by resetting; design explicit settlement/forfeiture before adding abandonment.
-- Nine additional quest tests authored (61 expected, formerly 52), covering revisions, processed history, content validation, generic presentation, completion facts, catalog discovery/disabled isolation and literal keys; existing station tests extended. No new database migrations, production activation or second mission. Editing environment attempt to run mix test failed with exit 127: mix: command not found. No compilation, regression, precommit or new gameplay pass claimed. Run mix test apps/sunracer/test/sunracer/quest, mix test, mix precommit and verify the existing completed pilot in dev. Independent DB concurrency and account writer lock audit still outstanding.
+- Nine additional quest tests authored (61 expected, formerly 52), covering revisions, processed history, content validation, generic presentation, completion facts, catalog discovery/disabled isolation and literal keys; existing station tests extended. No new database migrations, production activation or second mission. Editing environment attempt to run mix test failed with exit 127: mix: command not found. No compilation, regression, precommit or new gameplay pass claimed. Run mix test apps/spacenova/test/spacenova/quest, mix test, mix precommit and verify the existing completed pilot in dev. Independent DB concurrency and account writer lock audit still outstanding.
 
 ## 2026-12-02 — Account Holder manual verification and HUD/dialogue corrections (quest_engine)
 
@@ -393,7 +393,7 @@
 - Owner reports everything passes after the 3B1 quest suite (44 expected) and umbrella regression instructions. Exact counts and precommit output not supplied.
 - Added supervised Quest.Catalog: loads the reviewed mission and NPC registry once at application startup, validates all authored contacts against Core's actual roster, builds immutable routing snapshot, fails startup on invalid content.
 - Added Quest.Station: obtains authenticated session and fresh authoritative Core greeting; projects eligible authored dialogue, binds offer/fee preview to session, pilot, revision and exact contact for 60 seconds, generates server event IDs, and returns successful fee/reward messages only after transactional settlement. Existing channel consumes context before each dialogue; walking, closing, launch and dock clear it. A completed record is read-only. Closing or returning to greeting declines an offer/preview.
-- Wired ordinary World dialogue projection and authenticated WorldChannel following_money topics. Opt-in only for development startup with SUNRACER_SCRIPTED_QUESTS=1; production is disabled by runtime configuration. Existing story routing and NPC services remain intact. Registry starts even when the feature is off.
+- Wired ordinary World dialogue projection and authenticated WorldChannel following_money topics. Opt-in only for development startup with SPACENOVA_SCRIPTED_QUESTS=1; production is disabled by runtime configuration. Existing story routing and NPC services remain intact. Registry starts even when the feature is off.
 - Seven new quest adapter tests exercise the reviewed definition, real Core roster replies and database settlement, both funding paths, context mismatch/expiry and wrong contact. One channel test rejects forged interactions from open space. Expected quest suite 51 tests plus one new channel test. New tests and compilation not executed here; no migration added or deployment made.
 - Deliberate integration decisions: a server-verified greeting is a point-in-time interaction fact, not a map lock held during database settlement. No database work runs inside the physics process. The client-facing response includes quest status and dialogue receipt text; the main story HUD/journal and positive end-to-end channel playthrough are not yet verified or integrated. Independent-connection concurrency and full account writer lock-order audit remain outstanding. Do not enable production until these gates and manual verification pass.
 
@@ -420,7 +420,7 @@
 
 ## 2026-12-02 — Quest engine milestone 2B (quest_engine only)
 
-- Added pure Sunracer.Quest.Engine, Event, State, Effect and Router modules. Router validates definitions and indexes targeted event bindings; personal state pins revision, scope and owner. Explicit acceptance requires completed unskipped prior chapter, flags and receipts. Parallel/ordered objectives, exact contact matching, read-only previews, event/objective replay rejection and once-only transition to completed.
+- Added pure SpaceNova.Quest.Engine, Event, State, Effect and Router modules. Router validates definitions and indexes targeted event bindings; personal state pins revision, scope and owner. Explicit acceptance requires completed unskipped prior chapter, flags and receipts. Parallel/ordered objectives, exact contact matching, read-only previews, event/objective replay rejection and once-only transition to completed.
 - Fee and reward intents implement the approved Account Holder economics: full 40-credit debit or advance, 300 gross, 40 advance offset only when needed. Effects are proposals, not executed transactions. Server adapters must provide verified events and locked facts, then atomically persist state/effects.
 - Twelve pure ExUnit tests added using the authored mission; expected quest suite 28 tests including the sixteen owner-reported passing tests. Not compiled or run here (Elixir/Mix unavailable); umbrella regression and precommit also pending. No gameplay/manual verification or deployment.
 - Decisions: explicit internal event envelope, once-only state identity excludes revision, system scope derived from chapter with optional station/global scope; only personal ownership and targeted interactions implemented. Global quest execution, durable deduplication, chapter sequencing, roster validation and world effects remain future work.
@@ -443,7 +443,7 @@
 ## 2026-12-02 — Quest engine milestone 1 (quest_engine branch only)
 
 - Owner approved separate per-character Elixir .exs scripts and campaign definitions, with a compiled server-authoritative engine inspired by EQEmulator. Architecture and phased rollout: docs/story/QUEST_ENGINE.md.
-- Added isolated Sunracer.Quest.Loader, Definition and Registry modules: literal-only parsing without evaluating code, strict initial read-only NPC schema, station/contact identity and duplicate rejection, complete candidate snapshot or error. No runtime wiring, quest acceptance, progression, economy, migration or live reload yet.
+- Added isolated SpaceNova.Quest.Loader, Definition and Registry modules: literal-only parsing without evaluating code, strict initial read-only NPC schema, station/contact identity and duplicate rejection, complete candidate snapshot or error. No runtime wiring, quest acceptance, progression, economy, migration or live reload yet.
 - Added an Orin Dask sample script using his existing refinery answer. The live roster and all four baseline topics remain unchanged.
 - Eight pure ExUnit tests added for lookup, station isolation, duplicate and invalid definitions, rejecting execution, and candidate failure. Tests and mix precommit NOT run: Elixir/Mix unavailable in the editing environment. Manual verification not performed; no deployment.
 - Next: locally run the new tests and regression suite, then define campaign objectives and trusted event bindings for The Account Holder. Preserve First Run and Leaked Routes unchanged. No changes to follow_the_copy.
@@ -452,7 +452,7 @@
 
 Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/02-following-the-money.md` and the campaign bible.
 
-- **Escape-as-victory withdrawn from Chapter 2 and placed at Chapter 4.** Offering an escape route against a winnable opponent teaches a player to disengage from every encounter and spends a strong device on a routine raider. Cinder-04 reverts to Chapter 1's victory-or-surrender outcomes. The campaign's single unwinnable encounter is now specified in `CAMPAIGN.md` under "The unwinnable encounter (proposed)" and placed in Chapter 04, Beyond the Frontier: by then the pilot has beaten raiders for three chapters and expects a hostile contact to be a solvable problem, and the outer-system experiment site is where the first thing far beyond a Sunracer should appear. Requirements recorded: signposted as out of class before the first shot, withdrawal stated as the objective rather than deduced, impossible by construction rather than by an inflated health pool, survivable on death, used exactly once, and naming nobody. The "survived and withdrew" settlement is built there, once, for the encounter designed around it.
+- **Escape-as-victory withdrawn from Chapter 2 and placed at Chapter 4.** Offering an escape route against a winnable opponent teaches a player to disengage from every encounter and spends a strong device on a routine raider. Cinder-04 reverts to Chapter 1's victory-or-surrender outcomes. The campaign's single unwinnable encounter is now specified in `CAMPAIGN.md` under "The unwinnable encounter (proposed)" and placed in Chapter 04, Beyond the Frontier: by then the pilot has beaten raiders for three chapters and expects a hostile contact to be a solvable problem, and the outer-system experiment site is where the first thing far beyond a SpaceNova should appear. Requirements recorded: signposted as out of class before the first shot, withdrawal stated as the objective rather than deduced, impossible by construction rather than by an inflated health pool, survivable on death, used exactly once, and naming nobody. The "survived and withdrew" settlement is built there, once, for the encounter designed around it.
 - **Sera's depot charge is now a live fee, not backstory.** The historical eleven-month-old payment is replaced by an access-processing fee the pilot pays at her desk to have the depot record released — 40 credits, the same mechanism and clearing house under investigation, billed under the same reference family. It is gated to this chapter onward so no pilot is charged before the story explains the charge, and it can never soft-lock: a pilot who cannot cover it has Juno's budget advance the amount, itemized against the Mission 1 reward, with no blocked objective and no negative balance. Chapter net payout is 1,460. This is now a named implementation dependency, since no existing station service deducts credits as part of a story objective.
 - **Orin Dask's name is accepted** and recorded as settled in `CHARACTERS.md`. His implemented operations dialogue stands regardless of the chapter; only the witness role is still pending approval with Chapter 2.
 - Verification and recovery sections updated to match: the fee is charged exactly once and never on a repeat read, a zero-balance pilot is explicitly tested, fleeing without settling does not complete the transit, and repeated combat failure must be survivable rather than merely theoretically recoverable.
@@ -471,11 +471,11 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 
 ## 2026-12-01 — Closing dialogue at the forward base
 
-- Orin Dask gains one pilot-specific topic, "Ask about access-processing charges", offered only to a pilot whose Leaked Routes case is closed (step 10) and who actually holds the `clearing_audit` flag, so the evidence is never referenced before the objective that produces it. It uses the existing story-topic seam (`Sunracer.Story.topics/2` appended through `with_story_topics/2`); no new dialogue mechanism was added.
+- Orin Dask gains one pilot-specific topic, "Ask about access-processing charges", offered only to a pilot whose Leaked Routes case is closed (step 10) and who actually holds the `clearing_audit` flag, so the evidence is never referenced before the objective that produces it. It uses the existing story-topic seam (`SpaceNova.Story.topics/2` appended through `with_story_topics/2`); no new dialogue mechanism was added.
 - The reply is read-only and records nothing. Operations explains what an access-processing charge is from the industry side — a clearing house's fee for opening a record to somebody outside the original distribution, always logged, with the account behind it not necessarily so — names no suspect, does not utter the VX-204 reference itself, and says the question belongs to an investigator rather than a refinery. Juno Rook remains the issuer of whatever comes next.
 - This is deliberately not Chapter 2. `docs/story/01-sol/01-leaked-routes.md` states "Do not offer a playable Chapter 2 until its design and implementation are approved", and no `docs/story/02-*` design exists. Nothing here issues an assignment, grants evidence, moves credits or changes a step, and `Chapter.topics/2` for `missions` at step 10 remains empty.
 - Fixed a latent crash while adding it: `LeakedRoutes.offer_topics/1` had clauses only for the two offer topics, so any read-only topic routed through it would have raised. It now returns nil for every other topic.
-- Added three regressions: the topic and its reply at a closed case; the topic being absent at every earlier step, without the audit flag, and when the chapter is skipped; and the topic belonging to `operations` alone while Juno still holds the next assignment. Not run: `apps/sunracer` cannot be compiled in this environment, so these are parse-checked only and need `cd apps/sunracer && mix test` locally.
+- Added three regressions: the topic and its reply at a closed case; the topic being absent at every earlier step, without the audit flag, and when the chapter is skipped; and the topic belonging to `operations` alone while Juno still holds the next assignment. Not run: `apps/spacenova` cannot be compiled in this environment, so these are parse-checked only and need `cd apps/spacenova && mix test` locally.
 - Known limitation: story topics are keyed by bare contact id, so a future station that also named a post `operations` would inherit this topic. Station-scoped story topics are the same fix already applied to rosters and character models, and are not done here.
 
 ## 2026-12-01 — Forward base arrival guidance
@@ -512,7 +512,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 - The interior is Green Starbase geometry for now, with Mercurial Forward Base identity. It is walkable, and it has no crew: attendants, dialogue, purchases, refits and the prologue's hull-patch bench are all refused at a forward base rather than quietly duplicated there. The docked panel hides the station directory and says so.
 - Shared interior presence is scoped by station instead of by private flight map. Pilots berthed at Mercury see each other even though Green Starbase exists separately inside each pilot's own deep-space region, and a Green Starbase pilot never appears inside Mercury.
 - Campaign docking objectives are gated to Green Starbase on both paths that can satisfy them — the live dock event and the offline-dock reconciliation at join — so a Mercury berth cannot advance the prologue by accident. No story content, reward receipt or progress row changed.
-- Umbrella `mix test` on this branch: `apps/core` 374 (42 added), `apps/sunracer` 110, `apps/sunracer_web` 120, 0 failures, all three apps compiling cleanly with no new warnings. `node --test js/game/*_test.mjs`: 621 pass, 0 fail (7 added). The core and JS suites also ran in the editing environment; that environment cannot build the other two apps at all, since hex.pm is unreachable there, so this was the first compile of `pilot_location.ex`, `sunracer/world.ex`, `station_pilots.ex` and `world_channel.ex`.
+- Umbrella `mix test` on this branch: `apps/core` 374 (42 added), `apps/spacenova` 110, `apps/spacenova_web` 120, 0 failures, all three apps compiling cleanly with no new warnings. `node --test js/game/*_test.mjs`: 621 pass, 0 fail (7 added). The core and JS suites also ran in the editing environment; that environment cannot build the other two apps at all, since hex.pm is unreachable there, so this was the first compile of `pilot_location.ex`, `spacenova/world.ex`, `station_pilots.ex` and `world_channel.ex`.
 - Worth stating precisely, because an earlier run misled us: a local run reporting the same 110 and 120 had been made on a checkout *without* this milestone, which showed up as `apps/core` reading its pre-change 332. This milestone adds no Elixir test to either app, so those two totals are identical with or without it. What they establish is compilation and the absence of regression in berth persistence, the reconnect path, station-scoped presence and the story gating — not coverage of the new station-identity behaviour, which is tested in `apps/core`.
 - Not run as a unit: `mix precommit`. Its `format --check-formatted` step cannot pass repo-wide, because under the CI-pinned Elixir 1.18.4, 84 of 113 `apps/core` files were already unformatted before this change. The five new files are formatted and no pre-existing file was reformatted, so that gate is unchanged rather than fixed; clearing it is a separate commit.
 - Not performed: any manual verification. No in-cockpit approach, dock, walk, launch or reconnect at Mercury; no two-pilot interior observation; no SBS headset view; no re-run of the Green Starbase playthrough. Launch geometry is the piece to watch in the cockpit: the release bearing is radially outward from the planet, and if it were wrong the pilot would be put inside Mercury's exclusion sphere, which is fatal rather than cosmetic. No release or deployment.
@@ -554,7 +554,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 - `juno_rook.glb` is committed (1.90 MB, 15,460 triangles, 25 joints from `mixamorig:Hips`, `idle` plus the ignored `ai3d_pose_test`, three embedded JPEG textures, no Draco or meshopt). Bounds are feet-at-zero and 1.99 high, matching Mara, Ilya, Sera and Tarek, so the runtime's rescale to 8.5 station units needs no per-character adjustment. `node clients/tauri/scripts/audit-station-textures.mjs` passes for all five models.
 - Owner confirmed her in the native cockpit: correct model, facing the visitor without extra yaw, and the server-owned `E` prompt still naming Juno Rook, Mission Liaison. Not verified: the idle loop actually advancing, foot contact at the floor plane (both outside the observed frame), and the SBS headset view.
 - Known deviation, no action taken: her X extent is 0.90 against Mara's 1.94, so the shape stage pulled her arms closer to the torso than the prompt's A-pose specifies. Height-based scaling makes this cosmetic, but it is the condition under which automatic weights bleed between arm and torso; watch for forearm clipping during the idle.
-- Corrected the ai3d install path in this repository and in ai3d: the checkout is `~/SunRacer`, not the pre-rename `~/darkorbit_umbrella`. Against a missing path ai3d skips the copy rather than failing, which silently leaves the GLB in `outputs/`.
+- Corrected the ai3d install path in this repository and in ai3d: the checkout is `~/SpaceNova`, not the pre-rename `~/darkorbit_umbrella`. Against a missing path ai3d skips the copy rather than failing, which silently leaves the GLB in `outputs/`.
 - Not run: Mix/precommit, no Elixir runtime in this environment. Not addressed: the orphaned 17.6 MB `mara_venn-1f0eea...glb` digest staged into every native build.
 
 ## 2026-11-27 — Juno Rook station character model
@@ -649,7 +649,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 
 ## 2026-11-26 — v0.3.8 release compiler gate
 
-- Corrected consecutive `@doc` attributes in `Sunracer.World` by moving the existing story-event documentation to `story_event/2`. No executable code changed. Release, communications and EC2 package jobs failed at `mix compile --warnings-as-errors` on 8f77b40; fresh CI validation pending. Keep the strict compiler gate and retry the existing v0.3.8 version, not a new patch bump.
+- Corrected consecutive `@doc` attributes in `SpaceNova.World` by moving the existing story-event documentation to `story_event/2`. No executable code changed. Release, communications and EC2 package jobs failed at `mix compile --warnings-as-errors` on 8f77b40; fresh CI validation pending. Keep the strict compiler gate and retry the existing v0.3.8 version, not a new patch bump.
 
 ## 2026-11-26 — Release regression alignment
 
@@ -661,7 +661,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 
 ## 2026-11-26 — Galactic Atlas artwork
 
-- Replaced schematic spiral strokes with a local, photographic-style galaxy art layer inside the interactive SVG. Guide rings, system marker coordinates, labels, selection and zoom remain independent of the image. The approved mockup's clean artwork derivative is supplied separately as `spacenova-galaxy-assets.zip`; extract at repository root and commit `apps/sunracer_web/priv/static/images/game/galaxy/milky-way.webp` before publishing a release. Existing native staging recursively copies game images. A missing asset displays a visible warning without disabling marker interaction. No live travel or catalogue changes. Focused renderer test added; native visual acceptance pending.
+- Replaced schematic spiral strokes with a local, photographic-style galaxy art layer inside the interactive SVG. Guide rings, system marker coordinates, labels, selection and zoom remain independent of the image. The approved mockup's clean artwork derivative is supplied separately as `spacenova-galaxy-assets.zip`; extract at repository root and commit `apps/spacenova_web/priv/static/images/game/galaxy/milky-way.webp` before publishing a release. Existing native staging recursively copies game images. A missing asset displays a visible warning without disabling marker interaction. No live travel or catalogue changes. Focused renderer test added; native visual acceptance pending.
 
 ## 2026-11-26 — Galactic Atlas
 
@@ -693,7 +693,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 
 ## 2026-11-26 — Shared SpaceNova account theme
 
-- Login, registration, success, verification, resend and both password recovery views now use one `Layouts.auth` component, the existing SpaceNova title artwork, wordmark and palette. Preserve existing form IDs, routes, authentication, registration gates and token handling; browser title/description now match public branding. Internal Sunracer namespaces, deployment, ship name and mail transport are unchanged. Added controller markup regression coverage; source reviewed, compilation, Mix precommit, controller tests and desktop/mobile visual checks pending.
+- Login, registration, success, verification, resend and both password recovery views now use one `Layouts.auth` component, the existing SpaceNova title artwork, wordmark and palette. Preserve existing form IDs, routes, authentication, registration gates and token handling; browser title/description now match public branding. Internal SpaceNova namespaces, deployment, ship name and mail transport are unchanged. Added controller markup regression coverage; source reviewed, compilation, Mix precommit, controller tests and desktop/mobile visual checks pending.
 
 ## 2026-11-26 — Sparse deep-space debris for motion reference
 
@@ -748,7 +748,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 
 ## 2026-11-25 — Orrery miniature spacecraft and destination beacon
 
-- Reused the current player exterior mesh via shared sunracer_model.mjs; Scow and Dart strategic contacts use their existing geometry selected from authoritative ship_class. Neutral ships are silver, own ship cyan, hostiles red. Free waypoint is a yellow peg with a matching ring/label. Models remain schematic; course-aligned bearings are visual only. Cached miniature groups are resized to bounded screen size and disposed on departure; ray picking traverses their child meshes. Unknown contacts retain a generic marker. No transport, server, physics, or SBS changes.
+- Reused the current player exterior mesh via shared spacenova_model.mjs; Scow and Dart strategic contacts use their existing geometry selected from authoritative ship_class. Neutral ships are silver, own ship cyan, hostiles red. Free waypoint is a yellow peg with a matching ring/label. Models remain schematic; course-aligned bearings are visual only. Cached miniature groups are resized to bounded screen size and disposed on departure; ray picking traverses their child meshes. Unknown contacts retain a generic marker. No transport, server, physics, or SBS changes.
 - Added marker class, bearing and sizing tests. Full build and installed visual acceptance pending.
 
 ## 2026-11-25 — Minimal cockpit ship readout
@@ -772,7 +772,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 
 ## 2026-11-25 — Installed headset relay: no command-line configuration
 
-- Opening the HMD panel selects the already discovered private HTTPS headset IPv4 and binds port 4455 on that exact interface. The optional developer bind override must match. No wildcard/public/loopback bind, no listener at app startup, no TLS downgrade. Existing trusted local Phoenix certificate/key are discovered in the standard app config directory or the existing ~/SunRacer checkout. A native Certificate setup button selects and validates a certificate/key pair once and saves only local file paths; retry requires no relaunch or environment variables. Existing Phoenix pairing is preserved on relay failure.
+- Opening the HMD panel selects the already discovered private HTTPS headset IPv4 and binds port 4455 on that exact interface. The optional developer bind override must match. No wildcard/public/loopback bind, no listener at app startup, no TLS downgrade. Existing trusted local Phoenix certificate/key are discovered in the standard app config directory or the existing ~/SpaceNova checkout. A native Certificate setup button selects and validates a certificate/key pair once and saves only local file paths; retry requires no relaunch or environment variables. Existing Phoenix pairing is preserved on relay failure.
 - The trusted HTTPS phone page on the same LAN IP:4443 and phone CA trust remain prerequisites for the optimized local stream. Public EC2 phone origins retain direct Phoenix connectivity; fully automatic trusted certificate provisioning and local asset serving for arbitrary installations remain separate work. No secrets bundled or transferred. Added Rust address validation and native markup/IPC checks; full builds and Galaxy acceptance pending.
 
 ## 2026-11-25 — Fix SVG layer obscuring the installed 3D Atlas
@@ -801,7 +801,7 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 ## 2026-11-25 — SpaceNova native pilot authentication
 
 - Native Play/sign-in now uses the same staged artwork, logo, title stylesheet and angular action button as the launcher, with a translucent right-side login card and responsive sizing.
-- Preserved the native auth form IDs, password handling, server selection, recovery, launcher return, token lifecycle and initial gameplay visibility. Changed only the visible native window title to SpaceNova; package/update identity remains SunRacer.
+- Preserved the native auth form IDs, password handling, server selection, recovery, launcher return, token lifecycle and initial gameplay visibility. Changed only the visible native window title to SpaceNova; package/update identity remains SpaceNova.
 - Added native markup and styling regression checks. Static source/ID checks passed; Node suite, Tauri rebuild and manual login verification pending. No new release version or deployment.
 
 ## 2026-11-25 — Unify the installed SpaceNova launcher with the web title screen
@@ -825,14 +825,14 @@ Owner decisions on the Following the Money draft, applied to `docs/story/01-sol/
 ## 2026-11-25 — SpaceNova public title screen
 
 - Replaced the public homepage with a responsive cinematic title screen and styled SpaceNova wordmark. Guest actions use existing login, registration and recovery routes; authenticated actions use play, equipment and logout.
-- Install the approved `spacenova-space.webp` at `apps/sunracer_web/priv/static/images/landing/` before deploying. The original `sol-approach.svg` remains a CSS fallback while the binary artwork is pending. No runtime names, native clients or game protocol changed.
+- Install the approved `spacenova-space.webp` at `apps/spacenova_web/priv/static/images/landing/` before deploying. The original `sol-approach.svg` remains a CSS fallback while the binary artwork is pending. No runtime names, native clients or game protocol changed.
 - Updated guest homepage DOM regression test. ExUnit, asset build and live visual verification are pending; no Mix formatting performed.
 
 ## 2026-11-24 — SBS cockpit
 
 Removed the top-right RX/TX bandwidth card from both headset eyes and its once-per-second refresh. The headset still collects network estimates for console inspection.
 
-## 2026-11-21 — SunRacer namespace migration
+## 2026-11-21 — SpaceNova namespace migration
 
 - Renamed application/module references, directories, CI paths, and configuration.
 - Automated tests have not yet been run; local verification is required.
@@ -857,7 +857,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 - `station_character_models_test.mjs`: two attendants with assets load their
   models, one without keeps its figure, no repeated requests.
-  `npm test` in `apps/sunracer_web/assets`: 528 passed, 0 failed.
+  `npm test` in `apps/spacenova_web/assets`: 528 passed, 0 failed.
 - **Not run:** `mix precommit` (JavaScript-only). **Manual verification not
   performed** (Ilya's model has not been generated yet).
 
@@ -882,21 +882,21 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - `station_character_models_test.mjs`: idle clip selection (never the pose
   test), looping and culling on a skinned fixture, and the Green Starbase
   interior advancing and disposing the animation. `npm test` in
-  `apps/sunracer_web/assets`: 527 passed, 0 failed. `npm test` in
+  `apps/spacenova_web/assets`: 527 passed, 0 failed. `npm test` in
   `clients/tauri`: 43 passed, 0 failed.
 - **Not run here:** `mix precommit` (JavaScript-only change; no Elixir files
   touched).
 - **Manual verification not yet performed:** viewing the animated model in
   the laptop cockpit and the paired SBS headset. The GLB itself is not in
   this commit; copy it as described in
-  `apps/sunracer_web/priv/static/images/game/station/README.md`.
+  `apps/spacenova_web/priv/static/images/game/station/README.md`.
 
 ### Trade Exchange: sell looted cargo, buy common goods (2026-11-23, branch `story_line`)
 
 #### Added
 
-- Tarek Sol's Trade Exchange is live (`Sunracer.Trade`,
-  `Sunracer.Trade.Market`). Pilots sell any cargo in their hold and buy
+- Tarek Sol's Trade Exchange is live (`SpaceNova.Trade`,
+  `SpaceNova.Trade.Market`). Pilots sell any cargo in their hold and buy
   stocked common goods at fixed, tight prices (sell 75 / 200 / 450 credits
   per tonne by tier; buy at sell x 1.3, so same-desk arbitrage always
   loses). See `docs/green-starbase-trade-exchange.md`.
@@ -933,7 +933,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 #### Tests
 
-- Added `apps/sunracer/test/sunracer/trade_test.exs` (price book, sell, buy,
+- Added `apps/spacenova/test/spacenova/trade_test.exs` (price book, sell, buy,
   refusals leave credits and cargo unchanged, no same-desk arbitrage, input
   validation, snapshot); a kiosk check in
   `green_starbase_docking_integration_test.exs`; channel refusals in
@@ -941,10 +941,10 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - **Not run here:** `mix test` / `mix precommit`. The session's network
   policy blocked the Hex package registry (`repo.hex.pm`), so project
   dependencies could not be fetched. Instead: every changed Elixir file was
-  parsed with Elixir 1.18.4 / OTP 25; `Sunracer.Trade.Market` was compiled
+  parsed with Elixir 1.18.4 / OTP 25; `SpaceNova.Trade.Market` was compiled
   with the real cargo catalog and its tests passed standalone (and its
   compile-time catalog guard was shown to fail the build on a mismatch);
-  `Sunracer.Trade` was compiled against in-memory stand-ins for Ecto, Repo
+  `SpaceNova.Trade` was compiled against in-memory stand-ins for Ecto, Repo
   and Inventory and its sell/buy/rollback flow tests passed. All browser JS
   and Tauri tests pass under Node 22. `mix test` must be run before merging.
 
@@ -962,7 +962,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
   WebKitGTK. The idle timer, `expire()`, intent window and jitter heuristics
   are removed.
 - Sensitivity now means steering-line travel per mouse pixel (1.0 = 1:1),
-  stored under a new key, `sunracer:mouse-stick-sensitivity:<id>`.
+  stored under a new key, `spacenova:mouse-stick-sensitivity:<id>`.
 - The headset (SBS) own-ship view now keeps rotating at the laptop camera's
   body rates (and moving at the ship's velocity) between LAN visual poses,
   and blends each new pose's small error out with the existing
@@ -1090,7 +1090,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 #### Known limitations
 
-- `apps/sunracer_web` still cannot be compiled here (no hex.pm access), so the
+- `apps/spacenova_web` still cannot be compiled here (no hex.pm access), so the
   channel handler and `HelmetManager.gaze_action/2` were parse-checked and
   text-asserted, never run.
 - No testing in a headset.
@@ -1116,10 +1116,10 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
   pilot to do both.
 - `helmet_surrender_choice.mjs` derives that prompt, with KEEP FIRING resolved
   entirely locally so declining never reaches the server.
-- `Sunracer.World.settle_surrender_for_player/2` resolves the encounter from
+- `SpaceNova.World.settle_surrender_for_player/2` resolves the encounter from
   the pilot's own live session, because a headset is never given an encounter
   id to send back.
-- `SunracerWeb.HelmetChannel` accepts three world-mutating messages: `respawn`,
+- `SpaceNovaWeb.HelmetChannel` accepts three world-mutating messages: `respawn`,
   `solar_accept_surrender` and `solar_seize_cargo`.
 
 #### Changed
@@ -1146,7 +1146,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - The `respawn` handler is deliberately not a ship command and is scoped to an
   authenticated `:viewer`. It accepts nothing from the phone — no coordinates,
   ship, map or player id — resolving the session from `helmet_player_id` via
-  `SessionManager.fetch_player/2`. `Sunracer.World.respawn/1` then re-verifies
+  `SessionManager.fetch_player/2`. `SpaceNova.World.respawn/1` then re-verifies
   destruction against the map, so a pilot with an intact hull is refused. The
   only reachable outcome is an Earth-orbit restore of the pilot's own ship.
   The channel moduledoc records this as the single documented exception to its
@@ -1157,7 +1157,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - Browser JS suite 417 passing: 7 new in `helmet_respawn_view_test.mjs`, 7 new
   in `helmet_surrender_choice_test.mjs`, and 2 new integration cases covering
   the gaze candidate rules, the client wiring and the server scoping for both
-  features. Tauri 42, `apps/core` 302, `Sunracer.Story.Prologue` 14, unchanged.
+  features. Tauri 42, `apps/core` 302, `SpaceNova.Story.Prologue` 14, unchanged.
 - One existing guard was updated rather than worked around: it asserted the
   resting gaze set was exactly `[navSwitch, hudPanel]`, which the surrender
   buttons extend. It now asserts the resting set plus the conditional spread,
@@ -1165,7 +1165,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 #### Known limitations
 
-- **`apps/sunracer_web` was not compiled.** This environment cannot reach
+- **`apps/spacenova_web` was not compiled.** This environment cannot reach
   hex.pm for Phoenix, so the new channel handler was verified by parsing only
   (`Code.string_to_quoted/1`) and by asserting its text from the JS integration
   test. `session.id` and `SessionManager.fetch_player/2` were read from
@@ -1180,13 +1180,13 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - `Core.World.FlightDynamics` now derives acceleration from the hull's
   `acceleration_g` rather than hardcoding multiples of top speed. One constant,
   `@g_acceleration`, scales g ratings into simulation units and so sets the
-  weight of every ship in the game. For the Sunracer this is 64 u/s^2 against
+  weight of every ship in the game. For the SpaceNova this is 64 u/s^2 against
   the previous 480 (Newtonian) and 240 (cruise).
 - Both flight modes now share one envelope. The Newtonian ceiling drops from
   `speed * 1.5` to `speed * 1.0`, so cruise and Newtonian have the same top
   speed and the same acceleration. Cruise is flight assistance on the same
   engine, not a weaker drive; what Newtonian buys is control, not performance.
-- `reverse_factor` is new game data on `Core.Ships.Ship`, 0.33 on the Sunracer,
+- `reverse_factor` is new game data on `Core.Ships.Ship`, 0.33 on the SpaceNova,
   applied to negative throttle in cruise only. Full reverse is -105.6 instead
   of -320. Newtonian flight is deliberately not capped: velocity and facing are
   independent there, so a pilot who turns around and burns is thrusting
@@ -1229,7 +1229,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 #### Known limitations
 
-- `apps/sunracer` and `apps/sunracer_web` were not compiled or tested: the
+- `apps/spacenova` and `apps/spacenova_web` were not compiled or tested: the
   environment could not reach hex.pm for Phoenix and Ecto. All edits are inside
   `apps/core` and every outside consumer reads `Core.Ships.Stats` through
   `Stats.calculate/2` rather than matching the struct exhaustively, so the
@@ -1244,36 +1244,36 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
   makes much harder than its prompt implies. The Dart's speed and the step
   re-tune are still open.
 
-### SunRacer rename completed across docs, CI, scripts and config (2026-11-21, branch `story_line`)
+### SpaceNova rename completed across docs, CI, scripts and config (2026-11-21, branch `story_line`)
 
 #### Changed
 
 - Removed the last 163 Space Nova references in 40 files. Renamed 6 workflow
-  files (`.github/workflows/sunracer-*.yml`), 6 docs (`docs/sunracer-*.md`) and
-  5 scripts; `scripts/sunracer` and `scripts/sunracer-tunnel` are now the real
+  files (`.github/workflows/spacenova-*.yml`), 6 docs (`docs/spacenova-*.md`) and
+  5 scripts; `scripts/spacenova` and `scripts/spacenova-tunnel` are now the real
   scripts rather than wrappers delegating to `scripts/space-nova`.
-- `scripts/sunracer-version.py` renamed from `space-nova-version.py`, which
-  fixes `scripts/sunracer`: it already called the new name, so version, release
+- `scripts/spacenova-version.py` renamed from `space-nova-version.py`, which
+  fixes `scripts/spacenova`: it already called the new name, so version, release
   and deploy commands were broken against the missing file.
-- Production host is now `sunracer.ddns.net` (`config/prod.exs`, the
+- Production host is now `spacenova.info` (`config/prod.exs`, the
   `PHX_HOST` default in `config/runtime.exs`, registration email resend link,
   Tauri launcher defaults, SBS relay probe and docs).
-- All `SPACE_NOVA_*` environment variables renamed to `SUNRACER_*` with no
+- All `SPACE_NOVA_*` environment variables renamed to `SPACENOVA_*` with no
   fallback to the old names.
-- `window.spaceNovaBandwidth` renamed to `window.sunRacerBandwidth`.
+- `window.spaceNovaBandwidth` renamed to `window.SpaceNovaBandwidth`.
 - Atlas HUD branding guard now asserts the markup does not contain the old
   name, rather than asserting against the new name it also requires.
 
 #### Verification
 
-- Ran `node --test` in `apps/sunracer_web/assets` (401 pass, 0 fail) and in
-  `clients/tauri` (42 pass, 0 fail), and `pytest scripts/test_sunracer_*.py`
+- Ran `node --test` in `apps/spacenova_web/assets` (401 pass, 0 fail) and in
+  `clients/tauri` (42 pass, 0 fail), and `pytest scripts/test_spacenova_*.py`
   (7 pass).
 - `mix precommit`, `mix test` and `mix assets.deploy` were NOT run: no Elixir
   toolchain in the environment used for this change. Elixir edits were limited
   to `config/prod.exs`, `config/runtime.exs` and one URL string in
   `registration_email.ex`; no module names changed.
-- Not performed: DNS for `sunracer.ddns.net`, EC2 systemd environment rename,
+- Not performed: DNS for `spacenova.info`, EC2 systemd environment rename,
   local deploy shell environment rename, TLS certificate for the new host.
 
 ### Player beam range synced with NPC weapons (2026-11-21, branch `story_line`)
@@ -1293,10 +1293,10 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 #### Why
 
 - Simulated against the real map server with the staged Corsair-17 and a
-  fresh Sunracer (sight on target, every shot hitting): standing still,
+  fresh SpaceNova (sight on target, every shot hitting): standing still,
   the pilot is destroyed at 10.2 s with Corsair-17 on 185/245 hull. Backing
   off in cruise mode to hold 450-520 units, Corsair-17 surrenders at 16.9 s
-  and the pilot takes no damage. The Sunracer reverses at up to 320 u/s;
+  and the pilot takes no damage. The SpaceNova reverses at up to 320 u/s;
   the Dart pursues at 210, so the band can be held by flying.
 
 #### Verification
@@ -1305,7 +1305,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
   0 and at most 200 units. Updated: the long-range hit test (now 500 units,
   inside the band) and the dual-laser test (aims the eye sight, not ship
   centre; it previously passed only because beams converged at 3,600).
-- `mix test` core 298 / sunracer 82 / sunracer_web 96, 0 failures;
+- `mix test` core 298 / spacenova 82 / spacenova_web 96, 0 failures;
   `npm test` 400 pass. The simulations were run as throwaway tests and not
   committed.
 - Manual verification: none. The band has not been flown in the cockpit.
@@ -1314,7 +1314,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 #### Added
 
-- `Sunracer.Story` and the pure engine `Sunracer.Story.Prologue`: the
+- `SpaceNova.Story` and the pure engine `SpaceNova.Story.Prologue`: the
   nine-step prologue from `docs/story-first-run.md`. Steps advance only from
   server-confirmed events (flight commands the map accepted, Navigation
   snapshots, hails, encounter resolution, tactical start and settlement,
@@ -1344,7 +1344,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 #### Changed
 
-- Design change: the consignment is 3 crates, not 6. The Sunracer's hold is
+- Design change: the consignment is 3 crates, not 6. The SpaceNova's hold is
   4 t, so six 1 t crates could never be loaded; three leave room for one
   seized crate from Corsair-17.
 
@@ -1360,7 +1360,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 #### Verification
 
 - Automated, run in this session from the umbrella root with the full
-  dependency set: `mix test` core 297 / sunracer 82 / sunracer_web 96,
+  dependency set: `mix test` core 297 / spacenova 82 / spacenova_web 96,
   0 failures; `npm test` 400 pass; `mix compile --warnings-as-errors` clean;
   esbuild bundle of `app.js` and `native_game.js` builds.
 - Tests added: `story_traffic_navigation_test.exs` (6), staged Corsair
@@ -1496,7 +1496,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - The sight ring is drawn at the depth of what it points at: the cockpit
   control under the head-gaze, otherwise 60 units ahead (same angular size).
 - Headset render resolution cap 2.0 (was 1.5); override with localStorage
-  `sunracer:pilot_hmd_max_dpr` (1-3). Laptop cap unchanged.
+  `spacenova:pilot_hmd_max_dpr` (1-3). Laptop cap unchanged.
 - First-run centre gap -48 CSS px (was +8). Saved calibration unchanged.
 - Laptop manual flight: the own ship's orientation and position are predicted
   between server ticks by running the server's turn rules
@@ -1511,7 +1511,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - Optional lens distortion correction (beta, off by default): a checkbox on
   the headset setup screen enables a per-eye barrel pre-distortion pass
   centred on the calibrated lens centre. Defaults k1=0.10, k2=0.05; override
-  with localStorage `sunracer:pilot_hmd_lens_k` ("k1,k2").
+  with localStorage `spacenova:pilot_hmd_lens_k` ("k1,k2").
 
 #### Not changed
 
@@ -1537,7 +1537,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 #### Removed
 
 - Removed five accidental zero-byte command-token files from the Phoenix asset
-  project: `FETCH_HEAD`, `core`, `sunracer`, `node`, and `test`.
+  project: `FETCH_HEAD`, `core`, `spacenova`, `node`, and `test`.
 - Removed the empty root `package-lock.json`; the umbrella root has no
   `package.json`, while the Phoenix asset and Tauri npm lockfiles remain at
   their actual package roots.
@@ -2094,8 +2094,8 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 - Changed the default development Bandit interface from loopback
   `127.0.0.1` to `0.0.0.0`, supporting an external SBS headset without
-  requiring the former `SUNRACER_LAN_HMD=1` launch flag.
-- Added `SUNRACER_LOOPBACK_ONLY=1` to opt into a restricted local-only
+  requiring the former `SPACENOVA_LAN_HMD=1` launch flag.
+- Added `SPACENOVA_LOOPBACK_ONLY=1` to opt into a restricted local-only
   listener on untrusted networks. Production endpoint configuration is unchanged.
 - Not verified on physical headset; run from a trusted LAN and use the
   laptop's IPv4 address for remote device connections.
@@ -2217,14 +2217,14 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
   have not been executed in the editing environment.
 
 
-### Sunracer baseline, cargo hold and equipment locker (2026-11-03)
+### SpaceNova baseline, cargo hold and equipment locker (2026-11-03)
 
-- Changed catalog ship 1 from placeholder Phoenix to Sunracer, retaining
+- Changed catalog ship 1 from placeholder Phoenix to SpaceNova, retaining
   persisted account ship ID 1 and preserving future multi-ship ownership.
-- Base Sunracer now has 300 armor, a 10-point built-in Garnet, a four-tonne
+- Base SpaceNova now has 300 armor, a 10-point built-in Garnet, a four-tonne
   cargo hold and original Forward-1/missile/drive system metadata.
-- Added Beryl (15) and Sapphire (20) named upgrades; single Sunracer
-  beams replace rather than stack damage, while existing SunRacer
+- Added Beryl (15) and Sapphire (20) named upgrades; single SpaceNova
+  beams replace rather than stack damage, while existing SpaceNova
   multi-slot ships retain additive equipment calculations.
 - Added /equipment authenticated equipment/loadout screen, account-owned
   equip/unequip forms, and persistent C-1/C-2 selection applied to the
@@ -2248,7 +2248,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
   before both player_status/2 and World.connect/3. Previously it always
   supplied configuration 1 and ignored the shipyard's activated layout.
 - Updated legacy player-combat and ship-catalog assertions from
-  Phoenix 4,000 / 40 to Sunracer 300 / Garnet 10, including the Dart
+  Phoenix 4,000 / 40 to SpaceNova 300 / Garnet 10, including the Dart
   shield/hull split on a successful starter laser hit.
 - Added channel regression for genuinely spawning with Beryl 15 in
   configuration 2 after a server-owned activation.
@@ -2258,10 +2258,10 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 - Elixir/Mix tests remain unrun in the editing environment.
 
 
-### Sunracer post-test regression cleanup (2026-11-03)
+### SpaceNova post-test regression cleanup (2026-11-03)
 
 - Updated the two remaining Core.WorldTest Phoenix/40-damage expectations
-  to actual Sunracer Garnet 10-damage combat: 6 shield + 4 hull damage
+  to actual SpaceNova Garnet 10-damage combat: 6 shield + 4 hull damage
   per hit against the legacy Dart, and 108/237 after the second shot.
 - Fixed the client entity spawn object assigning `angle` twice.
   Initial orientation now uses the server-provided numeric heading
@@ -2325,7 +2325,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 - Aligned the umbrella release version to 0.3.1, the existing Tauri client version. Subsequent release bumps edit only root `mix.exs`.
 - Added a version-generation helper for Windows/Linux build-time Tauri, Cargo and npm metadata, with offline regression tests.
-- Extended the Linux `scripts/sunracer` menu with a unified server and signed desktop release command.
+- Extended the Linux `scripts/spacenova` menu with a unified server and signed desktop release command.
 - Expanded the signed GitHub Actions release to validate Elixir and JavaScript suites, build an Ubuntu OTP server archive, package stable-name Windows/Linux installers, generate checksums and publish a complete release after signing.
 - Added an OTP database-migration entry point, release validation CI and the release runbook. Publication, EC2 deployment and device smoke tests have not been performed.
 
@@ -2337,9 +2337,9 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 ### Restore existing EC2 Caddy proxy topology (2026-11-06)
 
-- Reconciled the release's production runtime with the verified existing EC2 architecture: Caddy public TLS on 443 → loopback Phoenix HTTP on 4000; explicit `SUNRACER_PROXY_MODE=true` opt-in retains optional direct Phoenix TLS.
+- Reconciled the release's production runtime with the verified existing EC2 architecture: Caddy public TLS on 443 → loopback Phoenix HTTP on 4000; explicit `SPACENOVA_PROXY_MODE=true` opt-in retains optional direct Phoenix TLS.
 - Updated SSL forwarded-protocol handling for trusted Caddy connections and preserved HSTS; no direct internet listener is opened by the proxied Phoenix endpoint.
-- Fixed the Tauri launcher default to `https://sunracer.ddns.net`, migrated saved `:4000` production origin, retained local port-4000 development and optional direct-TLS mode, and expanded launcher regression coverage.
+- Fixed the Tauri launcher default to `https://spacenova.info`, migrated saved `:4000` production origin, retained local port-4000 development and optional direct-TLS mode, and expanded launcher regression coverage.
 - Replaced obsolete port-4000-only deployment guidance. No EC2 runtime or Caddy service was changed by the repository commit; production needs a newly built server archive.
 
 ### Pilot registration verification recovery (2026-11-06)
@@ -2354,8 +2354,8 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 - Added gen_smtp as Swoosh's SMTP dependency, supporting authenticated TLS-only SMTP on ports 587/465/2525 with certificate and hostname validation.
 - Retained Resend API delivery as an alternative; missing or incomplete provider credentials fail closed.
-- Added independent SUNRACER_REGISTRATION_OPEN flag to keep public signup disabled while testing delivery.
-- Added operator-only Sunracer.Email.Probe.send_test/1 and tests; no email admin HTTP route or automatic production deployment.
+- Added independent SPACENOVA_REGISTRATION_OPEN flag to keep public signup disabled while testing delivery.
+- Added operator-only SpaceNova.Email.Probe.send_test/1 and tests; no email admin HTTP route or automatic production deployment.
 
 
 ### 2026-11-20 — SOL environment regions (Stage 1)
@@ -2393,7 +2393,7 @@ Removed the top-right RX/TX bandwidth card from both headset eyes and its once-p
 
 ### Walkable ship interior during SOL cruise (desktop MVP)
 
-- Optional first-person Sunracer cabin with bridge, crew quarters and engineering during active uninterrupted autopilot transit. Local bounded walking pose; existing server cruise and station movement authority remain unchanged. Return to cockpit automatically on arrival, encounter, Atlas, loss of session or SBS/headset activation. RMB cannot interrupt cruise while walking. Procedural interior is provisional, not a ship-specific GLB or shared multiplayer interior; SBS walk presentation remains future work.
+- Optional first-person SpaceNova cabin with bridge, crew quarters and engineering during active uninterrupted autopilot transit. Local bounded walking pose; existing server cruise and station movement authority remain unchanged. Return to cockpit automatically on arrival, encounter, Atlas, loss of session or SBS/headset activation. RMB cannot interrupt cruise while walking. Procedural interior is provisional, not a ship-specific GLB or shared multiplayer interior; SBS walk presentation remains future work.
 - Added movement/eligibility tests. CI and live transit verification pending; no release deployment performed.
 
 

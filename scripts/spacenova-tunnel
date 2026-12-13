@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Maintain a verified SSH SOCKS5 tunnel independently of the desktop client.
+# Never disables TLS validation, modifies system proxy settings, or runs Tauri dev mode.
+set -euo pipefail
+
+proxy="socks5h://127.0.0.1:1080"
+ssh_pid=""
+config="${SPACENOVA_DEPLOY_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/spacenova/deployment.conf}"
+env_key="${SPACENOVA_SSH_KEY:-${SPACENOVA_DEPLOY_SSH_KEY:-}}"
+env_remote="${SPACENOVA_SSH_HOST:-${SPACENOVA_DEPLOY_HOST:-}}"
+if [[ -f "$config" ]]; then source "$config"; fi
+key="${env_key:-${SPACENOVA_DEPLOY_SSH_KEY:-}}"
+remote="${env_remote:-${SPACENOVA_DEPLOY_HOST:-}}"
+
+cleanup() {
+  if [[ -n "$ssh_pid" ]]; then
+    kill "$ssh_pid" 2>/dev/null || true
+    wait "$ssh_pid" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+verify_tunnel() {
+  curl --fail --silent --show-error --head \
+    --proxy "$proxy" --noproxy '' --max-time 10 \
+    https://spacenova.info/login >/dev/null 2>&1
+}
+
+if ! verify_tunnel; then
+  [[ -n "$key" && -r "$key" && "$remote" =~ ^ubuntu@[a-zA-Z0-9_.-]+$ ]] || { echo "Configure deployment host and key first: $config" >&2; exit 1; }
+  echo "Opening SpaceNova SSH SOCKS5 tunnel..."
+  ssh -N -D 127.0.0.1:1080 \
+    -o BatchMode=yes \
+    -o IdentitiesOnly=yes \
+    -o StrictHostKeyChecking=yes \
+    -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval=30 \
+    -o ServerAliveCountMax=3 \
+    -i "$key" "$remote" &
+  ssh_pid=$!
+
+  ready=0
+  for _ in {1..15}; do
+    if ! kill -0 "$ssh_pid" 2>/dev/null; then
+      echo "SSH tunnel exited before becoming usable." >&2
+      exit 1
+    fi
+    if verify_tunnel; then ready=1; break; fi
+    sleep 1
+  done
+
+  [[ "$ready" == 1 ]] || { echo "Verified TLS access through the tunnel failed." >&2; exit 1; }
+else
+  echo "Reusing existing verified SOCKS5 tunnel on 127.0.0.1:1080."
+fi
+
+echo "TLS verified. In the SpaceNova launcher, select Manual SOCKS5 proxy 127.0.0.1:1080."
+echo "Launch or restart the client normally; no command-line switch is needed."
+if [[ -n "$ssh_pid" ]]; then
+  echo "Keep this terminal open to maintain the SSH tunnel. Ctrl+C stops it."
+  wait "$ssh_pid"
+fi

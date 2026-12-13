@@ -1,4 +1,4 @@
-# SunRacer — Research and technology
+# SpaceNova — Research and technology
 
 **Revision:** 0.2 · 2026-12-03  
 **Status:** Owner approved expanding the design to planet-specific research and manufactured access technology. The expansion catalogue, dependency details, ratings and balance are proposed for review before implementation. No technology, surface, construction or research gameplay is activated by this document.
@@ -305,7 +305,7 @@ Use the existing Mercury forward base only within its established accessibility 
 
 Proposed file layout, separate from the current quest loader:
 
-    apps/sunracer/priv/
+    apps/spacenova/priv/
       quests/
       technology/
         engineering/
@@ -375,11 +375,11 @@ The sample ID, quantity, facility, test and unlock names are placeholders for re
 Potential boundaries, not existing modules:
 
 - **Core:** server-authoritative simulation, scanning, sample collection, proximity, region access and environment facts.
-- **Sunracer.Research:** project lifecycle, eligibility, evidence matching and pure progression decisions.
+- **SpaceNova.Research:** project lifecycle, eligibility, evidence matching and pure progression decisions.
 - **Persistence/Inventory/Economy:** authoritative ownership, atomic input consumption, entitlement and receipt settlement, durable event publication.
 - **Technology catalog:** validated immutable definitions and prerequisite indexes.
 - **Quest/event scripting:** NPC offers and requested actions; research can consume verified quest receipts or other committed gameplay facts and publish a completion fact. Scripts do not award unverified research or directly execute economic effects.
-- **SunracerWeb / Tauri:** technology graph, research journal, requirements, facility interface, and presentation of server results.
+- **SpaceNovaWeb / Tauri:** technology graph, research journal, requirements, facility interface, and presentation of server results.
 
 Research must also function independently of a campaign. A pilot may initiate a legitimate facility project without receiving a quest, while an authored NPC can introduce or request that same project. This follows the desired entity-driven scripting architecture, but does not require arbitrary NPC code execution.
 

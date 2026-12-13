@@ -14,7 +14,7 @@ From the repository root, run:
 
     node scripts/prepare-zone.mjs sol earth continental_gateway 0001 sol:surface:earth:arrival_site
 
-This derives a bounded 64 m spatial index from the solid (flag 65536) triangles in the exact EQG and writes `collision.bin` plus `manifest.json` next to the archive. Both assets are SHA-256 bound; the SNC1 index embeds the archive digest. Existing differing output is never overwritten; use a new revision for changed content. The manifest is deliberately marked candidate, not published. Server loader `Sunracer.World.CompiledZone.load/5` verifies hashes before exposing the immutable collision index. `Core.World.CompiledCollision.support_heights/5` returns triangle-interpolated support heights inside an explicit vertical band; vertical or overly steep faces are excluded from support queries. This is not a movement solver: roofs and floors can both be candidates, and swept wall collision, doors, spawn certification and server-controlled publication still need authored metadata and validation. Alpha/permeable faces are excluded, which is not sufficient to establish all collision semantics. The live game is unchanged.
+This derives a bounded 64 m spatial index from the solid (flag 65536) triangles in the exact EQG and writes `collision.bin` plus `manifest.json` next to the archive. Both assets are SHA-256 bound; the SNC1 index embeds the archive digest. Existing differing output is never overwritten; use a new revision for changed content. The manifest is deliberately marked candidate, not published. Server loader `SpaceNova.World.CompiledZone.load/5` verifies hashes before exposing the immutable collision index. `Core.World.CompiledCollision.support_heights/5` returns triangle-interpolated support heights inside an explicit vertical band; vertical or overly steep faces are excluded from support queries. This is not a movement solver: roofs and floors can both be candidates, and swept wall collision, doors, spawn certification and server-controlled publication still need authored metadata and validation. Alpha/permeable faces are excluded, which is not sufficient to establish all collision semantics. The live game is unchanged.
 
 Inspect with `mix run --no-start` from the umbrella root, loading the candidate once and calling support_heights at local arrival coordinates (0,8). Do not commit generated assets. This transitional development compiler will move to AI3D's release pipeline before final cutover.
 
@@ -22,7 +22,7 @@ Inspect with `mix run --no-start` from the umbrella root, loading the candidate 
 
 Start from the repository root with the prepared revision and a local development database. Stop the old development server/client first. Use a test pilot, not a production account or persistent production database.
 
-    SPACENOVA_EQG_ASSETS="$PWD/assets" SUNRACER_EARTH_STRUCTURES=0 mix phx.server
+    SPACENOVA_EQG_ASSETS="$PWD/assets" SPACENOVA_EARTH_STRUCTURES=0 mix phx.server
 
 In another terminal from the root:
 

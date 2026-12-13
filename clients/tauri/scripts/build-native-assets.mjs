@@ -6,13 +6,13 @@ import {repoRoot} from "./stage-client.mjs"
 
 const tasks = [
   ["deps.get"],
-  ["esbuild", "sunracer_native"],
-  ["esbuild", "sunracer_helmet_gateway"],
-  ["tailwind", "sunracer_web"],
+  ["esbuild", "spacenova_native"],
+  ["esbuild", "spacenova_helmet_gateway"],
+  ["tailwind", "spacenova_web"],
 ]
 
 for (const args of tasks) {
-  console.log("SunRacer native assets: mix " + args.join(" "))
+  console.log("SpaceNova native assets: mix " + args.join(" "))
   // Windows ships Mix as mix.bat; Node spawnSync cannot launch .bat files
   // directly without cmd.exe. Arguments are static build task names.
   const executable = process.platform === "win32" ? "cmd.exe" : "mix"

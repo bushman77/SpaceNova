@@ -1,6 +1,6 @@
-# SunRacer desktop launcher (Tauri 2)
+# SpaceNova desktop launcher (Tauri 2)
 
-This is the first, server-hosted SunRacer desktop client for Pop!_OS and
+This is the first, server-hosted SpaceNova desktop client for Pop!_OS and
 other supported Linux desktops. The launcher UI is bundled in the app, but
 the game remains served over HTTPS from the authoritative Phoenix server.
 
@@ -36,14 +36,14 @@ Install Rust via https://rustup.rs/ and Node.js / npm as necessary.
 To test the registration flow against your local Phoenix server:
 
 ```sh
-cd ~/SunRacer
-SUNRACER_LOOPBACK_ONLY=1 SUNRACER_DEV_HTTPS=0 mix phx.server
+cd ~/SpaceNova
+SPACENOVA_LOOPBACK_ONLY=1 SPACENOVA_DEV_HTTPS=0 mix phx.server
 ```
 
 In a second terminal:
 
 ```sh
-cd ~/SunRacer/clients/tauri
+cd ~/SpaceNova/clients/tauri
 npm install
 npm test
 npm run dev
@@ -58,7 +58,7 @@ You can also enter `https://spacenova.info` to access the deployed site.
 Registration there is disabled until production email delivery is configured.
 
 For local TLS, set up mkcert as documented in the umbrella project and run
-Phoenix with `SUNRACER_DEV_HTTPS=1`, then enter `https://localhost:4000`.
+Phoenix with `SPACENOVA_DEV_HTTPS=1`, then enter `https://localhost:4000`.
 HTTPS replaces HTTP on port 4000; restart Phoenix when switching protocols.
 The default development listener is HTTP-only. The current EC2 deployment uses Caddy on public HTTPS 443 and forwards to localhost Phoenix on port 4000.
 
@@ -67,8 +67,8 @@ The default development listener is HTTP-only. The current EC2 deployment uses C
 From the root of the `story_line` checkout on Pop!_OS:
 
 ```sh
-cd ~/SunRacer
-./scripts/sunracer
+cd ~/SpaceNova
+./scripts/spacenova
 ```
 
 The menu can run tests, build Linux installers, trigger a Windows `.exe`
@@ -77,13 +77,13 @@ a version bump, or trigger a signed release. Each action is also available
 directly as a command:
 
 ```sh
-./scripts/sunracer test
-./scripts/sunracer linux
-./scripts/sunracer windows
-./scripts/sunracer status
-./scripts/sunracer download
-./scripts/sunracer version 0.3.1
-./scripts/sunracer publish 0.3.1
+./scripts/spacenova test
+./scripts/spacenova linux
+./scripts/spacenova windows
+./scripts/spacenova status
+./scripts/spacenova download
+./scripts/spacenova version 0.3.1
+./scripts/spacenova publish 0.3.1
 ```
 
 For GitHub commands install and authenticate the GitHub CLI once:
@@ -105,12 +105,12 @@ before triggering the signed workflow. Configure `TAURI_SIGNING_PRIVATE_KEY`
 and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` **only as GitHub Actions secrets**.
 The helper never reads or prints them, and ordinary Windows test installers
 do not require signing credentials. Version `0.3.0` may be published using
-`./scripts/sunracer publish 0.3.0` once its secrets are configured.
+`./scripts/spacenova publish 0.3.0` once its secrets are configured.
 
 ## Build and distribute
 
 ```sh
-cd ~/SunRacer
+cd ~/SpaceNova
 git pull --ff-only origin sbs
 cd clients/tauri
 npm install
@@ -136,7 +136,7 @@ try `WEBKIT_DISABLE_DMABUF_RENDERER=1 npm run dev` as a diagnostic only.
 To keep Rust build output outside the Phoenix watcher scope:
 
 ```sh
-export CARGO_TARGET_DIR="$HOME/.cache/sunracer-tauri-target"
+export CARGO_TARGET_DIR="$HOME/.cache/spacenova-tauri-target"
 ```
 
 Setting `CARGO_TARGET_DIR` changes the binary and installer output
@@ -147,20 +147,20 @@ shown above.
 
 The Tauri application identifier remains `game.sbs.space` for compatibility
 with previously installed test builds. The visible product, launcher and
-package name are now **SunRacer**, version `0.3.1`. Existing installed
+package name are now **SpaceNova**, version `0.3.1`. Existing installed
 launcher builds do not update automatically.
 
 ## Build the Windows x64 installer (without owning a Windows machine)
 
 The dedicated GitHub Actions workflow at
-`.github/workflows/sunracer-windows.yml` builds an NSIS
-`SunRacer_*_x64-setup.exe` on a hosted Windows runner.
+`.github/workflows/spacenova-windows.yml` builds an NSIS
+`SpaceNova_*_x64-setup.exe` on a hosted Windows runner.
 The Linux workflow and its `.deb` / `.AppImage` outputs remain unchanged.
 
 1. Push changes to the existing `story_line` branch, or manually run the
-   **Build SunRacer Windows installer** workflow from the GitHub Actions tab.
+   **Build SpaceNova Windows installer** workflow from the GitHub Actions tab.
 2. Wait for **Test launcher** and **Build Windows NSIS installer** to pass.
-3. Download the `sunracer-windows-x86_64` artifact from the workflow run.
+3. Download the `spacenova-windows-x86_64` artifact from the workflow run.
 4. Extract the artifact zip and share the resulting setup EXE with your Windows
    tester. The EXE installs the webview launcher; it does not install the game
    server or PostgreSQL.
@@ -206,13 +206,13 @@ these GitHub Actions repository secrets privately in Settings → Secrets and
 variables → Actions:
 
 - `TAURI_SIGNING_PRIVATE_KEY`: exact private key contents from
-  `~/.tauri/sunracer.key` (not the public key)
+  `~/.tauri/spacenova.key` (not the public key)
 - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the passphrase chosen when generating
   the signing key
 
 GitHub's public Actions jobs still produce ordinary unsigned **test**
 installers with `npm run build`. Only the separate,
-operator-triggered **Publish signed SunRacer desktop release** workflow
+operator-triggered **Publish signed SpaceNova desktop release** workflow
 receives the signing secrets and enables the optional
 `src-tauri/tauri.updater.conf.json` build overlay.
 
@@ -221,7 +221,7 @@ To publish a version:
 1. Confirm both normal Linux and Windows jobs are green on `story_line`.
 2. Bump `version` together in `tauri.conf.json`, `Cargo.toml` and
    `package.json`. Change the verification test if needed.
-3. In GitHub Actions, run **Publish signed SunRacer desktop release**
+3. In GitHub Actions, run **Publish signed SpaceNova desktop release**
    on branch `story_line` and enter the matching version (for example `0.3.0`).
 4. The workflow signs Windows NSIS `.exe` and Linux `.AppImage`
    independently, generates a single manifest with the literal `.sig` contents,
@@ -240,17 +240,17 @@ reputation) and separate from the TLS configuration on the EC2 game server.
 The workflow is manual; merely adding your GitHub Secrets will not
 automatically publish any update.
 
-## SunRacer HUD design pass (0.3.1)
+## SpaceNova HUD design pass (0.3.1)
 
 The Tauri launcher now uses a full-window flight-deck treatment rather than
 an isolated centered web card. The Phoenix game, registration, login, and
 Solar Atlas use the same dark/cyan UI language. All real input state, session
 handling and server authority remain unchanged. This is a visual milestone,
-not local asset bundling or an offline mode. See `docs/sunracer-ui.md`.
+not local asset bundling or an offline mode. See `docs/spacenova-ui.md`.
 
 ## Unified server and client releases
 
-The public release version now comes exclusively from the umbrella root `mix.exs`. For future versions, use `./scripts/sunracer version X.Y.Z` rather than editing Tauri, npm or Cargo version fields manually. The unified release workflow derives those mandatory internal version fields in its build workspaces, publishes version-free public asset names, and includes the Linux dedicated server alongside the signed desktop installers. See `docs/sunracer-release.md`. The original `./scripts/sunracer publish` command remains as an alias for `release`.
+The public release version now comes exclusively from the umbrella root `mix.exs`. For future versions, use `./scripts/spacenova version X.Y.Z` rather than editing Tauri, npm or Cargo version fields manually. The unified release workflow derives those mandatory internal version fields in its build workspaces, publishes version-free public asset names, and includes the Linux dedicated server alongside the signed desktop installers. See `docs/spacenova-release.md`. The original `./scripts/spacenova publish` command remains as an alias for `release`.
 
 ## Installed production client through an SSH tunnel
 
@@ -260,7 +260,7 @@ Network settings → Manual SOCKS5 proxy, set host and port (for example
 to remove the manual proxy. No environment-variable launch override exists.
 
 A SOCKS5 proxy must already be running; the game does not create SSH tunnels.
-The optional developer helper `./scripts/sunracer-tunnel` verifies or starts
+The optional developer helper `./scripts/spacenova-tunnel` verifies or starts
 the configured tunnel, independently of the game process. Keep its terminal
 open if it created a tunnel. Launch the client normally from Applications.
 Use System networking for direct local development where appropriate.
@@ -269,15 +269,15 @@ TLS certificate validation remains enabled.
 ## Native asset staging and local render check (migration milestone 1)
 
 The desktop build now stages the existing renderer modules from
-`apps/sunracer_web/assets/js/game`, the version-locked Three.js ES modules,
+`apps/spacenova_web/assets/js/game`, the version-locked Three.js ES modules,
 and game image assets under `clients/tauri/dist/ui`. This generated tree is
 ignored by Git and bundled into the installer. It does not use a CDN.
 
 Install locked Three.js dependencies before running the Tauri build or dev client:
 
 ```sh
-cd ~/SunRacer
-npm ci --prefix apps/sunracer_web/assets
+cd ~/SpaceNova
+npm ci --prefix apps/spacenova_web/assets
 cd clients/tauri
 npm ci
 npm test
@@ -305,7 +305,7 @@ client to apply the choice to its WebKitGTK/WebView2 webview.
 
 This does **not** create an SSH tunnel, modify GNOME settings, store SSH keys,
 or disable TLS validation. Keep the existing `tunnel()` function or
-`scripts/sunracer-tunnel` running when selecting localhost port 1080.
+`scripts/spacenova-tunnel` running when selecting localhost port 1080.
 The saved profile is authoritative. Invalid saved preferences fall back to
 system networking and can be repaired from the launcher. Account creation,
 password recovery and the website open in an isolated same-origin window
@@ -340,8 +340,8 @@ is still enabled. No TLS validation is disabled.
 
 **Build dependencies:** in addition to Node/Rust/WebKitGTK, the native
 build needs Elixir/Erlang and the project's Mix deps. The npm prebuild hook
-compiles the local game bundle with `mix esbuild sunracer_native` and
-local stylesheet with `mix tailwind sunracer_web`; Tauri includes the
+compiles the local game bundle with `mix esbuild spacenova_native` and
+local stylesheet with `mix tailwind spacenova_web`; Tauri includes the
 compiled files in the installer. The game template is statically converted
 from the canonical Phoenix HEEx file, with explicit failure if new HEEx
 expressions appear.
@@ -381,7 +381,7 @@ travel over the relay yet; Phoenix remains the SBS source during this stage.
 
 Only the **native compiled client** is authorized to start the listener.
 A browser-served game continues using its existing Phoenix-only pairing flow.
-If `SUNRACER_SBS_BIND/CERT/KEY` are missing, or the chosen headset QR
+If `SPACENOVA_SBS_BIND/CERT/KEY` are missing, or the chosen headset QR
 origin differs from the trusted HTTPS `LAN-IP:4443` endpoint, the normal
 Phoenix QR still works but the LAN proof cannot be verified. Do not bypass
 Android certificate warnings. An already-paired phone can scan the small **reconnect QR** in the paired
@@ -391,7 +391,7 @@ temporary LAN challenge; there is no second Phoenix pairing code.
 
 For LAN problems, verify the laptop's LAN IP matches the certificate SAN,
 Android trusts the local HTTPS CA, and port 4455 is reachable. Never bypass
-certificate warnings. Set `SUNRACER_DEV_LAN_HOST=192.168.x.y` if the
+certificate warnings. Set `SPACENOVA_DEV_LAN_HOST=192.168.x.y` if the
 developer script chooses the wrong network adapter.
 
 ### Native connection recovery

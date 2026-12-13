@@ -12,7 +12,7 @@ defmodule Core.Universe.StoryTraffic do
   short-lived scene props for one encounter hold, not scheduled traffic.
 
   Clients never name, position or choose a script. The story layer in the
-  `sunracer` app asks Navigation to stage one after a server-confirmed step.
+  `spacenova` app asks Navigation to stage one after a server-confirmed step.
   """
 
   alias Core.Factions
@@ -270,7 +270,7 @@ defmodule Core.Universe.StoryTraffic do
       offset_km: %{x: -140_000.0, y: 160_000.0, z: -20_000.0},
       message:
         "Corsair-17. This isn't your fight, courier. Turn around and keep " <>
-          "your little Sunracer in one piece."
+          "your little SpaceNova in one piece."
     }
   end
 

@@ -4,20 +4,20 @@ on:
   push:
     branches: [native_client, story_line]
     paths:
-      - "apps/sunracer_web/assets/js/game/world_stream_delta*"
-      - "apps/sunracer_web/assets/js/game/own_ship_movement_preview*"
-      - "apps/sunracer_web/assets/js/game/own_ship_pose_policy*"
-      - "apps/sunracer_web/assets/js/game/own_ship_camera_reconciler*"
-      - "apps/sunracer_web/assets/js/game/own_ship_prediction*"
-      - "apps/sunracer_web/assets/js/game/desktop_mouse_sampling*"
-      - "apps/sunracer_web/assets/js/game/client_led_mouse_camera*"
-      - "apps/sunracer_web/assets/js/game/cockpit_camera_source*"
-      - "apps/sunracer_web/assets/js/game/headset_pose_prediction*"
-      - "apps/sunracer_web/assets/js/game/local_visual_pose*"
-      - "apps/sunracer_web/assets/js/game/stereo_view.js"
-      - "apps/sunracer_web/assets/js/game/instant_laser_preview*"
-      - "apps/sunracer_web/assets/js/game/flight_input_integration_test.mjs"
-      - "apps/sunracer_web/assets/js/game/client.js"
+      - "apps/spacenova_web/assets/js/game/world_stream_delta*"
+      - "apps/spacenova_web/assets/js/game/own_ship_movement_preview*"
+      - "apps/spacenova_web/assets/js/game/own_ship_pose_policy*"
+      - "apps/spacenova_web/assets/js/game/own_ship_camera_reconciler*"
+      - "apps/spacenova_web/assets/js/game/own_ship_prediction*"
+      - "apps/spacenova_web/assets/js/game/desktop_mouse_sampling*"
+      - "apps/spacenova_web/assets/js/game/client_led_mouse_camera*"
+      - "apps/spacenova_web/assets/js/game/cockpit_camera_source*"
+      - "apps/spacenova_web/assets/js/game/headset_pose_prediction*"
+      - "apps/spacenova_web/assets/js/game/local_visual_pose*"
+      - "apps/spacenova_web/assets/js/game/stereo_view.js"
+      - "apps/spacenova_web/assets/js/game/instant_laser_preview*"
+      - "apps/spacenova_web/assets/js/game/flight_input_integration_test.mjs"
+      - "apps/spacenova_web/assets/js/game/client.js"
       - ".github/workflows/world-stream-tests.yml"
   workflow_dispatch:
 
@@ -35,14 +35,14 @@ jobs:
       - name: Verify state reconstruction and resync behavior
         run: |
           node --test \
-            apps/sunracer_web/assets/js/game/world_stream_delta_test.mjs \
-            apps/sunracer_web/assets/js/game/own_ship_movement_preview_test.mjs \
-            apps/sunracer_web/assets/js/game/own_ship_pose_policy_test.mjs \
-            apps/sunracer_web/assets/js/game/own_ship_camera_reconciler_test.mjs \
-            apps/sunracer_web/assets/js/game/own_ship_prediction_test.mjs \
-            apps/sunracer_web/assets/js/game/desktop_mouse_sampling_test.mjs \
-            apps/sunracer_web/assets/js/game/client_led_mouse_camera_test.mjs \
-            apps/sunracer_web/assets/js/game/cockpit_camera_source_test.mjs \
-            apps/sunracer_web/assets/js/game/headset_pose_prediction_test.mjs \
-            apps/sunracer_web/assets/js/game/instant_laser_preview_test.mjs \
-            apps/sunracer_web/assets/js/game/flight_input_integration_test.mjs
+            apps/spacenova_web/assets/js/game/world_stream_delta_test.mjs \
+            apps/spacenova_web/assets/js/game/own_ship_movement_preview_test.mjs \
+            apps/spacenova_web/assets/js/game/own_ship_pose_policy_test.mjs \
+            apps/spacenova_web/assets/js/game/own_ship_camera_reconciler_test.mjs \
+            apps/spacenova_web/assets/js/game/own_ship_prediction_test.mjs \
+            apps/spacenova_web/assets/js/game/desktop_mouse_sampling_test.mjs \
+            apps/spacenova_web/assets/js/game/client_led_mouse_camera_test.mjs \
+            apps/spacenova_web/assets/js/game/cockpit_camera_source_test.mjs \
+            apps/spacenova_web/assets/js/game/headset_pose_prediction_test.mjs \
+            apps/spacenova_web/assets/js/game/instant_laser_preview_test.mjs \
+            apps/spacenova_web/assets/js/game/flight_input_integration_test.mjs

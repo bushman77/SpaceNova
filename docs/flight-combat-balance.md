@@ -1,4 +1,4 @@
-# SunRacer — Flight model and combat balance
+# SpaceNova — Flight model and combat balance
 
 Working design record. Decisions as of 2026-11-21 (Brad), branch `story_line`.
 Every number below was measured against the code in this repository, not
@@ -29,7 +29,7 @@ change cannot quietly invalidate one.
 
 ## Measured baseline
 
-Player, stock Sunracer (`Core.Ships.Catalog` id 1):
+Player, stock SpaceNova (`Core.Ships.Catalog` id 1):
 
 | quantity | value | source |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ The whole shield line tops out near 4.8x. Strong, bounded, not catastrophic.
 
 ### F2. The laser line is uncapped and is the real balance break
 
-On the Sunracer an installed beam replaces the Garnet rather than stacking
+On the SpaceNova an installed beam replaces the Garnet rather than stacking
 (`Core.Ships.Stats.derive/2` takes `Enum.max` of laser damage when
 `ship.id == 1`). Beam damage is therefore a direct DPS multiplier with no
 ceiling:
@@ -99,13 +99,13 @@ through `Core.Combat.apply_damage/2`:
 
 Shields cap at 4.8x; lasers run to 20x. The LF line is legacy
 DarkOrbit-scale equipment sitting in the same catalog as the original
-Sunracer-scale items, and it cannot be sold to a 300-hull courier at any
+SpaceNova-scale items, and it cannot be sold to a 300-hull courier at any
 price. That conclusion survives the correction.
 
 The claim that Sapphire is "the crossover where a pilot can win a stand-up
 fight with a Dart" does **not** survive it. A Dart kills the player in 10.8 s.
 Sapphire needs 13.3 s and the stock Garnet needs 25.9 s, which is 2.4x longer
-than the Dart needs. **Nothing sold at Sunracer scale wins a toe-to-toe fight
+than the Dart needs. **Nothing sold at SpaceNova scale wins a toe-to-toe fight
 with a Dart**, and that is the correct and intended shape (see F12).
 
 ### F3. Reverse equals forward in both flight modes
@@ -239,7 +239,7 @@ should teach, and costs a fraction of a momentum model.
 
 ### F12. The courier outruns the fighter and can barely kill it
 
-Design intent (Brad, 2026-11-21, from the original): a Sunracer **can** get
+Design intent (Brad, 2026-11-21, from the original): a SpaceNova **can** get
 away from a Dart, but killing one is very touchy. The corrected F2 figures say
 exactly that — 25.9 s of accurate fire to kill, against 10.8 s to die — so the
 numbers already describe the intended ship. They were only ever misread.
@@ -272,7 +272,7 @@ band once the player establishes it, which makes a touchy fight merely slow.
 That is Q8, now the main outstanding work rather than an optional extra.
 
 There is also no conflict with the canon figures, contrary to F11 below. The
-recognition guide's Dart 0.30 g against the Sunracer's 0.20 g is
+recognition guide's Dart 0.30 g against the SpaceNova's 0.20 g is
 **acceleration**, not top speed. A courier with a higher flat-out speed that
 loses every close fight because the fighter changes vector half again as fast
 is coherent, and is the ship being described.
@@ -289,11 +289,11 @@ the stats.
 
 The project's own source data agrees. `Core.NPC.Catalog` records the Dart as
 0.30 g acceleration and 45 deg/s turning from the Space Rogue (1989)
-recognition guide, against the Sunracer's 0.20 g at the same turn rate: the
+recognition guide, against the SpaceNova's 0.20 g at the same turn rate: the
 pirate fighter out-accelerates the courier by 50%. `movement_speed: 210`
 against the player's 320 inverts that.
 
-The consequence is intended, not a problem: **a Sunracer should lose a fair
+The consequence is intended, not a problem: **a SpaceNova should lose a fair
 fight with a Dart** — though per F12 it should still be able to run from one,
 so the fix is not raising the Dart's speed. The story already assumes it — step 7 of the prologue is
 diverting to the Green Starbase with a chewed-up hull. The prologue is
@@ -330,7 +330,7 @@ Settled (Brad, 2026-11-21). D1, D2, D3 and D5 are **implemented** in
   something: a second or two of sideways slide while the assist settles the
   ship onto its nose.
 - **D6. Cancelled (2026-11-21).** Previously "the Dart must be faster than the
-  Sunracer". Per F12 the courier has to be able to escape, so the Dart stays at
+  SpaceNova". Per F12 the courier has to be able to escape, so the Dart stays at
   210 against the player's 320. Its advantage belongs in tactics (Q8), not top
   speed. Q2 is closed with it.
 - **D7. The LF and SG lines are relocated, not retired.** Gate them on hull
@@ -364,10 +364,10 @@ costs three delivery runs.
 | --- | --- | --- | --- |
 | 5th cargo pod | — | 1,000 | 8 payback |
 | Beryl beam | 1.50x | 1,500 | 3 |
-| Sunracer-scale shield | ~1.33x | 2,000 | 4 |
+| SpaceNova-scale shield | ~1.33x | 2,000 | 4 |
 | Sapphire beam | 2.00x | 3,500 | 7 |
 
-Roughly 25 delivery runs from a stock Sunracer to a fully fitted one: long
+Roughly 25 delivery runs from a stock SpaceNova to a fully fitted one: long
 enough to feel earned, short enough that a new pilot sees the whole arc.
 
 ## Implemented (2026-11-21)
@@ -379,7 +379,7 @@ game data on `Core.Ships.Ship`, and `Core.World.Entity` carries both figures
 plus a `drift_velocity` field holding the momentum cruise has not yet
 cancelled.
 
-Measured against the stock Sunracer (0.20 g, 320 top speed):
+Measured against the stock SpaceNova (0.20 g, 320 top speed):
 
 | quantity | before | after |
 | --- | --- | --- |
@@ -433,10 +433,10 @@ Status: **not built** — see Q6.
   unlocks to the story.
 - **Q5. First unlock** — the 5th cargo pod and then Beryl (courier fantasy
   first, zero combat-balance risk, and it makes F9's existing promise honest,
-  but needs a new per-player column since `Sunracer.Fleet.PlayerShip` holds
+  but needs a new per-player column since `SpaceNova.Fleet.PlayerShip` holds
   only `ship_id`), or Beryl alone (no migration, ships sooner).
-- **Q6. Does the Sunracer get a shield slot at all?** It has
-  `forward_shield_class: 1` and zero shields today. A Sunracer-scale shield of
+- **Q6. Does the SpaceNova get a shield slot at all?** It has
+  `forward_shield_class: 1` and zero shields today. A SpaceNova-scale shield of
   roughly 120 pool at 0.25 absorption fits the curve at about 1.33x.
   Alternatively the courier stays fragile by design and shields begin with the
   second hull.
@@ -491,7 +491,7 @@ The flight model changes (D1, D2, D3, D5) are covered by automated tests:
 drift bleed-off and the nose-leads-vector ratio. `mix compile
 --warnings-as-errors` is clean.
 
-Not verified: `apps/sunracer` and `apps/sunracer_web` were not compiled or
+Not verified: `apps/spacenova` and `apps/spacenova_web` were not compiled or
 tested, because the environment used for the change cannot reach hex.pm to
 fetch Phoenix and Ecto. All edits are inside `apps/core`, and every consumer
 outside it reaches `Core.Ships.Stats` through `Stats.calculate/2` and reads

@@ -22,9 +22,9 @@ test("manual check invokes native updater once while pending and displays result
   assert.equal(status.hidden, false)
   await button.click()
   assert.equal(count, 1)
-  resolve("SunRacer is up to date.")
+  resolve("SpaceNova is up to date.")
   await pending
-  assert.equal(status.textContent, "SunRacer is up to date.")
+  assert.equal(status.textContent, "SpaceNova is up to date.")
   assert.equal(button.disabled, false)
 })
 
@@ -38,5 +38,5 @@ test("manual check reports failure and permits retry", async () => {
 test("manual check outside native client does not attempt install", async () => {
   const {button, status} = setup(undefined)
   await button.click()
-  assert.match(status.textContent, /installed SunRacer desktop app/)
+  assert.match(status.textContent, /installed SpaceNova desktop app/)
 })

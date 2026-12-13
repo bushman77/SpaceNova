@@ -1,0 +1,2272 @@
+<div
+  id="game-client"
+  data-socket-token={@socket_token}
+  data-map-id="1-1"
+  data-display-mode="3d"
+  data-layout-player-id={@layout_player_id}
+  class="relative h-screen min-h-[38rem] overflow-hidden bg-[#02050c] text-slate-100"
+>
+  <%!-- Invisible pointer surface, not a 2D renderer. The atlas owns 2D navigation. --%>
+  <div
+    id="space-viewport"
+    class="absolute inset-0 size-full cursor-crosshair touch-none focus:outline-none"
+    tabindex="0"
+    aria-label="3D space cockpit targeting. Press M for the Solar System Atlas."
+  >
+  </div>
+
+  <canvas
+    id="space-viewport-3d"
+    class="pointer-events-none absolute inset-0 size-full"
+    aria-hidden="true"
+  >
+  </canvas>
+  <%!-- Virtual-joystick steering vector: a faint line from the crosshair to the
+       current stick deflection. Laptop presentation only. --%>
+  <svg
+    id="mouse-steering-vector"
+    hidden
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-0 size-full"
+  >
+    <defs>
+      <linearGradient
+        id="mouse-steering-vector-gradient"
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        y1="0"
+        x2="0"
+        y2="0"
+      >
+        <stop offset="0" stop-color="#36c4de" stop-opacity="0" />
+        <stop id="mouse-steering-vector-tip" offset="1" stop-color="#36c4de" stop-opacity="0.3" />
+      </linearGradient>
+    </defs>
+    <line
+      id="mouse-steering-vector-line"
+      x1="0"
+      y1="0"
+      x2="0"
+      y2="0"
+      stroke="url(#mouse-steering-vector-gradient)"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />
+  </svg>
+  <%!-- Do not hide the input hit surface or suspend the flight frame loop.
+       This merely masks the stale WebGL framebuffer when SBS uses VR-only mode. --%>
+  <div
+    id="desktop-vr-only-overlay"
+    hidden
+    class="pointer-events-none absolute inset-0 z-[9] bg-slate-950/95"
+  >
+    <div class="absolute inset-0 flex items-center justify-center">
+      <div class="rounded-xl border border-cyan-400/30 bg-slate-900/90 px-6 py-5 text-center font-mono text-cyan-100">
+        <p class="text-sm font-bold tracking-widest">VR ACTIVE · DESKTOP 3D PAUSED</p>
+        <p class="mt-2 text-xs text-slate-300">
+          Mouse, flight controls, and secure headset relay remain active.
+        </p>
+        <p id="desktop-vr-render-stats" class="mt-2 text-[0.65rem] text-cyan-300">
+          3D draw calls paused
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <%!-- Station bay access. The server validates the physical approach and
+       names the station; this display never provides positional authority. --%>
+  <div
+    id="starbase-docking-countdown"
+    hidden
+    aria-live="off"
+    class="pointer-events-none absolute left-1/2 top-[22%] z-[75] -translate-x-1/2
+              rounded-xl border border-emerald-300/70 bg-slate-950/90 px-7 py-4
+              text-center font-mono text-emerald-100 shadow-2xl backdrop-blur-lg"
+  >
+    <p id="starbase-docking-station" class="text-xs font-bold tracking-widest text-emerald-300">
+      GREEN STARBASE · AUTO DOCK
+    </p>
+    <p id="starbase-docking-seconds" class="mt-1 text-5xl font-bold text-white">5</p>
+    <p class="mt-2 text-xs tracking-wider">HOLD POSITION · KEEP THROTTLE ZERO</p>
+  </div>
+  <section
+    id="starbase-docked-panel"
+    style="display: none"
+    role="region"
+    aria-labelledby="starbase-docked-title"
+    class="pointer-events-none absolute inset-0 z-[100] items-end justify-end p-4 lg:p-8"
+  >
+    <%!-- Keep the 3D hangar visible. This compact station console receives
+         mouse input, while the parked ship's controls remain server-locked. --%>
+    <div class="pointer-events-auto w-full max-w-sm rounded-2xl border border-emerald-500/55 bg-slate-950/90 p-5 font-mono shadow-2xl backdrop-blur-xl">
+      <div class="mb-4 text-xs font-semibold tracking-[0.25em] text-emerald-400">
+        SPACENOVA / STATION INTERIOR
+      </div>
+      <h2 id="starbase-docked-title" class="text-2xl font-bold tracking-wide text-emerald-200">
+        GREEN STARBASE
+      </h2>
+      <p id="starbase-docked-intro" class="mt-2 text-sm text-slate-300">
+        Your ship is secure. Walk to the small illuminated door at the back of the hangar to enter the station.
+      </p>
+      <p class="mt-2 text-xs text-emerald-300">
+        W/S walk · A/D strafe · arrows turn · click hangar for mouse-look · Esc releases mouse
+      </p>
+      <p
+        id="starbase-current-room"
+        class="mt-3 rounded border border-emerald-700/50 px-3 py-2 text-xs text-emerald-200"
+        role="status"
+      >
+        Current area: Main Hangar
+      </p>
+      <p id="earth-terrain-attribution" hidden class="mt-2 text-xs text-slate-400"></p>
+      <%!-- Services belong to the station that hosts them. A forward base
+           reuses this interior geometry without the starbase's service authority, so
+           the client hides the directory rather than offering kiosks the
+           server will refuse. --%>
+      <div id="starbase-station-services" class="mt-4 text-xs text-slate-400">
+        <p class="font-bold tracking-wider text-emerald-300">STATION DIRECTORY</p>
+        <p class="mt-2">Concourse: Repairs · Trade Exchange · Outfitting · Resupply</p>
+        <p class="mt-2">Far end: Mission Office · Communications</p>
+        <p class="mt-2 text-slate-500">
+          Station attendants are present at each kiosk. Press E nearby to talk; Mara Venn offers complimentary hull and shield repairs; Ilya Quill sells equipment for credits; Tarek Sol buys your cargo and sells common goods at the Trade Exchange.
+        </p>
+      </div>
+      <div id="starbase-forward-base-notice" hidden class="mt-4 text-xs text-slate-400">
+        <p class="font-bold tracking-wider text-emerald-300">FORWARD BASE</p>
+        <p class="mt-2">
+          A working refinery berth. Local personnel keep a post in the hangar; press E nearby to talk. Explore the station's marked passages. Repairs, outfitting and trade remain at Green Starbase.
+        </p>
+      </div>
+      <p
+        id="starbase-launch-feedback"
+        role="status"
+        aria-live="polite"
+        class="mt-6 text-xs text-emerald-300"
+      >
+        Ready for departure.
+      </p>
+      <button id="starbase-launch" type="button" class="nav-button nav-primary mt-3 w-full">
+        Launch from Green Starbase
+      </button>
+    </div>
+  </section>
+
+  <%!-- Desktop-only role-specific station attendant dialogue. MapServer
+       validates the current docked pilot's room and distance on each turn. --%>
+  <div
+    id="station-npc-prompt"
+    style="display: none"
+    class="pointer-events-none absolute bottom-36 left-1/2 z-[105] -translate-x-1/2 rounded-lg border border-emerald-300/60 bg-slate-950/90 px-4 py-2 text-center font-mono text-xs text-emerald-100 shadow-xl"
+  >
+    Press <kbd class="font-bold text-white">E</kbd><span class="station-controller-hint"> / <kbd class="font-bold text-white">R3</kbd></span>
+    to speak with <span id="station-npc-prompt-name" class="text-emerald-300"></span>
+  </div>
+  <section
+    id="station-npc-dialogue"
+    style="display: none"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="station-npc-name"
+    class="pointer-events-none absolute inset-0 z-[135] items-center justify-center p-4"
+  >
+    <div class="pointer-events-auto w-full max-w-lg rounded-2xl border border-emerald-400/60 bg-slate-950/95 p-6 font-mono text-emerald-100 shadow-2xl backdrop-blur-xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div
+            id="station-npc-role"
+            class="text-xs font-bold uppercase tracking-widest text-emerald-400"
+          >
+            STATION ATTENDANT
+          </div>
+          <h2 id="station-npc-name" class="mt-2 text-xl font-bold text-white">Contact</h2>
+        </div>
+        <button
+          id="station-npc-close"
+          type="button"
+          class="nav-button rounded border border-emerald-700/70 px-3 py-2 text-xs"
+        >
+          Close [Esc<span class="station-controller-hint"> / B</span>]
+        </button>
+      </div>
+      <p
+        id="station-npc-message"
+        class="mt-5 min-h-20 text-sm leading-relaxed text-slate-200"
+        aria-live="polite"
+      >
+      </p>
+      <div id="station-npc-options" class="mt-4 grid gap-2"></div>
+      <p class="mt-4 text-xs text-slate-500">
+        Dialogue may advance quests. Payments require explicit confirmation; station services are separately authorized.
+      </p>
+      <div class="station-controller-hint text-xs text-emerald-300">D-pad ↑↓ / left stick: select · A: confirm · B: close</div>
+    </div>
+  </section>
+
+  <%!-- Ilya's equipment console is fed from server-owned inventory and hull limits. --%>
+  <section
+    id="station-outfitting-panel"
+    style="display: none"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="station-outfitting-title"
+    class="pointer-events-none absolute inset-0 z-[145] items-center justify-center p-3"
+  >
+    <div class="pointer-events-auto max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cyan-500/60 bg-slate-950/95 p-5 font-mono text-slate-100 shadow-2xl backdrop-blur-xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold tracking-widest text-emerald-400">
+            GREEN STARBASE · SHIP OUTFITTER
+          </p>
+          <h2 id="station-outfitting-title" class="mt-2 text-xl font-bold">
+            Ilya Quill / Equipment Bay
+          </h2>
+          <p id="station-outfitting-ship" class="mt-1 text-sm text-slate-300"></p>
+        </div>
+        <button
+          id="station-outfitting-close"
+          type="button"
+          class="nav-button shrink-0 px-3 py-2 text-xs"
+        >
+          Close [Esc]
+        </button>
+      </div>
+      <p
+        id="station-outfitting-message"
+        class="mt-4 text-sm text-emerald-300"
+        role="status"
+        aria-live="polite"
+      >
+      </p>
+      <p class="mt-5 text-xs font-bold uppercase tracking-wide text-cyan-300">
+        Saved configurations
+      </p>
+      <div id="station-outfitting-configs" class="mt-2 flex flex-wrap gap-2"></div>
+      <p class="mt-5 text-xs font-bold uppercase tracking-wide text-cyan-300">
+        Configuration statistics
+      </p>
+      <div
+        id="station-outfitting-stats"
+        class="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3"
+      >
+      </div>
+      <p class="mt-5 text-xs font-bold uppercase tracking-wide text-cyan-300">
+        Available ship hardpoints
+      </p>
+      <div id="station-outfitting-slots" class="mt-2 grid gap-2 sm:grid-cols-2"></div>
+      <p class="mt-5 text-xs font-bold uppercase tracking-wide text-cyan-300">
+        Your compatible inventory
+      </p>
+      <div id="station-outfitting-items" class="mt-2 grid max-h-36 gap-2 overflow-y-auto"></div>
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs font-bold uppercase tracking-wide text-amber-300">
+          Ilya's Equipment Shop
+        </p>
+        <p
+          id="station-outfitting-credits"
+          class="font-bold text-sm text-amber-200"
+          aria-live="polite"
+        >
+          Loading account credits…
+        </p>
+      </div>
+      <p class="mt-2 text-xs text-slate-400">
+        Fixed prices · One item per purchase · Purchased equipment enters inventory before fitting
+      </p>
+      <div
+        id="station-outfitting-stock"
+        class="mt-3 grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2"
+      >
+      </div>
+      <button
+        id="station-outfitting-buy"
+        type="button"
+        disabled
+        class="nav-button mt-3 w-full border-amber-500/60"
+      >
+        Select equipment to purchase
+      </button>
+      <div
+        id="station-outfitting-preview"
+        class="mt-5 rounded-lg border border-cyan-700/50 bg-slate-900/65 p-3 text-xs text-slate-200"
+      >
+      </div>
+      <button
+        id="station-outfitting-apply"
+        type="button"
+        disabled
+        class="nav-button nav-primary mt-3 w-full"
+      >
+        Confirm fitting
+      </button>
+      <p class="mt-3 text-xs text-slate-400">
+        Only owned equipment can be installed. You can edit both saved configurations, but only the active configuration affects current flight performance. Purchases are charged in credits by the server. Fitting owned equipment is free.
+      </p>
+    </div>
+  </section>
+
+  <%!-- Tarek's Trade Exchange: prices, credits and hold come from the server
+       ledger; the client sends only a cargo id and a whole-unit amount. --%>
+  <section
+    id="station-trade-panel"
+    style="display: none"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="station-trade-title"
+    class="pointer-events-none absolute inset-0 z-[145] items-center justify-center p-3"
+  >
+    <div class="pointer-events-auto max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cyan-500/60 bg-slate-950/95 p-5 font-mono text-slate-100 shadow-2xl backdrop-blur-xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold tracking-widest text-emerald-400">
+            GREEN STARBASE · TRADE EXCHANGE
+          </p>
+          <h2 id="station-trade-title" class="mt-2 text-xl font-bold">
+            Tarek Sol / Trading Desk
+          </h2>
+          <p class="mt-1 text-sm text-slate-300">
+            Fixed exchange prices per tonne · Sell anything aboard · Buy common goods
+          </p>
+        </div>
+        <button
+          id="station-trade-close"
+          type="button"
+          class="nav-button shrink-0 px-3 py-2 text-xs"
+        >
+          Close [Esc]
+        </button>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p id="station-trade-credits" class="font-bold text-sm text-amber-200" aria-live="polite">
+          Loading account credits…
+        </p>
+        <p id="station-trade-hold" class="text-sm text-cyan-200">Hold: …</p>
+      </div>
+      <p
+        id="station-trade-message"
+        class="mt-3 text-sm text-emerald-300"
+        role="status"
+        aria-live="polite"
+      >
+      </p>
+      <p class="mt-5 text-xs font-bold uppercase tracking-wide text-cyan-300">Cargo board</p>
+      <div id="station-trade-goods" class="mt-2 grid max-h-72 gap-2 overflow-y-auto"></div>
+      <div class="mt-5 flex flex-wrap items-center gap-2">
+        <label
+          for="station-trade-amount"
+          class="text-xs font-bold uppercase tracking-wide text-cyan-300"
+        >
+          Tonnes
+        </label>
+        <button
+          type="button"
+          data-trade-step="-1"
+          class="nav-button px-3 py-2 text-xs"
+          aria-label="One tonne fewer"
+        >
+          −
+        </button>
+        <input
+          id="station-trade-amount"
+          type="number"
+          min="1"
+          step="1"
+          value="1"
+          disabled
+          class="w-20 rounded-lg border border-cyan-600/40 bg-slate-900 px-2 py-2 text-center text-sm"
+        />
+        <button
+          type="button"
+          data-trade-step="1"
+          class="nav-button px-3 py-2 text-xs"
+          aria-label="One tonne more"
+        >
+          +
+        </button>
+        <button type="button" data-trade-step="max" class="nav-button px-3 py-2 text-xs">
+          Max
+        </button>
+      </div>
+      <div class="mt-3 grid gap-2 sm:grid-cols-2">
+        <button
+          id="station-trade-sell"
+          type="button"
+          disabled
+          class="nav-button nav-primary w-full"
+        >
+          Select cargo
+        </button>
+        <button
+          id="station-trade-buy"
+          type="button"
+          disabled
+          class="nav-button w-full border-amber-500/60"
+        >
+          Select cargo
+        </button>
+      </div>
+      <p class="mt-3 text-xs text-slate-400">
+        The exchange always sells for more than it pays, so profit comes from cargo you bring in. Every trade is settled by the server against your verified credits and hold.
+      </p>
+    </div>
+  </section>
+
+  <%!-- Encounter decisions are authoritative and survive reconnection.
+       SBS repeats each panel per eye to avoid an uncomfortable binocular overlay. --%>
+  <section
+    id="solar-encounter-panel"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="solar-encounter-title"
+    class="solar-encounter-modal"
+  >
+    <div class="solar-encounter-eye">
+      <div class="solar-encounter-card">
+        <p class="solar-encounter-kicker">SOL / ENCOUNTER DETECTED</p>
+        <p class="solar-encounter-hold">INTERPLANETARY CRUISE PAUSED</p>
+        <h2 id="solar-encounter-title" data-encounter-title>Unidentified vessel</h2>
+        <p data-encounter-faction class="solar-encounter-distance">FACTION / Unidentified</p>
+        <p data-encounter-distance class="solar-encounter-distance">Acquiring contact</p>
+        <p class="solar-encounter-description">
+          Hail this contact, engage in combat, or continue your course.
+        </p>
+        <p data-encounter-message role="status" aria-live="polite" class="solar-encounter-message">
+          Choose how to proceed.
+        </p>
+        <div class="solar-encounter-actions">
+          <button type="button" data-encounter-action="hail" class="nav-button nav-primary">
+            Hail vessel
+          </button>
+          <button
+            type="button"
+            data-encounter-action="engage"
+            class="nav-button nav-danger"
+            hidden
+          >
+            Engage / Enter combat
+          </button>
+          <button type="button" data-encounter-action="continue" class="nav-button">
+            Ignore / Resume course
+          </button>
+        </div>
+        <p class="solar-encounter-note">
+          Your SOL course is held while you decide. Entering combat launches a tactical opponent; retreat or victory resumes your original journey.
+        </p>
+      </div>
+    </div>
+    <div class="solar-encounter-eye solar-encounter-eye-right" aria-hidden="true">
+      <div class="solar-encounter-card">
+        <p class="solar-encounter-kicker">SOL / ENCOUNTER DETECTED</p>
+        <p class="solar-encounter-hold">INTERPLANETARY CRUISE PAUSED</p>
+        <h2 data-encounter-title>Unidentified vessel</h2>
+        <p data-encounter-faction class="solar-encounter-distance">FACTION / Unidentified</p>
+        <p data-encounter-distance class="solar-encounter-distance">Acquiring contact</p>
+        <p class="solar-encounter-description">
+          Hail this contact, engage in combat, or continue your course.
+        </p>
+        <p data-encounter-message class="solar-encounter-message">Choose how to proceed.</p>
+        <div class="solar-encounter-actions">
+          <button
+            type="button"
+            data-encounter-action="hail"
+            tabindex="-1"
+            class="nav-button nav-primary"
+          >
+            Hail vessel
+          </button>
+          <button
+            type="button"
+            data-encounter-action="engage"
+            tabindex="-1"
+            class="nav-button nav-danger"
+            hidden
+          >
+            Engage / Enter combat
+          </button>
+          <button type="button" data-encounter-action="continue" tabindex="-1" class="nav-button">
+            Ignore / Resume course
+          </button>
+        </div>
+        <p class="solar-encounter-note">
+          Your SOL course is held while you decide. Entering combat launches a tactical opponent; retreat or victory resumes your original journey.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <%!-- Tactical combat uses the ordinary cockpit and server-owned map NPC;
+       only this pilot's SOL cruise is held while the fight continues. --%>
+  <section
+    id="solar-tactical-panel"
+    hidden
+    class="solar-tactical-panel"
+    aria-label="Active tactical interception"
+  >
+    <p class="solar-encounter-kicker">TACTICAL INTERCEPTION ACTIVE</p>
+    <strong data-solar-tactical-name>Encounter vessel</strong>
+    <p data-solar-tactical-message>
+      Defeat the opposing vessel, accept surrender if offered, or retreat.
+    </p>
+    <button type="button" hidden class="nav-button nav-primary" data-solar-tactical-seize>
+      Seize cargo / Resume course
+    </button>
+    <button type="button" hidden class="nav-button" data-solar-tactical-surrender>
+      Release captain / Resume course
+    </button>
+    <p id="solar-faction-impact" hidden class="font-mono text-xs text-amber-200"></p>
+    <button type="button" class="nav-button nav-danger" data-solar-tactical-retreat>
+      Retreat / Resume course
+    </button>
+  </section>
+
+  <%!-- Verified one-time First Run radio scenes. Dialogue can be dismissed
+       without accepting a mission or changing tactical outcomes. --%>
+  <aside
+    id="story-radio"
+    hidden
+    role="region"
+    aria-label="Incoming story transmission"
+    class="pointer-events-auto absolute bottom-20 right-4 z-40 w-[min(27rem,90vw)] rounded-xl border border-cyan-400/50 bg-slate-950/95 p-4 font-mono text-slate-100 shadow-2xl backdrop-blur-xl"
+  >
+    <p class="text-[0.65rem] font-bold uppercase tracking-wider text-cyan-300">
+      <span id="story-radio-channel">INCOMING TRANSMISSION</span>
+    </p>
+    <h3 id="story-radio-speaker" class="mt-2 text-base font-bold text-white"></h3>
+    <p id="story-radio-text" class="mt-2 text-sm leading-relaxed text-slate-200"></p>
+    <p id="story-radio-progress" class="mt-2 text-xs text-slate-400"></p>
+    <div class="mt-3 flex flex-wrap gap-2">
+      <button id="story-radio-next" type="button" class="nav-button nav-primary">
+        Next transmission
+      </button>
+      <button id="story-radio-dismiss" type="button" class="nav-button">Dismiss</button>
+    </div>
+  </aside>
+
+  <%!-- "First Run" prologue comms. Text only; every step is advanced by the
+       server (SpaceNova.Story). The buttons send only offered choices. --%>
+  <section
+    id="story-comms"
+    hidden
+    role="region"
+    aria-label="Story comms"
+    aria-live="polite"
+    class="pointer-events-auto absolute right-4 top-24 z-30 w-[min(23rem,88vw)] rounded-xl border border-amber-300/25 bg-slate-950/85 p-4 shadow-xl shadow-black/40 backdrop-blur-xl transition-opacity duration-300"
+  >
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p
+          id="story-comms-step"
+          class="text-[0.6rem] font-bold uppercase tracking-[0.25em] text-amber-300/80"
+        >
+          FIRST RUN
+        </p>
+        <h2 id="story-comms-speaker" class="mt-1 text-sm font-bold text-amber-100">Comms</h2>
+        <p
+          id="story-comms-station"
+          class="text-[0.62rem] uppercase tracking-widest text-slate-400"
+        >
+        </p>
+      </div>
+      <button
+        id="story-comms-collapse"
+        type="button"
+        aria-expanded="true"
+        aria-controls="story-comms-body"
+        title="Collapse story comms"
+        class="rounded-md border border-slate-700 px-2 py-0.5 text-xs text-slate-300 transition hover:border-amber-300/50 hover:text-amber-100"
+      >
+        –
+      </button>
+    </div>
+    <div id="story-comms-body">
+      <p id="story-comms-text" class="mt-3 text-sm leading-relaxed text-slate-200"></p>
+      <p class="mt-3 rounded-md border border-amber-300/20 bg-amber-300/5 px-3 py-2 text-xs text-amber-100">
+        <span class="mr-1 font-bold tracking-widest text-amber-300">OBJECTIVE</span>
+        <span id="story-comms-objective"></span>
+      </p>
+      <ul id="story-comms-checks" class="mt-2 space-y-1 text-xs text-slate-300"></ul>
+      <p id="story-comms-reward" hidden class="mt-2 text-xs font-semibold text-emerald-200"></p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button id="story-comms-action" hidden type="button" class="nav-button nav-primary">
+          Continue
+        </button>
+        <button
+          id="story-comms-skip"
+          type="button"
+          class="nav-button"
+          title="Pause the tutorial; you can resume the story later"
+        >
+          Skip tutorial
+        </button>
+      </div>
+      <p id="story-comms-feedback" role="status" class="mt-2 min-h-4 text-xs text-amber-200"></p>
+    </div>
+  </section>
+  <%!-- First Run assignment is offered through a Helios dispatcher contact,
+       not as a station proximity mission or a direct HUD acceptance. --%>
+  <section
+    id="story-dispatch-dialogue"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="story-dispatch-title"
+    style="display: none"
+    class="pointer-events-auto absolute inset-0 z-[145] items-center justify-center bg-slate-950/65 p-4"
+  >
+    <div class="w-full max-w-lg rounded-2xl border border-amber-300/45 bg-slate-950 p-5 font-mono text-slate-100 shadow-2xl">
+      <p id="story-dispatch-role" class="text-xs font-semibold tracking-wider text-amber-300">
+        HELIOS DISPATCH
+      </p>
+      <h2 id="story-dispatch-name" class="mt-2 text-lg font-bold">Dispatcher Halden Ross</h2>
+      <h3 id="story-dispatch-title" class="mt-4 text-base font-semibold text-emerald-200">
+        First Run
+      </h3>
+      <p id="story-dispatch-text" class="mt-3 text-sm leading-relaxed text-slate-200"></p>
+      <p id="story-dispatch-feedback" role="status" class="mt-3 text-xs text-amber-200"></p>
+      <div class="mt-5 flex flex-wrap gap-3">
+        <button id="story-dispatch-accept" type="button" class="nav-button nav-primary">
+          Accept assignment
+        </button>
+        <button id="story-dispatch-decline" type="button" class="nav-button">
+          Not now [Esc]
+        </button>
+      </div>
+    </div>
+  </section>
+  <button
+    id="story-comms-resume"
+    hidden
+    type="button"
+    class="pointer-events-auto absolute right-4 top-24 z-30 rounded-xl border border-amber-300/30 bg-slate-950/85 px-3 py-2 text-xs font-bold tracking-widest text-amber-200 transition hover:border-amber-300"
+  >
+    RESUME STORY
+  </button>
+
+  <p
+    id="planetary-view-status"
+    hidden
+    class="pointer-events-none absolute left-6 top-24 z-20 max-w-[min(22rem,80vw)] rounded-lg border border-amber-200/25 bg-slate-950/75 px-3 py-2 font-mono text-[0.68rem] tracking-wider text-amber-100 backdrop-blur-sm"
+  >
+    SOL / PLANETARY VIEW
+  </p>
+
+  <header class="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-4 p-4 sm:p-6">
+    <div class="pointer-events-auto flex items-center gap-3 rounded-2xl border border-cyan-300/15 bg-slate-950/75 px-4 py-3 shadow-xl shadow-black/30 backdrop-blur-xl">
+      <div class="hidden size-9 place-items-center rounded-xl bg-cyan-300/10 text-cyan-200 sm:grid">
+        <.icon name="hero-rocket-launch" class="size-5" />
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span
+            id="connection-indicator"
+            class="size-1.5 rounded-full bg-amber-300 shadow-[0_0_10px_rgba(252,211,77,0.8)]"
+          >
+          </span>
+          <p
+            id="connection-status"
+            class="text-[0.62rem] font-semibold uppercase tracking-[0.25em] text-slate-400"
+          >
+            Connecting
+          </p>
+        </div>
+        <p class="mt-1 text-sm font-semibold" id="propulsion-status">CONVENTIONAL FLIGHT</p>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2 rounded-xl border border-cyan-300/15 bg-slate-950/85 px-3 py-2 backdrop-blur-xl">
+      <span
+        id="cockpit-helmet-status"
+        aria-live="polite"
+        class="text-[0.6rem] font-semibold tracking-wide text-cyan-200"
+      >
+        HMD UNPAIRED
+      </span>
+      <%!-- Active SBS only; the pilot can instantly compare dual rendering. --%>
+      <button
+        id="desktop-vr-render-toggle"
+        type="button"
+        hidden
+        aria-pressed="true"
+        title="Show both views while the headset renders"
+        class="rounded-md border border-cyan-300/45 bg-slate-900 px-2 py-1 font-mono text-[0.6rem] font-bold text-cyan-100 hover:border-cyan-200"
+      >
+        DESKTOP 3D OFF
+      </button>
+      <label for="display-mode" class="text-[0.6rem] font-bold tracking-widest text-cyan-200">
+        VIEW
+      </label>
+      <select
+        id="display-mode"
+        aria-label="Space display mode"
+        class="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100"
+      >
+        <option value="3d" selected>3D cockpit</option>
+        <option value="sbs">Stereo SBS</option>
+      </select>
+    </div>
+
+    <%!-- HMD lens tuning is laptop-keyboard only. Keep the cockpit
+         unobstructed; the existing HMD connection indicator above remains. --%>
+    <a
+      id="equipment-open"
+      href={~p"/equipment"}
+      class="pointer-events-auto rounded-xl border border-amber-400/40 bg-slate-950/85 px-3 py-3 text-xs font-bold tracking-widest text-amber-200 hover:border-amber-300"
+      title="Inventory and ship loadout (reconnects the cockpit)"
+    >
+      <.icon name="hero-wrench-screwdriver" class="mr-1 inline size-4" /> EQUIPMENT
+    </a>
+
+    <button
+      id="nav-open"
+      type="button"
+      class="pointer-events-auto rounded-xl border border-cyan-300/30 bg-slate-950/85 px-4 py-3 text-xs font-bold tracking-widest text-cyan-100 hover:border-cyan-300"
+      aria-keyshortcuts="M"
+    >
+      <.icon name="hero-map" class="mr-1 inline size-4" /> SOLAR ATLAS
+      <span class="text-cyan-300/60">[M]</span>
+    </button>
+
+    <.form
+      for={@logout_form}
+      id="pilot-logout-form"
+      action={~p"/logout"}
+      method="delete"
+      class="pointer-events-auto"
+    >
+      <button
+        id="pilot-logout-button"
+        type="submit"
+        class="flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-950/75 px-3.5 py-2.5 text-xs font-semibold text-slate-300 backdrop-blur-xl transition hover:border-rose-300/40 hover:text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-300/50"
+      >
+        <.icon name="hero-power" class="size-4" />
+        <span class="hidden sm:inline">End session</span>
+      </button>
+    </.form>
+  </header>
+
+  <%!-- Safe on-screen diagnostics for native Tauri builds with no dev console. --%>
+  <details
+    data-bandwidth-panel
+    class="pointer-events-auto absolute bottom-3 right-3 z-[95] rounded-lg border border-cyan-400/40 bg-slate-950/95 font-mono text-cyan-100 shadow-lg"
+  >
+    <summary class="cursor-pointer select-none px-3 py-2 text-xs font-bold tracking-widest">
+      NET
+    </summary>
+    <div class="w-72 max-w-[80vw] border-t border-cyan-400/30 p-3">
+      <pre
+        data-bandwidth-readout
+        class="max-h-60 overflow-auto whitespace-pre-wrap break-words text-[0.67rem] leading-relaxed"
+      >Open to view estimated traffic.</pre>
+    </div>
+  </details>
+
+  <section
+    id="navigation-computer"
+    class="navigation-computer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="nav-title"
+  >
+    <div class="nav-shell atlas-hud-shell">
+      <%!-- The map is the viewport. All instruments overlay it rather than taking grid space. --%>
+      <section id="nav-galaxy-view" role="tabpanel" aria-labelledby="nav-view-galaxy" hidden>
+        <div class="galaxy-map-frame">
+          <svg
+            id="nav-galaxy-chart"
+            viewBox="0 0 1000 600"
+            role="group"
+            aria-label="Schematic Milky Way galaxy with selectable star systems"
+          >
+            <g id="nav-galaxy-art"></g>
+            <g id="nav-galaxy-stars"></g>
+          </svg>
+          <div class="galaxy-caption">
+            <h3>THE MILKY WAY</h3>
+            <p>Barred spiral galaxy · ~100,000 ly across</p>
+            <p>Orion Spur · SOL ~26,000 ly from core</p>
+            <small>SCHEMATIC STAR MARKERS · NOT TO SCALE</small>
+          </div>
+          <div class="galaxy-legend">
+            <p><i class="galaxy-current"></i> Current system</p>
+            <p><i></i> Charted system · locked</p>
+            <p><i class="galaxy-road-next"></i> Next campaign · locked</p>
+            <p><i class="galaxy-road-locked"></i> Future wormhole route</p>
+          </div>
+          <div class="galaxy-zoom">
+            <button id="nav-galaxy-zoom-in" type="button" aria-label="Zoom galaxy in">+</button>
+            <button id="nav-galaxy-zoom-out" type="button" aria-label="Zoom galaxy out">−</button>
+            <button id="nav-galaxy-reset" type="button">Reset</button>
+          </div>
+        </div>
+        <aside class="galaxy-console">
+          <p class="nav-eyebrow">GALACTIC COMPUTER / NAV-02</p>
+          <h3 id="nav-galaxy-name">SOL</h3>
+          <dl class="nav-metrics">
+            <div>
+              <dt>STATUS</dt>
+              <dd id="nav-galaxy-status">Synchronizing</dd>
+            </div>
+            <div>
+              <dt>CAMPAIGN PHASE</dt>
+              <dd id="nav-galaxy-phase">—</dd>
+            </div>
+            <div>
+              <dt>PREVIOUS SYSTEM</dt>
+              <dd id="nav-galaxy-previous">—</dd>
+            </div>
+            <div>
+              <dt>NEXT SYSTEM</dt>
+              <dd id="nav-galaxy-next">—</dd>
+            </div>
+            <div>
+              <dt>REAL DISTANCE FROM SOL</dt>
+              <dd id="nav-galaxy-distance">—</dd>
+            </div>
+            <div>
+              <dt>CHARTED SYSTEMS</dt>
+              <dd id="nav-galaxy-count">—</dd>
+            </div>
+          </dl>
+          <p id="nav-galaxy-description">Choose a star to inspect its expansion status.</p>
+          <button id="nav-galaxy-enter" type="button" class="nav-button" disabled>
+            Enter solar system
+          </button>
+          <p class="galaxy-lock-note">
+            Wormhole travel requires future campaign unlocks. Map selection never changes propulsion.
+          </p>
+        </aside>
+      </section>
+      <section
+        id="nav-solar-view"
+        class="solar-atlas-layout"
+        role="tabpanel"
+        aria-labelledby="nav-view-system"
+      >
+        <div class="solar-atlas-frame">
+          <div id="nav-orrery" class="solar-orrery" hidden aria-label="3D Solar System Atlas">
+          </div>
+          <svg
+            id="nav-solar-chart"
+            viewBox="0 0 1000 600"
+            aria-label="SOL system chart. Select a planet, or click empty space to plot a free coordinate."
+            role="group"
+          >
+            <g id="nav-solar-content"></g>
+          </svg>
+          <div
+            id="nav-solar-context-menu"
+            class="solar-context-menu"
+            hidden
+            aria-label="Solar map context actions"
+          >
+            <p id="nav-solar-context-target" class="solar-context-target">TARGET / EARTH</p>
+            <button type="button" data-solar-action="analyze">Analyze target</button>
+            <button type="button" data-solar-action="navigate">Navigate to target</button>
+          </div>
+          <div class="nav-map-caption">
+            <span>SOL // ORBITAL OVERVIEW</span>
+            <span>PLANETS SCHEMATIC / WAYPOINTS USE SOL GAME KM</span>
+          </div>
+          <div class="solar-chart-controls">
+            <div class="solar-zoom-group" aria-label="Solar map view">
+              <button
+                id="nav-orrery-mode"
+                class="solar-zoom-button"
+                type="button"
+                aria-pressed="false"
+              >
+                3D Orrery
+              </button>
+              <button
+                id="nav-flat-mode"
+                class="solar-zoom-button is-active"
+                type="button"
+                aria-pressed="true"
+              >
+                Overhead
+              </button>
+              <button id="nav-orrery-reset" class="solar-zoom-button" type="button" hidden>
+                Reset view
+              </button>
+              <button
+                class="solar-zoom-button is-active"
+                data-solar-focus="system"
+                aria-pressed="true"
+                type="button"
+              >
+                Full system
+              </button>
+              <button
+                class="solar-zoom-button"
+                data-solar-focus="inner"
+                aria-pressed="false"
+                type="button"
+              >
+                Inner planets
+              </button>
+            </div>
+            <p>CLICK EMPTY SPACE TO PLOT A WAYPOINT · RIGHT-CLICK FOR ACTIONS</p>
+            <span id="nav-orrery-hint" class="orrery-hint" hidden>
+              Left drag pan · middle drag rotate · wheel zoom · double-click focus
+            </span>
+            <span id="nav-orrery-status" class="orrery-hint" role="status" hidden></span>
+          </div>
+        </div>
+        <aside class="atlas-hud-right" aria-label="Navigation instrument overlays">
+          <section
+            id="nav-flight-panel"
+            class="hud-flight-widget"
+            aria-label="Ship and cruise status"
+          >
+            <div
+              id="nav-hud-drag"
+              class="hud-widget-heading hud-widget-grip"
+              role="button"
+              tabindex="0"
+              aria-label="Move instrument stack: drag or use arrow keys"
+            >
+              <span>FLIGHT COMPUTER // SOL-01</span>
+              <span aria-hidden="true">⠿</span>
+            </div>
+            <div class="solar-navigation-console">
+              <p class="nav-eyebrow">INTERPLANETARY NAVIGATION / SOL-01</p>
+              <div id="nav-solar-state" class="nav-state">CONNECTING</div>
+              <dl class="solar-body-metrics solar-primary-metrics">
+                <div>
+                  <dt>CURRENT REGION</dt>
+                  <dd id="nav-solar-location">—</dd>
+                </div>
+                <div>
+                  <dt>FLIGHT PLAN</dt>
+                  <dd id="nav-solar-route">NO ACTIVE TRANSIT</dd>
+                </div>
+              </dl>
+              <details class="solar-aux-details solar-transit-details">
+                <summary>Flight telemetry</summary>
+                <dl class="solar-body-metrics">
+                  <div>
+                    <dt>PROPULSION</dt>
+                    <dd id="nav-solar-drive">CONVENTIONAL</dd>
+                  </div>
+                  <div>
+                    <dt>TRADE TRAFFIC</dt>
+                    <dd id="nav-solar-traffic-density">—</dd>
+                  </div>
+                  <div>
+                    <dt>ORBITAL BASE</dt>
+                    <dd id="nav-solar-space-base">—</dd>
+                  </div>
+                  <div>
+                    <dt>FORWARD REFINERY</dt>
+                    <dd id="nav-solar-refinery">—</dd>
+                  </div>
+                  <div>
+                    <dt>DRIVE SPEED</dt>
+                    <dd id="nav-solar-speed">Conventional thrusters</dd>
+                  </div>
+                  <div>
+                    <dt>TRAVEL DISTANCE</dt>
+                    <dd id="nav-solar-distance-travelled">No interplanetary course</dd>
+                  </div>
+                  <div>
+                    <dt>ARRIVAL ETA</dt>
+                    <dd id="nav-solar-eta">—</dd>
+                  </div>
+                </dl>
+              </details>
+              <label
+                for="nav-solar-progress"
+                id="nav-solar-progress-label"
+                class="solar-progress-label"
+              >
+                Ready to plot course
+              </label>
+              <progress id="nav-solar-progress" max="100" value="0"></progress>
+              <button id="nav-solar-engage" type="button" class="nav-button nav-primary">
+                Set course to Earth
+              </button>
+              <button id="nav-solar-cancel" type="button" class="nav-button nav-danger" disabled>
+                Abort transit at current position
+              </button>
+              <button
+                id="nav-solar-manual"
+                type="button"
+                class="nav-button"
+                disabled
+                title="Pause the active SOL cruise at the ship's current position for conventional cockpit flight"
+              >
+                Disengage cruise · manual flight
+              </button>
+              <button id="nav-solar-resume" type="button" class="nav-button" disabled>
+                Resume automated cruise
+              </button>
+              <p class="nav-subtitle">Atlas and cockpit display modes do not change propulsion.
+                Manual flight pauses the cruise at your current SOL position.</p>
+            </div>
+          </section>
+          <section
+            id="nav-target-panel"
+            class="solar-atlas-panel hud-target-widget"
+            aria-label="Selected SOL navigation target"
+            hidden
+          >
+            <div class="hud-widget-heading">
+              <span>TARGET / ANALYSIS</span>
+              <button
+                id="nav-target-dismiss"
+                type="button"
+                class="hud-widget-dismiss"
+                aria-label="Close target analysis"
+              >
+                ×
+              </button>
+            </div>
+            <div class="solar-selected-body">
+              <p class="nav-eyebrow">SELECTED BODY</p>
+              <div class="solar-selected-inline">
+                <h3 id="nav-solar-name">Earth</h3>
+                <p id="nav-solar-type">Planet</p>
+              </div>
+              <details id="nav-solar-analysis" class="solar-aux-details">
+                <summary>Analyze orbital data</summary>
+                <dl class="solar-body-metrics">
+                  <div>
+                    <dt>MEAN SOLAR DISTANCE</dt>
+                    <dd id="nav-solar-distance">1 AU</dd>
+                  </div>
+                  <div>
+                    <dt>ORBITAL PERIOD</dt>
+                    <dd id="nav-solar-period">1 Earth year</dd>
+                  </div>
+                </dl>
+              </details>
+            </div>
+
+            <details class="solar-aux-details hud-catalog-drawer">
+              <summary>Celestial catalog · 1 star / 8 planets / Pluto</summary>
+              <div
+                id="nav-system-bodies"
+                class="solar-body-list"
+                aria-label="Select a celestial body"
+              >
+              </div>
+            </details>
+          </section>
+          <details id="atlas-sensor-contacts" class="solar-aux-details solar-contacts-drawer">
+            <summary>Sensor contacts</summary>
+            <section
+              class="hud-traffic-panel solar-contacts-content"
+              aria-label="Strategic traffic contacts"
+            >
+              <p class="nav-eyebrow">PLAYER CONTACTS</p>
+              <p id="nav-pilot-count" class="text-xs text-slate-300">0 visible pilots</p>
+              <div id="nav-pilot-contacts" class="text-xs" aria-live="polite">
+                No visible pilots.
+              </div>
+              <p class="my-2 text-xs text-slate-300">
+                Green: party · violet: guild · white: nearby pilot. Strategic anchors, not tactical positions.
+              </p>
+              <p class="nav-eyebrow">SENSOR TRAFFIC / LIVE CONTACTS</p>
+              <p class="my-2 text-xs text-slate-300">
+                Vessels follow their own routes. Contacts appear only within sensor range.
+              </p>
+              <div
+                id="nav-traffic-contacts"
+                class="space-y-2 text-xs text-cyan-100"
+                aria-live="polite"
+              >
+                No contacts in range.
+              </div>
+              <p
+                id="nav-traffic-comms"
+                class="mt-3 whitespace-pre-line text-xs text-emerald-200"
+                role="status"
+              >
+                Select Hail when a vessel is in range.
+              </p>
+            </section>
+          </details>
+        </aside>
+      </section>
+      <section id="nav-sector-view" role="tabpanel" aria-labelledby="nav-view-sector" hidden>
+        <div class="nav-layout">
+          <div class="nav-map-frame">
+            <div class="nav-map-caption">
+              <span>SECTOR ATLAS // XY PROJECTION</span><span>CLICK TO ADD WAYPOINT</span>
+            </div>
+            <svg
+              id="nav-chart"
+              viewBox="0 0 1000 600"
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label="Sector overview map. Click to add a waypoint to a draft flight route."
+            >
+              <defs>
+                <pattern
+                  id="nav-grid-pattern"
+                  x="0"
+                  y="0"
+                  width="50"
+                  height="50"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#16384f" stroke-width="1" />
+                </pattern>
+              </defs>
+              <rect x="0" y="0" width="1000" height="600" fill="#061321" />
+              <rect x="0" y="0" width="1000" height="600" fill="url(#nav-grid-pattern)" />
+              <g id="nav-chart-content"></g>
+            </svg>
+            <div class="nav-legend">
+              <span><i class="nav-key-self"></i>YOUR SHIP</span><span><i class="nav-key-ally"></i>PILOTS</span><span><i class="nav-key-npc"></i>HOSTILES</span><span><i class="nav-key-route"></i>ROUTE</span>
+            </div>
+          </div>
+          <aside class="nav-console">
+            <p class="nav-eyebrow">FLIGHT COMPUTER / NAV-01</p>
+            <div id="nav-state" class="nav-state">HELM IDLE</div>
+            <dl class="nav-metrics">
+              <div>
+                <dt>SHIP POSITION</dt>
+                <dd id="nav-position">— / —</dd>
+              </div>
+              <div>
+                <dt>ROUTE LENGTH</dt>
+                <dd id="nav-distance">0 units</dd>
+              </div>
+            </dl>
+            <div class="nav-console-heading">
+              <h3>COURSE WAYPOINTS</h3>
+              <span id="nav-waypoint-count">0 / 8</span>
+            </div>
+            <ol id="nav-waypoints" class="nav-waypoints" aria-label="Plotted waypoint coordinates">
+            </ol>
+            <form id="nav-coordinate-form" class="nav-coordinate-form">
+              <label>
+                X
+                <input
+                  id="nav-x"
+                  type="number"
+                  min="0"
+                  max="20000"
+                  step="any"
+                  placeholder="X"
+                  required
+                />
+              </label>
+              <label>
+                Y
+                <input
+                  id="nav-y"
+                  type="number"
+                  min="0"
+                  max="12000"
+                  step="any"
+                  placeholder="Y"
+                  required
+                />
+              </label>
+              <label class="nav-altitude-label">
+                Z ALTITUDE
+                <input
+                  id="nav-z"
+                  type="number"
+                  min="-3000"
+                  max="3000"
+                  step="any"
+                  value="0"
+                  placeholder="Altitude"
+                  required
+                />
+              </label>
+              <button class="nav-button" type="submit">Add coordinates</button>
+            </form>
+            <div class="nav-console-actions">
+              <button id="nav-engage" class="nav-button nav-primary" type="button">
+                Engage autopilot
+              </button>
+              <button id="nav-stop" class="nav-button nav-danger" type="button">
+                Stop / cancel course
+              </button>
+              <div class="nav-secondary-actions">
+                <button id="nav-undo" class="nav-button" type="button">Undo point</button>
+                <button id="nav-clear" class="nav-button" type="button">Clear draft</button>
+              </div>
+            </div>
+            <p id="nav-message" class="nav-message" role="status" aria-live="polite">
+              Awaiting navigation data.
+            </p>
+            <p class="nav-subtitle">
+              Atlas projects XY overhead; Z sets the waypoint altitude. M returns to your single 3D or SBS cockpit.
+            </p>
+          </aside>
+        </div>
+      </section>
+
+      <header class="atlas-hud-top" aria-label="SpaceNova navigation controls">
+        <details id="atlas-settings" class="atlas-settings">
+          <summary class="nova-hud-icon" title="Settings" aria-label="Settings">
+            <.icon name="hero-bars-3" class="size-5" />
+          </summary>
+          <div class="atlas-settings-panel">
+            <details id="nav-control-drawer" class="hud-control-drawer">
+              <summary>Flight controls <span aria-hidden="true">⚙</span></summary>
+              <section
+                aria-label="Cockpit control preferences"
+                class="hud-preferences mx-4 mb-4 rounded-xl border border-cyan-400/25 bg-slate-950/80 p-3 text-slate-200"
+              >
+                <div class="flex flex-wrap items-center gap-4">
+                  <label class="flex cursor-pointer items-center gap-2 text-sm font-semibold text-cyan-100">
+                    <input id="nav-mouse-steering" type="checkbox" class="size-4 accent-cyan-400" />
+                    Enable mouse-look steering
+                  </label>
+                  <label
+                    for="nav-mouse-sensitivity"
+                    class="flex items-center gap-2 text-xs text-slate-300"
+                  >
+                    Sensitivity
+                    <input
+                      id="nav-mouse-sensitivity"
+                      type="range"
+                      min="40"
+                      max="1000"
+                      step="10"
+                      value="100"
+                      class="w-32 accent-cyan-400"
+                    />
+                    <output id="nav-mouse-sensitivity-value" for="nav-mouse-sensitivity">
+                      1.0×
+                    </output>
+                  </label>
+                </div>
+                <p class="mt-2 text-xs text-slate-400">
+                  When enabled, return to the cockpit and click its background once to capture the mouse.
+                  Move the mouse to pitch and yaw. Esc releases the cursor; M opens Atlas.
+                  Keyboard steering, wheel throttle, Ctrl+wheel roll and right-click lasers remain available.
+                </p>
+              </section>
+            </details>
+            <button
+              id="nav-helmet-open"
+              class="atlas-menu-action"
+              type="button"
+              aria-controls="helmet-panel"
+            >
+              <.icon name="hero-adjustments-horizontal" class="size-4" />
+              <span>SBS / Headset</span><small id="nav-helmet-status">NOT PAIRED</small>
+            </button>
+            <button
+              id="nav-hud-reset"
+              class="atlas-menu-action"
+              type="button"
+              title="Reset HUD positions"
+            >
+              ↺ Reset HUD positions
+            </button>
+            <button id="atlas-diagnostics-open" class="atlas-menu-action" type="button">
+              <.icon name="hero-signal" class="size-4" /> Network diagnostics
+            </button>
+            <button type="submit" form="pilot-logout-form" class="atlas-menu-action atlas-signout">
+              <.icon name="hero-power" class="size-4" /> Sign out
+            </button>
+          </div>
+        </details>
+        <span class="hud-brand nova-hud-wordmark">SPACE<span>NOVA</span></span>
+        <h2 id="nav-title">Solar System Atlas</h2>
+        <p id="nav-subtitle" class="sr-only">
+          One star system · choose a planet or chart waypoint; cockpit and propulsion are independent.
+        </p>
+        <div class="atlas-view-tabs" role="tablist" aria-label="Atlas navigation level">
+          <button
+            id="nav-view-galaxy"
+            class="atlas-view-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="nav-galaxy-view"
+          >
+            <.icon name="hero-globe-alt" class="inline size-4" /> Galaxy
+          </button>
+          <button
+            id="nav-view-system"
+            class="atlas-view-tab is-active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="nav-solar-view"
+          >
+            <.icon name="hero-globe-alt" class="inline size-4" /> Star System
+          </button>
+          <button
+            id="nav-view-sector"
+            class="atlas-view-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="nav-sector-view"
+          >
+            <.icon name="hero-map" class="inline size-4" /> Local Space
+          </button>
+        </div>
+        <span
+          id="atlas-connection-status"
+          class="atlas-connection"
+          data-state="connecting"
+          role="status"
+        >
+          Connecting
+        </span>
+        <button
+          id="nav-close"
+          class="nav-button nav-close hud-mini-button"
+          type="button"
+          aria-label="Enter cockpit"
+        >
+          Cockpit <span class="text-cyan-300">[M]</span>
+        </button>
+      </header>
+      <nav class="atlas-command-toolbar" aria-label="Pilot command toolbar">
+        <details id="atlas-profile" class="atlas-tool">
+          <summary class="nova-hud-icon" aria-label="Pilot profile" title="Pilot profile">
+            <.icon name="hero-user" class="size-5" />
+          </summary>
+          <section class="atlas-tool-panel" aria-label="Pilot profile">
+            <h3>PILOT PROFILE</h3>
+            <dl>
+              <dt>Pilot</dt>
+              <dd id="atlas-pilot-name">Synchronizing…</dd>
+              <dt>Ship</dt>
+              <dd id="atlas-pilot-ship">—</dd>
+              <dt>Configuration</dt>
+              <dd id="atlas-pilot-config">—</dd>
+            </dl>
+          </section>
+        </details>
+        <button
+          id="nav-inventory-open"
+          class="nova-hud-icon"
+          type="button"
+          aria-controls="pilot-inventory-panel"
+          aria-label="Inventory [I]"
+          title="Inventory [I]"
+        >
+          <.icon name="hero-archive-box" class="size-5" />
+        </button>
+        <a
+          class="nova-hud-icon atlas-loadout-link"
+          href={~p"/equipment"}
+          aria-label="Equipment and loadout"
+          title="Equipment and loadout"
+        >
+          <.icon name="hero-wrench-screwdriver" class="size-5" />
+        </a>
+        <button
+          id="atlas-contacts-open"
+          class="nova-hud-icon"
+          type="button"
+          aria-controls="atlas-sensor-contacts"
+          aria-expanded="false"
+          aria-label="Communications and sensor contacts"
+          title="Communications and sensor contacts"
+        >
+          <.icon name="hero-signal" class="size-5" />
+        </button>
+        <details id="atlas-missions" class="atlas-tool">
+          <summary class="nova-hud-icon" aria-label="Missions" title="Missions">
+            <.icon name="hero-clipboard-document-list" class="size-5" />
+          </summary>
+          <section class="atlas-tool-panel" aria-label="Current story objective">
+            <h3>MISSIONS / STORY</h3>
+            <p id="atlas-mission-step">Awaiting mission data</p>
+            <p id="atlas-mission-objective">—</p>
+            <p class="atlas-tool-note">
+              Story dialogue and mission decisions remain in the cockpit.
+            </p>
+          </section>
+        </details>
+      </nav>
+      <section
+        id="helmet-panel"
+        hidden
+        aria-label="Pilot HMD management"
+        class="mx-4 mb-4 rounded-xl border border-cyan-400/30 bg-slate-950 p-4 text-slate-100"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-bold tracking-wider text-cyan-200">PILOT HMD / HEADSET LINK</h3>
+          <button id="nav-helmet-close" type="button" class="nav-button">Close panel</button>
+        </div>
+        <p id="helmet-device-status" class="my-3 text-sm text-slate-300">No helmet paired</p>
+        <%!-- The native client stages this template: one compact LAN status
+             beside normal HMD pairing, not a separate launcher dialog. --%>
+        <div
+          id="helmet-relay-mini"
+          hidden
+          class="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-cyan-400/30 bg-slate-900/80 p-2 text-xs text-cyan-100"
+        >
+          <span id="helmet-relay-status" role="status" aria-live="polite">
+            LOCAL LINK / PREPARING
+          </span>
+          <span id="helmet-local-gateway" hidden class="basis-full text-slate-300"></span>
+          <div id="helmet-gateway-test" hidden class="basis-full space-y-2">
+            <label for="helmet-gateway-ip">Laptop LAN IPv4 (HTTPS gateway :4460)</label>
+            <input
+              id="helmet-gateway-ip"
+              type="text"
+              placeholder="192.168.0.48"
+              class="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white"
+            />
+            <button id="helmet-gateway-start" type="button" class="nav-button hud-mini-button">
+              START LOCAL HEADSET
+            </button>
+            <button
+              id="helmet-gateway-stop"
+              hidden
+              type="button"
+              class="nav-button hud-mini-button"
+            >
+              STOP LOCAL HEADSET
+            </button>
+            <p id="helmet-gateway-status" role="status" aria-live="polite">
+              LOCAL GATEWAY / NOT TESTED
+            </p>
+            <canvas
+              id="helmet-gateway-qr"
+              hidden
+              width="190"
+              height="190"
+              class="rounded-md bg-white"
+              aria-label="Local headset gateway diagnostic QR"
+            >
+            </canvas>
+            <p>
+              Local QR pairs a read-only flight headset. Enter VR, then switch the desktop to cockpit. Station interiors and gameplay actions are not enabled on this path.
+            </p>
+          </div>
+          <button id="helmet-relay-check" hidden type="button" class="nav-button hud-mini-button">
+            CHECK LINK
+          </button>
+          <button
+            id="helmet-relay-configure"
+            hidden
+            type="button"
+            class="nav-button hud-mini-button"
+          >
+            Certificate setup
+          </button>
+        </div>
+        <div id="helmet-unpaired">
+          <div class="flex flex-wrap items-start gap-4">
+            <canvas id="helmet-qr" width="220" height="220" class="rounded-lg bg-white"></canvas>
+            <div class="max-w-md space-y-2 text-sm text-slate-300">
+              <p>
+                Scan once with your phone. The ship automatically authorizes it as a read-only SBS helmet.
+              </p>
+              <label
+                id="helmet-host-label"
+                for="helmet-host"
+                class="block font-semibold text-cyan-100"
+              >
+                Reachable laptop address
+              </label>
+              <input
+                id="helmet-host"
+                type="text"
+                list="helmet-host-candidates"
+                class="w-full rounded border border-slate-600 bg-slate-900 p-2 text-white"
+                placeholder="http://192.168.1.100:4000"
+              />
+              <datalist id="helmet-host-candidates"></datalist>
+              <p id="helmet-host-help">
+                The laptop's LAN IP is detected automatically. If you have multiple network interfaces,
+                choose another suggested address or enter one manually. The phone must be able to reach this address.
+              </p>
+              <p id="helmet-pairing-message" role="status">
+                Open this panel to generate a pairing invitation.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div id="helmet-paired" hidden class="space-y-3">
+          <p class="text-sm text-cyan-100">
+            This helmet is remembered across disconnects and server restarts.
+            The phone displays black in the Atlas and renders SBS only in the combat cockpit.
+          </p>
+          <%!-- Only the native client draws this: no new Phoenix registration
+               is needed when the phone already has its saved credential. --%>
+          <div id="helmet-relay-reconnect" hidden class="flex flex-wrap items-center gap-3">
+            <canvas
+              id="helmet-relay-qr"
+              width="190"
+              height="190"
+              class="rounded-md bg-white"
+              aria-label="Reconnect the existing headset over LAN"
+            >
+            </canvas>
+            <p class="text-xs text-cyan-100">Already paired? Scan to verify the local link.
+              Your saved headset registration stays unchanged.</p>
+          </div>
+          <button id="helmet-forget" class="nav-button nav-danger" type="button">
+            Forget headset
+          </button>
+        </div>
+      </section>
+
+      <%!-- Control preferences are available on demand instead of reserving a footer. --%>
+      <div class="hud-keybar" aria-label="Navigation keyboard commands">
+        <span class="hud-keybar-title">SOL / NAV</span>
+        <span><kbd>M</kbd> COCKPIT</span>
+        <span><kbd>CLICK</kbd> SELECT</span>
+        <span><kbd>RMB</kbd> ANALYZE / NAVIGATE</span>
+        <span class="hud-keybar-end">AI NAVIGATION ONLINE · SOL</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="cockpit-interface" class="cockpit-interface" aria-label="Customizable cockpit HUD">
+    <div id="cockpit-window-stage" class="cockpit-window-stage">
+      <section
+        id="cockpit-window-ship-status"
+        data-cockpit-window="ship_status"
+        data-cockpit-fixed-expanded
+        class="cockpit-window cockpit-window-ship"
+        aria-label="Ship status"
+      >
+        <div
+          id="ship-status-drag-handle"
+          data-cockpit-drag-handle
+          class="ship-status-readout"
+          tabindex="0"
+          aria-label="Ship status. Unlock HUD to move this readout."
+        >
+          <div class="ship-status-row">
+            <span class="ship-status-label hull-label">Hull</span>
+            <div class="ship-status-track">
+              <div id="hud-hp-bar" class="cockpit-health-bar cockpit-health-bar-hull"></div>
+            </div>
+            <span id="hud-hp" class="ship-status-value">—</span>
+          </div>
+          <div class="ship-status-row">
+            <span class="ship-status-label shield-label">Shield</span>
+            <div class="ship-status-track">
+              <div id="hud-shield-bar" class="cockpit-health-bar cockpit-health-bar-shield"></div>
+            </div>
+            <span id="hud-shields" class="ship-status-value">—</span>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="cockpit-window-minimap"
+        data-cockpit-window="minimap"
+        class="cockpit-window cockpit-window-minimap"
+        aria-labelledby="minimap-title"
+      >
+        <header
+          id="minimap-drag-handle"
+          data-cockpit-drag-handle
+          class="cockpit-window-header"
+          tabindex="0"
+          aria-label="Minimap window drag handle. Use arrow keys while the HUD is unlocked to move this window."
+        >
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span class="cockpit-window-mark"><.icon name="hero-map" class="size-3.5" /></span>
+            <div class="min-w-0">
+              <p class="cockpit-window-kicker">Sector 1-1</p>
+              <h2 id="minimap-title" class="cockpit-window-title">Minimap</h2>
+            </div>
+          </div>
+          <div data-cockpit-collapsed-summary class="cockpit-collapsed-summary">
+            <span>Boundary online</span>
+          </div>
+          <div class="cockpit-window-actions">
+            <div class="cockpit-minimap-size-controls" role="group" aria-label="Minimap size">
+              <button
+                id="minimap-decrease"
+                data-cockpit-minimap-resize="decrease"
+                type="button"
+                class="cockpit-window-button cockpit-minimap-size-button"
+                aria-label="Decrease minimap width"
+              >
+                −
+              </button>
+              <button
+                id="minimap-increase"
+                data-cockpit-minimap-resize="increase"
+                type="button"
+                class="cockpit-window-button cockpit-minimap-size-button"
+                aria-label="Increase minimap width"
+              >
+                +
+              </button>
+            </div>
+            <button
+              id="minimap-hide"
+              data-cockpit-hide
+              type="button"
+              class="cockpit-window-button cockpit-edit-control"
+              aria-label="Hide minimap"
+            >
+              <.icon name="hero-eye-slash" class="size-3.5" />
+            </button>
+            <button
+              id="minimap-collapse"
+              data-cockpit-collapse
+              type="button"
+              class="cockpit-window-button"
+              aria-label="Collapse minimap"
+              aria-expanded="true"
+            >
+              <.icon name="hero-chevron-up" class="cockpit-collapse-open size-3.5" />
+              <.icon name="hero-chevron-down" class="cockpit-collapse-closed size-3.5" />
+            </button>
+          </div>
+        </header>
+
+        <div data-cockpit-content class="cockpit-minimap-content">
+          <canvas
+            id="cockpit-minimap-canvas"
+            class="block aspect-[5/3] w-full"
+            aria-label="Interactive sector minimap. Left-click within the sector boundary to set a server-authoritative travel destination."
+            aria-describedby="minimap-navigation-status"
+          >
+            Your browser needs Canvas 2D support to display the minimap.
+          </canvas>
+          <div class="cockpit-minimap-legend" aria-hidden="true">
+            <span><i class="bg-cyan-300"></i>You</span>
+            <span><i class="bg-violet-300"></i>Pilots</span>
+            <span><i class="bg-orange-400"></i>Hostiles</span>
+            <span><i class="cockpit-minimap-destination-key"></i>Course</span>
+          </div>
+          <p id="minimap-navigation-status" class="cockpit-minimap-status" aria-live="polite">
+            Awaiting sector link
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <aside id="cockpit-settings" class="cockpit-settings" aria-label="Cockpit controls">
+      <%!-- One flight-mode button shows the current mode. Its artwork changes
+            only when authoritative ship state reports the new mode. --%>
+      <div id="flight-mode-toggle" class="flight-mode-toggle">
+        <button
+          id="flight-mode-toggle-button"
+          data-flight-mode-toggle
+          type="button"
+          class="flight-mode-icon"
+          title="Cruise · activate for Newtonian (Ctrl+E)"
+          aria-label="Cruise flight mode; activate for Newtonian"
+          aria-pressed="false"
+          disabled
+        >
+          <svg
+            data-mode-icon="cruise"
+            viewBox="0 0 32 32"
+            width="26"
+            height="26"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 9 26 16 12 23 15 18 9 16 15 14Z" />
+            <path d="M9 13 5 11M8 16H2M9 19 5 21" />
+          </svg>
+          <svg
+            data-mode-icon="newtonian"
+            viewBox="0 0 32 32"
+            width="26"
+            height="26"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            hidden
+          >
+            <path d="M12 10 24 16 12 22 14 18 8 16 14 14Z" />
+            <path d="M10 6H2M5 3 2 6l3 3M22 26h8m-3-3 3 3-3 3" />
+          </svg>
+        </button>
+      </div>
+      <details class="relative pointer-events-auto">
+        <summary
+          class="cockpit-settings-button cursor-pointer select-none"
+          title="Tune cockpit mouse steering"
+        >
+          <.icon name="hero-cursor-arrow-rays" class="size-4" />
+          <span class="hidden sm:inline">Mouse</span>
+        </summary>
+        <div class="absolute right-0 top-full z-[75] mt-2 w-64 rounded-xl border border-cyan-400/40 bg-slate-950/95 p-4 text-slate-100 shadow-2xl">
+          <label class="flex items-center gap-2 text-xs font-semibold text-cyan-200">
+            <input id="cockpit-mouse-steering" type="checkbox" class="size-4 accent-cyan-400" />
+            Enable mouse steering
+          </label>
+          <label
+            for="cockpit-mouse-sensitivity"
+            class="mt-4 flex items-center justify-between gap-2 text-xs"
+          >
+            Sensitivity
+            <output id="cockpit-mouse-sensitivity-value" for="cockpit-mouse-sensitivity">
+              1.0×
+            </output>
+          </label>
+          <input
+            id="cockpit-mouse-sensitivity"
+            type="range"
+            min="40"
+            max="1000"
+            step="10"
+            value="100"
+            class="mt-2 w-full accent-cyan-400"
+          />
+          <p class="mt-2 text-[0.65rem] text-slate-400">
+            Whole screen is the stick: move away from the crosshair to turn, back to centre to stop. F recentres. 0.4×–10× · Click empty space to capture; Esc or middle click releases. Dashboard clicks remain free.
+          </p>
+          <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-cyan-200">
+            <input
+              id="cockpit-client-led-mouse-camera"
+              type="checkbox"
+              class="size-4 accent-cyan-400"
+            /> Client-led camera (no server tick rewind)
+          </label>
+          <p class="mt-1 text-[0.65rem] text-slate-400">
+            Test direct laptop-owned cockpit steering. Phoenix still owns ship physics.
+          </p>
+          <label class="mt-3 flex cursor-pointer items-center gap-2 text-xs text-cyan-200">
+            <input
+              id="cockpit-mouse-frame-sampling"
+              type="checkbox"
+              class="size-4 accent-cyan-400"
+            /> Frame-sampled mouse (experiment)
+          </label>
+          <p class="mt-1 text-[0.65rem] text-slate-400">
+            Combines mouse events once per display frame; off restores event-driven input.
+          </p>
+          <p
+            id="cockpit-mouse-jitter-metrics"
+            class="mt-2 break-words font-mono text-[0.6rem] text-cyan-300"
+            aria-live="off"
+          >
+            Input timing diagnostics available during flight
+          </p>
+        </div>
+      </details>
+      <button
+        id="cockpit-inventory-open"
+        type="button"
+        class="cockpit-settings-button"
+        aria-controls="pilot-inventory-panel"
+        title="View ship inventory [I]"
+      >
+        <.icon name="hero-archive-box" class="size-4" /> Inventory [I]
+      </button>
+      <button
+        id="cockpit-lock-toggle"
+        data-cockpit-lock-toggle
+        type="button"
+        class="cockpit-settings-button"
+        aria-label="Unlock HUD"
+        aria-pressed="false"
+      >
+        <.icon name="hero-lock-closed" class="cockpit-lock-locked size-4" />
+        <.icon name="hero-lock-open" class="cockpit-lock-unlocked size-4" />
+        <span data-cockpit-lock-label class="hidden sm:inline">Unlock HUD</span>
+      </button>
+      <button
+        id="cockpit-menu-toggle"
+        data-cockpit-menu-toggle
+        type="button"
+        class="cockpit-settings-icon-button"
+        aria-label="Open cockpit window menu"
+        aria-controls="cockpit-window-menu"
+        aria-expanded="false"
+      >
+        <.icon name="hero-adjustments-horizontal" class="size-4" />
+      </button>
+
+      <div id="cockpit-window-menu" data-cockpit-menu class="cockpit-settings-menu" hidden>
+        <div class="border-b border-slate-800/90 px-3.5 py-3">
+          <p class="text-[0.55rem] font-semibold uppercase tracking-[0.22em] text-cyan-300/65">
+            Cockpit windows
+          </p>
+          <p class="mt-1 text-[0.65rem] text-slate-500">Show, hide, or restore HUD panels.</p>
+        </div>
+        <div class="space-y-1 p-2">
+          <button
+            id="cockpit-visibility-ship"
+            data-cockpit-visibility="ship_status"
+            type="button"
+            class="cockpit-visibility-button"
+          >
+            <span><.icon name="hero-rocket-launch" class="size-3.5" /> Ship status</span>
+            <small data-cockpit-visibility-status>Visible</small>
+          </button>
+          <button
+            id="cockpit-visibility-minimap"
+            data-cockpit-visibility="minimap"
+            type="button"
+            class="cockpit-visibility-button"
+          >
+            <span><.icon name="hero-map" class="size-3.5" /> Minimap</span>
+            <small data-cockpit-visibility-status>Visible</small>
+          </button>
+        </div>
+        <div class="border-t border-slate-800/90 p-2">
+          <button
+            id="cockpit-reset-layout"
+            data-cockpit-reset
+            type="button"
+            class="cockpit-reset-button"
+          >
+            <.icon name="hero-arrow-path" class="size-3.5" /> Reset layout
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <nav
+    id="action-hotbar"
+    aria-label="Action hotbar"
+    class="pointer-events-auto absolute bottom-3 left-1/2 z-40 w-[min(42rem,calc(100%-1rem))] -translate-x-1/2 sm:bottom-5"
+  >
+    <div class="mb-1.5 flex items-center justify-center gap-2 text-[0.52rem] font-semibold uppercase tracking-[0.24em] text-slate-500">
+      <span>Action matrix</span>
+      <span class="size-1 rounded-full bg-slate-700"></span>
+      <span id="hotbar-mode" class="text-cyan-300/75">Standby</span>
+    </div>
+    <div class="grid grid-cols-10 gap-1 rounded-2xl border border-cyan-300/15 bg-slate-950/85 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl sm:gap-1.5 sm:p-2">
+      <%= for slot <- @action_hotbar do %>
+        <button
+          id={"hotbar-slot-#{slot.slot}"}
+          type="button"
+          data-hotbar-slot={slot.slot}
+          data-action-id={slot.action && slot.action.id}
+          data-action-type={slot.action && slot.action.type}
+          data-activation-mode={slot.action && slot.action.activation_mode}
+          aria-label={
+            if slot.action,
+              do: "Slot #{slot.key}: #{slot.action.label}",
+              else: "Slot #{slot.key}: empty"
+          }
+          aria-pressed="false"
+          class={[
+            "hotbar-slot group relative aspect-square min-w-0 overflow-hidden rounded-lg border bg-slate-900/90 text-slate-500 transition duration-150 focus:outline-none focus:ring-2 focus:ring-cyan-300/60 active:scale-95 sm:rounded-xl",
+            if(slot.action,
+              do:
+                "border-cyan-300/25 text-cyan-100 hover:-translate-y-0.5 hover:border-cyan-200/55",
+              else: "hotbar-slot-empty border-slate-800/90 hover:border-slate-700"
+            )
+          ]}
+        >
+          <span
+            data-hotbar-cooldown
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-0 bg-slate-950/75 transition-[height] duration-100"
+          >
+          </span>
+          <span class="absolute left-1 top-0.5 z-20 font-mono text-[0.5rem] font-bold text-slate-500 sm:left-1.5 sm:top-1 sm:text-[0.58rem]">
+            {slot.key}
+          </span>
+          <span class="relative z-20 grid h-full place-items-center">
+            <%= if slot.action do %>
+              <span class="grid size-5 place-items-center rounded-md bg-cyan-300/10 text-cyan-200 sm:size-8 sm:rounded-lg">
+                <.icon name="hero-bolt" class="size-3.5 sm:size-5" />
+              </span>
+            <% else %>
+              <span class="size-1 rounded-full bg-slate-700"></span>
+            <% end %>
+          </span>
+          <span class="pointer-events-none absolute inset-x-1 bottom-0.5 z-20 hidden truncate text-[0.42rem] font-semibold text-cyan-100 sm:block">
+            {if slot.action, do: slot.action.label, else: "Empty"}
+          </span>
+        </button>
+      <% end %>
+    </div>
+  </nav>
+
+  <%!-- Both Atlas and cockpit open the same authenticated read-only inventory.
+       It overlays the mode without rerouting, docking or changing propulsion. --%>
+  <section
+    id="pilot-inventory-panel"
+    style="display: none"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pilot-inventory-title"
+    class="pointer-events-auto absolute inset-0 z-[165] items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm"
+  >
+    <div class="max-h-[93vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cyan-400/55 bg-slate-950/95 p-5 font-mono text-slate-100 shadow-2xl sm:p-7">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">
+            SPACENOVA / PILOT CARGO & EQUIPMENT
+          </p>
+          <h2 id="pilot-inventory-title" class="mt-2 text-xl font-bold text-white">
+            Ship Inventory
+          </h2>
+          <p id="pilot-inventory-ship" class="mt-1 text-sm text-slate-400">
+            Synchronizing ship data…
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <button id="pilot-inventory-refresh" type="button" class="nav-button text-xs">
+            Refresh
+          </button>
+          <button id="pilot-inventory-close" type="button" class="nav-button text-xs">
+            Close [I / Esc]
+          </button>
+        </div>
+      </div>
+      <p
+        id="pilot-inventory-message"
+        role="status"
+        aria-live="polite"
+        class="mt-4 min-h-5 text-xs text-cyan-200"
+      >
+        Requesting inventory…
+      </p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="rounded-xl border border-slate-700/60 bg-slate-900/70 p-3">
+          <p class="text-xs text-slate-400">Credits</p>
+          <p id="pilot-inventory-credits" class="mt-1 text-lg font-bold text-amber-300">—</p>
+        </div>
+        <div class="rounded-xl border border-slate-700/60 bg-slate-900/70 p-3">
+          <p class="text-xs text-slate-400">Cargo hold</p>
+          <p id="pilot-inventory-capacity" class="mt-1 text-lg font-bold text-emerald-300">—</p>
+        </div>
+        <div class="rounded-xl border border-slate-700/60 bg-slate-900/70 p-3">
+          <p class="text-xs text-slate-400">Active configuration</p>
+          <p id="pilot-inventory-active" class="mt-1 text-lg font-bold text-cyan-300">—</p>
+        </div>
+      </div>
+      <div class="mt-5 grid gap-5 md:grid-cols-2">
+        <section aria-label="Cargo hold">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-300">Cargo hold</h3>
+          <ul id="pilot-inventory-cargo" class="mt-2 grid gap-2 text-xs"></ul>
+        </section>
+        <section aria-label="Uninstalled equipment">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-cyan-300">
+            Stored equipment
+          </h3>
+          <ul id="pilot-inventory-equipment" class="mt-2 grid gap-2 text-xs"></ul>
+        </section>
+      </div>
+      <section aria-label="Installed equipment" class="mt-5">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-amber-300">
+          Installed loadouts
+        </h3>
+        <div id="pilot-inventory-configs" class="mt-2 grid gap-3 sm:grid-cols-2"></div>
+      </section>
+      <p class="mt-5 text-xs text-slate-400">
+        Read-only while flying. Equipment can be purchased and fitted at Ilya Quill's
+        Green Starbase outfitting counter.
+      </p>
+    </div>
+  </section>
+
+  <%!-- Authenticated recovery: the server checks real death and chooses Earth,
+       not coordinates or a ship ID supplied by this interface. --%>
+  <section
+    id="pilot-respawn-panel"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pilot-respawn-title"
+    class="absolute inset-0 z-[110] flex items-center justify-center bg-[#020611]/90 px-6"
+  >
+    <div class="w-full max-w-md rounded-2xl border border-rose-400/40 bg-slate-950 p-7 text-center font-mono shadow-2xl">
+      <p class="text-xs tracking-[0.25em] text-rose-300">SPACENOVA / RECOVERY</p>
+      <h2 id="pilot-respawn-title" class="mt-3 text-2xl font-bold text-white">SHIP DESTROYED</h2>
+      <p id="pilot-respawn-message" role="status" class="mt-4 text-sm text-slate-300">
+        Your ship has been destroyed. Respawn in Earth orbit.
+      </p>
+      <button
+        id="pilot-respawn-button"
+        type="button"
+        class="mt-6 w-full rounded-lg border border-cyan-300 bg-cyan-900 px-5 py-3 font-bold text-cyan-100 disabled:opacity-50"
+      >
+        RESPAWN AT EARTH
+      </button>
+    </div>
+  </section>
+
+  <%!-- A prominent but non-interactive 3D-only confirmation near the crosshair.
+       Stereo uses the in-world holographic HUD instead of a flat overlay. --%>
+  <div
+    id="laser-hit-confirmation"
+    aria-live="polite"
+    class="pointer-events-none absolute left-1/2 top-[39%] z-30 hidden -translate-x-1/2 rounded-lg border border-transparent bg-slate-950/85 px-4 py-2 text-center font-mono text-sm font-bold tracking-wider shadow-lg backdrop-blur-sm"
+  >
+  </div>
+
+  <%!-- Authoritative proximity status. Live text is announced only when the
+       warning level changes; clearance updates are visual to avoid speech spam. --%>
+  <div
+    id="planetary-proximity-warning"
+    hidden
+    data-level="clear"
+    class="pointer-events-none absolute left-1/2 top-[18%] z-40 w-max max-w-[min(28rem,90vw)] -translate-x-1/2 rounded-xl border border-amber-400/60 bg-amber-950/85 px-4 py-3 text-center font-mono shadow-lg backdrop-blur-sm"
+  >
+    <p id="planetary-proximity-level" class="text-sm font-black tracking-widest text-amber-100">
+      CAUTION · PLANETARY PROXIMITY
+    </p>
+    <p
+      id="planetary-proximity-detail"
+      class="mt-1 text-xs font-semibold tracking-wider text-amber-200"
+    >
+      Maintain safe distance
+    </p>
+  </div>
+  <p id="planetary-proximity-announcement" role="status" aria-live="polite" class="sr-only"></p>
+
+  <%!-- Separate refinery safety alert. This uses actual orbital geometry,
+       never the visual long-range projection used by the renderer. --%>
+  <div
+    id="station-proximity-warning"
+    hidden
+    data-level="clear"
+    class="pointer-events-none absolute left-1/2 top-[30%] z-40 w-max max-w-[min(28rem,90vw)] -translate-x-1/2 rounded-xl border border-cyan-400/60 bg-slate-950/90 px-4 py-2 text-center font-mono shadow-lg backdrop-blur-sm"
+  >
+    <p id="station-proximity-level" class="text-sm font-black tracking-widest text-cyan-100">
+      REFINERY · APPROACH ZONE
+    </p>
+    <p id="station-proximity-detail" class="mt-1 text-xs font-semibold text-cyan-200">
+      Maintain clearance
+    </p>
+  </div>
+  <p id="station-proximity-announcement" role="status" aria-live="polite" class="sr-only"></p>
+
+  <p
+    id="combat-status"
+    role="status"
+    aria-live="polite"
+    class="pointer-events-none absolute bottom-24 left-4 z-30 max-w-[min(22rem,40vw)] font-mono text-xs text-rose-200 drop-shadow-md"
+  >
+    RMB red laser · T nearest target · L autofire
+  </p>
+
+  <div
+    id="flight-indicators"
+    class="pointer-events-none absolute bottom-32 right-3 z-30 hidden rounded-lg border border-cyan-400/20 bg-slate-950/80 px-3 py-2 font-mono text-xs text-cyan-100 backdrop-blur sm:block"
+  >
+    <span id="hud-flight-mode" class="sr-only">CRUISE</span>
+    THR <span id="hud-throttle">0%</span>
+    · SPEED <span id="hud-actual-speed">0 u/s</span>
+    <div class="mt-1 text-cyan-200/80">
+      HDG <span id="hud-heading">0°</span>
+      · PITCH <span id="hud-pitch">0°</span>
+      (<span id="hud-pitch-input">—</span>)
+      · ROLL <span id="hud-roll">0°</span>
+    </div>
+    <div class="mt-1 text-cyan-200/80">
+      TURN RATE P/Y/R <span id="hud-turn-rates">0 / 0 / 0 °/s</span>
+    </div>
+  </div>
+
+  <%!-- Flight and rendering are independent. Explain when the authoritative
+       pilot helm is unavailable; offer an explicit server-approved takeover
+       instead of silently changing a cruise when the cockpit opens. --%>
+  <div
+    id="cockpit-flight-input-status"
+    hidden
+    role="status"
+    aria-live="polite"
+    class="absolute bottom-52 left-1/2 z-[55] w-max max-w-[min(90vw,30rem)] -translate-x-1/2 rounded-xl border border-amber-400/40 bg-slate-950/95 px-4 py-2 text-center font-mono text-xs text-amber-100 shadow-lg"
+  >
+    <p id="cockpit-flight-input-reason">FLIGHT INPUT WAITING</p>
+    <button
+      id="cockpit-take-helm"
+      type="button"
+      hidden
+      class="mt-2 rounded-md border border-amber-300/70 px-3 py-1.5 font-bold text-amber-100 hover:bg-amber-900/50"
+    >
+      DISENGAGE CRUISE · TAKE MANUAL HELM
+    </button>
+    <button id="ship-walk-toggle" type="button" hidden class="nav-button mt-2">
+      WALK AROUND SHIP
+    </button>
+    <p id="ship-walk-hint" hidden class="mt-2 text-cyan-200">
+      Current area: <span id="ship-walk-room">Bridge</span>
+      · W/S walk · A/D strafe · arrows turn · click for mouse-look · Esc releases mouse
+    </p>
+  </div>
+
+  <p
+    id="cockpit-mouse-steering-status"
+    hidden
+    aria-live="polite"
+    class="pointer-events-none absolute bottom-44 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-cyan-400/30 bg-slate-950/85 px-3 py-2 text-center font-mono text-xs text-cyan-200"
+  >
+    MOUSE STEERING ENABLED · CLICK COCKPIT TO CAPTURE
+  </p>
+
+  <div
+    id="game-controls-hint"
+    class="pointer-events-none absolute bottom-28 left-1/2 z-10 hidden -translate-x-1/2 rounded-xl border border-slate-700/70 bg-slate-950/70 px-3 py-2 text-[0.65rem] text-slate-400 backdrop-blur xl:block"
+  >
+    W/S pitch · A/D yaw · optional mouse-look (Atlas setting) · Ctrl+wheel roll · wheel throttle · Q/E roll · RMB laser · T target · M atlas
+  </div>
+
+  <%!-- Global radio is independent of the current tactical/strategic view. --%>
+  <div id="global-chat" class="global-chat">
+    <button
+      id="global-chat-toggle"
+      type="button"
+      aria-expanded="false"
+      aria-controls="global-chat-panel"
+      class="global-chat-toggle"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 4h16v12H9l-5 4zM8 8h8M8 12h5" />
+      </svg>
+      COMMS <span id="global-chat-unread" hidden></span>
+    </button>
+    <section
+      id="global-chat-panel"
+      hidden
+      class="global-chat-panel"
+      aria-label="Pilot communications"
+    >
+      <header class="global-chat-header">
+        <span>PILOT COMMS</span>
+        <button id="global-chat-close" type="button" aria-label="Close communications">×</button>
+      </header>
+      <nav class="comms-tabs" aria-label="Communication channels">
+        <button type="button" data-chat-tab="global" aria-pressed="true">
+          Global <span data-chat-unread="global" hidden></span>
+        </button>
+        <button type="button" data-chat-tab="party" aria-pressed="false">
+          Party <span data-chat-unread="party" hidden></span>
+        </button>
+        <button type="button" data-chat-tab="guild" aria-pressed="false">
+          Guild <span data-chat-unread="guild" hidden></span>
+        </button>
+        <button type="button" data-chat-tab="tells" aria-pressed="false">
+          Tells <span data-chat-unread="tells" hidden></span>
+        </button>
+      </nav>
+      <button type="button" id="chat-directory-toggle" class="comms-directory-toggle">
+        Online pilots (0)
+      </button>
+      <div id="chat-directory" hidden class="comms-social">
+        <div id="chat-directory-list" aria-label="Online pilots"></div>
+      </div>
+      <div id="chat-party-invitation" class="comms-social" hidden>
+        <span id="chat-party-inviter"></span>
+        <button type="button" id="chat-party-accept">Accept</button>
+        <button type="button" id="chat-party-decline">Decline</button>
+      </div>
+      <div id="chat-party-controls" class="comms-social" hidden>
+        <div class="comms-party-heading">
+          <span id="chat-party-count">No active party</span><button
+            type="button"
+            id="chat-party-leave"
+            hidden
+          >Leave</button>
+        </div>
+        <div id="chat-party-roster" aria-label="Party members"></div>
+        <div class="comms-party-invite">
+          <input
+            id="chat-party-recipient"
+            type="text"
+            maxlength="20"
+            aria-label="Pilot to invite"
+            placeholder="Exact pilot name"
+            autocomplete="off"
+          />
+          <button type="button" id="chat-party-invite">Invite</button>
+        </div>
+      </div>
+      <div id="chat-guild-invitation" class="comms-social comms-guild" hidden>
+        <span id="chat-guild-inviter"></span>
+        <button type="button" id="chat-guild-accept">Accept</button>
+        <button type="button" id="chat-guild-decline">Decline</button>
+      </div>
+      <div id="chat-guild-controls" class="comms-social comms-guild" hidden>
+        <div class="comms-party-heading">
+          <span id="chat-guild-title">No guild membership</span><button
+            type="button"
+            id="chat-guild-leave"
+            hidden
+          >Leave</button>
+        </div>
+        <div id="chat-guild-roster" aria-label="Guild members"></div>
+        <div id="chat-guild-create-row" class="comms-party-invite">
+          <input
+            id="chat-guild-name"
+            type="text"
+            maxlength="32"
+            aria-label="Guild name"
+            placeholder="Guild name"
+            autocomplete="off"
+          />
+          <button type="button" id="chat-guild-create">Found guild</button>
+        </div>
+        <div id="chat-guild-invite-row" class="comms-party-invite" hidden>
+          <input
+            id="chat-guild-recipient"
+            type="text"
+            maxlength="20"
+            aria-label="Pilot to invite to guild"
+            placeholder="Exact pilot name"
+            autocomplete="off"
+          />
+          <button type="button" id="chat-guild-invite">Invite</button>
+        </div>
+      </div>
+      <div id="chat-recipient-row" hidden>
+        <label for="chat-recipient">To</label>
+        <input
+          id="chat-recipient"
+          type="text"
+          maxlength="20"
+          autocomplete="off"
+          placeholder="Exact pilot name"
+        />
+      </div>
+      <div id="chat-context" hidden class="comms-context">
+        <span id="chat-context-name"></span>
+        <button type="button" id="chat-context-tell">Direct tell</button>
+        <button type="button" id="chat-context-ignore">Ignore</button>
+        <button type="button" id="chat-context-invite">Invite to party</button>
+        <button type="button" id="chat-context-guild-invite">Invite to guild</button>
+        <button type="button" id="chat-context-close" aria-label="Close pilot actions">×</button>
+      </div>
+      <div
+        id="global-chat-log"
+        role="log"
+        aria-label="Channel messages"
+        aria-live="polite"
+        tabindex="0"
+      >
+      </div>
+      <p id="global-chat-status" role="status">Connecting…</p>
+      <form id="global-chat-form">
+        <input
+          id="global-chat-input"
+          type="text"
+          aria-label="Chat message"
+          placeholder="Transmit message…"
+          maxlength="280"
+          autocomplete="off"
+        />
+        <button id="global-chat-send" type="submit" disabled>Send</button>
+      </form>
+    </section>
+  </div>
+
+  <div
+    id="game-error"
+    class="pointer-events-none absolute left-1/2 top-24 z-[70] hidden -translate-x-1/2 rounded-xl border border-rose-400/25 bg-rose-950/85 px-5 py-3 text-sm text-rose-100 shadow-xl backdrop-blur"
+  >
+  </div>
+</div>

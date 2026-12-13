@@ -1,8 +1,8 @@
 [package]
-name = "sunracer-client"
+name = "spacenova-client"
 version = "0.3.1"
-description = "SunRacer desktop client for the authoritative Elixir space MMO"
-authors = ["SunRacer contributors"]
+description = "SpaceNova desktop client for the authoritative Elixir space MMO"
+authors = ["SpaceNova contributors"]
 edition = "2021"
 
 [build-dependencies]
