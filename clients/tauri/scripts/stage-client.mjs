@@ -1,6 +1,7 @@
 // Build-time staging only: package renderer/source and visual assets from the
 // same Git revision as this desktop client. No network requests at runtime.
 import {cp, mkdir, readdir, readFile, rm, writeFile} from "node:fs/promises"
+import {createHash} from "node:crypto"
 import {fileURLToPath} from "node:url"
 import path from "node:path"
 import {convertGameMarkup, nativeGameDocument} from "./native-game-markup.mjs"
@@ -38,6 +39,7 @@ export async function stageClient({
   destination = outputRoot,
   includeNativeGame = true,
   previewPack = null,
+  compiledDev = false,
 } = {}) {
   const uiSource = path.join(client, "ui")
   const gameSource = path.join(sourceRoot, "apps/sunracer_web/assets/js/game")
@@ -116,6 +118,19 @@ export async function stageClient({
     await writeFile(path.join(destination, "game.html"), gameHtml)
   }
 
+  if (compiledDev) {
+    const zoneDir=path.join(sourceRoot,"assets/systems/sol/earth/zones/continental_gateway/revisions/0001")
+    const manifest=JSON.parse(await readFile(path.join(zoneDir,"manifest.json"),"utf8"))
+    const bytes=await readFile(path.join(zoneDir,"continental_gateway.eqg"))
+    const sha=createHash("sha256").update(bytes).digest("hex")
+    if(manifest.schema!=="spacenova.zone_candidate.v1"||manifest.status!=="candidate"||
+      manifest.zone!=="continental_gateway"||manifest.revision!=="0001"||
+      manifest.archive?.bytes!==bytes.length||manifest.archive?.sha256!==sha)
+      throw Error("Local compiled zone archive does not match candidate manifest")
+    const dir=path.join(destination,"zone-assets");await mkdir(dir,{recursive:true})
+    await writeFile(path.join(dir,"continental_gateway.eqg"),bytes)
+    console.log("Local compiled zone staged: "+sha)
+  }
   if (previewPack) {
     const result = await stageSettlementPreview({pack:previewPack,client,destination,
       collisionPath:path.join(sourceRoot,"tmp","ai3d_gateway.tsv")})
@@ -126,7 +141,8 @@ export async function stageClient({
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const previewPack = process.argv.includes('--dev') ? process.env.SPACENOVA_PREVIEW_PACK : null
-  stageClient({previewPack}).then(
+  const compiledDev=process.argv.includes("--dev")&&process.env.SPACENOVA_EQG_DEV==="1"
+  stageClient({previewPack,compiledDev}).then(
     ({destination, modules}) =>
       console.log("SunRacer: staged " + modules + " game modules and graphics in " + destination),
     error => { console.error(error); process.exitCode = 1 },
