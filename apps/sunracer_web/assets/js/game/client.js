@@ -2309,7 +2309,7 @@ class SpaceClient {
       attribution.textContent = DEM_ATTRIBUTION || ""
     }
     const display = this.root.querySelector("#starbase-current-room")
-    if (display) {
+    if (display && !compiledId) {
       const names = {
         main_hangar: "Main Hangar", airlock: "Access Airlock",
         concourse: "Station Concourse", repair_bay: "Repair Facility",
