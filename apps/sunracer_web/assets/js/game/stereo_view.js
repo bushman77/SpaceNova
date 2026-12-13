@@ -1187,7 +1187,7 @@ export class StereoSpaceView {
       if (interiorKey !== this.interiorStationId) {
         this.hangar.dispose()
         this.hangar = new GreenStarbaseInterior(THREE, this.hangarScene, {
-          layout: stationLayout(stationId), compiledId, serverOrigin: client.root?.dataset?.serverOrigin || "", loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
+          layout: stationLayout(stationId), compiledId, loadGltf: url => new GLTFLoader().loadAsync(url), parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
         })
         this.interiorStationId = interiorKey
         this.stationViewPose = null
