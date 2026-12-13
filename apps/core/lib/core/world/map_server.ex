@@ -1957,7 +1957,7 @@ defmodule Core.World.MapServer do
         location = Core.World.EarthArrival.location(berth_station_id(state, id), pose)
 
         pose =
-          if location == Core.World.EarthArrival.region_id(),
+          if location == Core.World.EarthArrival.region_id() and not Core.World.CompiledSurface.active?(),
             do: Core.World.EarthArrival.recover(pose),
             else: pose
 
