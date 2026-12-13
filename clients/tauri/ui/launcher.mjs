@@ -4,6 +4,7 @@ import {
 } from "./server_url.mjs"
 import {probeNativeServer} from "./server_probe.mjs"
 import {bindClientUpdate} from "./client_update.mjs"
+import {checkRequiredWorld,importRequiredWorld,worldAssetError} from "./game/world_assets.mjs"
 
 bindClientUpdate(document.querySelector("#check-client-update"),
   document.querySelector("#client-update-status"), () => window.__TAURI__?.core?.invoke)
@@ -64,18 +65,56 @@ async function navigateTo(destinationFor) {
   }
 }
 
+const play=document.querySelector("#play-game")
+const worldStatus=document.querySelector("#world-asset-status")
+const importWorld=document.querySelector("#world-asset-import")
+let checkingWorld=false
+async function verifyLocalWorld(){
+  play.disabled=true
+  worldStatus.textContent="Verifying locally installed Continental Gateway…"
+  try{
+    const size=await checkRequiredWorld()
+    worldStatus.textContent="Continental Gateway · Installed and verified ("+(size/1048576).toFixed(1)+" MiB)"
+    play.disabled=false
+    return true
+  }catch(cause){
+    worldStatus.textContent="Earth world required · "+worldAssetError(cause)+" Select Install / repair Earth EQG."
+    return false
+  }
+}
+importWorld.addEventListener("click",async()=>{
+  if(checkingWorld)return
+  checkingWorld=true;play.disabled=true;importWorld.disabled=true
+  worldStatus.textContent="Select the compiled continental_gateway.eqg file…"
+  try{
+    await importRequiredWorld()
+    await verifyLocalWorld()
+  }catch(cause){
+    const message=worldAssetError(cause)
+    await verifyLocalWorld()
+    error.textContent="World import failed: "+message;error.hidden=false
+  }finally{checkingWorld=false;importWorld.disabled=false}
+})
+void (async()=>{
+  checkingWorld=true
+  try{await verifyLocalWorld()}finally{checkingWorld=false;importWorld.disabled=false}
+})()
+
 // The main game is installed locally. Only authentication and real-time
 // authoritative commands use the selected remote Phoenix server.
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault()
+  if(checkingWorld)return
   error.hidden = true
+  checkingWorld=true;importWorld.disabled=true
   try {
     selectServer(input.value)
+    if(!await verifyLocalWorld())return
     window.location.assign("./game.html")
   } catch (cause) {
     error.textContent = cause.message || "Unable to select that game server."
     error.hidden = false
-  }
+  } finally {checkingWorld=false;importWorld.disabled=false}
 })
 register.addEventListener("click", () => navigateTo(registrationUrl))
 resetPassword.addEventListener("click", () => navigateTo(passwordResetUrl))
