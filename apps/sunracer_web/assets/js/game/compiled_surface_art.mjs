@@ -1,4 +1,6 @@
-import {loadEqgScene} from "./eqg_scene.mjs"
+import {createEqgScene} from "./eqg_scene.mjs"
+import {readStaticEqg} from "./eqg_archive.mjs"
+import {createLocalCollision} from "./compiled_local_collision.mjs"
 import {retainCompiledSurface} from "./compiled_surface_state.mjs"
 
 // The local development asset is staged from the same candidate revision as
@@ -24,9 +26,11 @@ export function buildCompiledSurface(interior,id){
     if(!globalThis.crypto?.subtle)throw Error("SHA-256 unavailable in this webview")
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("")
     if(id!=="eqg:"+hash)throw Error("server/client archive digest mismatch")
-    const scene=await loadEqgScene(bytes,"continental_gateway")
+    const decoded=await readStaticEqg(bytes,"continental_gateway")
+    const collision=createLocalCollision(decoded)
+    const scene=await createEqgScene(decoded)
     if(interior.disposed||controller.signal.aborted){scene.dispose();return}
-    loaded=scene;group.add(scene.group);release=retainCompiledSurface(id)
+    loaded=scene;group.add(scene.group);interior.localCollision=collision;release=retainCompiledSurface(id)
     interior.compiledStatus="Compiled EQG verified"
   }
   run().catch(error=>{
