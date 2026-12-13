@@ -17,3 +17,15 @@ From the repository root, run:
 This derives a bounded 64 m spatial index from the solid (flag 65536) triangles in the exact EQG and writes `collision.bin` plus `manifest.json` next to the archive. Both assets are SHA-256 bound; the SNC1 index embeds the archive digest. Existing differing output is never overwritten; use a new revision for changed content. The manifest is deliberately marked candidate, not published. Server loader `Sunracer.World.CompiledZone.load/5` verifies hashes before exposing the immutable collision index. `Core.World.CompiledCollision.support_heights/5` returns triangle-interpolated support heights inside an explicit vertical band; vertical or overly steep faces are excluded from support queries. This is not a movement solver: roofs and floors can both be candidates, and swept wall collision, doors, spawn certification and server-controlled publication still need authored metadata and validation. Alpha/permeable faces are excluded, which is not sufficient to establish all collision semantics. The live game is unchanged.
 
 Inspect with `mix run --no-start` from the umbrella root, loading the candidate once and calling support_heights at local arrival coordinates (0,8). Do not commit generated assets. This transitional development compiler will move to AI3D's release pipeline before final cutover.
+
+## Local compiled gameplay commissioning (development only)
+
+Start from the repository root with the prepared revision and a local development database. Stop the old development server/client first. Use a test pilot, not a production account or persistent production database.
+
+    SPACENOVA_EQG_ASSETS="$PWD/assets" SUNRACER_EARTH_STRUCTURES=0 mix phx.server
+
+In another terminal from the root:
+
+    SPACENOVA_EQG_DEV=1 npm run --prefix clients/tauri dev
+
+Select the local server (127.0.0.1:4000) in the desktop launcher. Board the Earth shuttle. The server verifies archive/collision hashes and both spawn/return points before commissioning. The local desktop stages only the candidate archive in explicit dev mode; its SHA-256 must match the server-announced terrain identity before walking is enabled. The compiled scene uses the authoritative local elevation without the legacy floor offset. An initial 120 m square around the settlement is available for conservative single-level movement (solid triangle support and swept expanded bounding boxes). No terrain generation is used for commissioned movement/rendering. There is no claim of full 16 km traversability, exact capsule collision, authored door motion, remote delivery or production admission. The test uses the existing orbital shuttle/attendant workflow. Client mismatch is gated by the desktop renderer, not a server-authenticated readiness handshake. The legacy path remains outside this explicitly commissioned dev mode, and production is unchanged. Development-only staged files are not intended for redistribution. SBS/helmet parity is not validated.
