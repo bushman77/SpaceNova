@@ -36,7 +36,6 @@
             "allow-check-client-update",
             "allow-gamepad-snapshot",
             "allow-world-asset-check",
-            "allow-world-asset-import",
             "allow-world-asset-read",
             "allow-get-network-settings",
             "allow-save-network-settings",

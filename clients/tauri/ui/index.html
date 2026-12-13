@@ -70,12 +70,16 @@
           <p class="nova-tagline">Space exploration <span>·</span> Trade <span>·</span> Combat <span>·</span> Adventure</p>
         </header>
         <p class="connection-summary">Selected server: <span id="selected-server"></span></p>
-        <section class="nova-world-assets" aria-label="Installed world assets">
-          <p id="world-asset-status" class="connection-summary" role="status" aria-live="polite">Checking local Earth assets…</p>
-          <button type="button" id="world-asset-import" class="secondary" disabled>Install / repair Earth EQG</button>
-        </section>
         <form id="connect-form" class="nova-menu" aria-label="SpaceNova main menu" novalidate>
-          <button type="submit" id="play-game" class="nova-button nova-button-primary" disabled>
+          <section id="world-download" class="nova-world-download" aria-label="Game content download">
+            <div class="world-download-heading">
+              <label for="world-download-progress">Game content</label>
+              <span id="world-download-percent">0%</span>
+            </div>
+            <progress id="world-download-progress" max="100" value="0">0%</progress>
+            <p id="world-asset-status" role="status" aria-live="polite">Waiting for published game assets…</p>
+          </section>
+          <button type="submit" id="play-game" class="nova-button nova-button-primary" hidden disabled>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg>
             <span>Play</span>
           </button>

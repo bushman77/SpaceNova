@@ -60,17 +60,23 @@ test("native proxy capabilities remain restricted to bundled pages", () => {
   }
 })
 
-test("Play starts disabled and requires installed Earth content even before login",()=>{
-  assert.match(html,/id="play-game"[^>]*disabled/)
-  assert.match(html,/id="world-asset-import"/)
+test("unpublished game content shows zero progress instead of Play or manual import",()=>{
+  assert.match(html,/id="play-game"[^>]*hidden[^>]*disabled/)
+  assert.match(html,/id="world-download-progress"[^>]*max="100"[^>]*value="0"/)
+  assert.match(html,/id="world-download-percent">0%/)
   assert.match(html,/id="world-asset-status"/)
+  assert.doesNotMatch(html,/world-asset-import|Install \/ repair Earth EQG/)
   const launcher=readFileSync(new URL("../ui/launcher.mjs",import.meta.url),"utf8")
   const bootstrap=readFileSync(new URL("../ui/native_bootstrap.mjs",import.meta.url),"utf8")
+  assert.match(launcher,/if\(checkingWorld\|\|!contentReady\)return/)
+  assert.match(launcher,/await checkPublishedWorld\(\)/)
   assert.match(launcher,/if\(!await verifyLocalWorld\(\)\)return\s+window\.location\.assign/)
-  assert.match(bootstrap,/async function activateSession\(session\) \{\s+await checkRequiredWorld\(\)/)
+  assert.doesNotMatch(launcher,/importRequiredWorld|world_asset_import/)
+  assert.match(bootstrap,/async function activateSession\(session\) \{\s+await checkPublishedWorld\(\)/)
   assert.match(bootstrap,/if \(busy\.disabled \|\| !localWorldReady\) return/)
   const config=JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json",import.meta.url),"utf8"))
   const capability=config.app.security.capabilities.find(value=>value.identifier==="local-networking-settings")
-  for(const permission of ["allow-world-asset-check","allow-world-asset-import","allow-world-asset-read"])
+  for(const permission of ["allow-world-asset-check","allow-world-asset-read"])
     assert.ok(capability.permissions.includes(permission))
+  assert.ok(!capability.permissions.includes("allow-world-asset-import"))
 })

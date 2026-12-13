@@ -37,7 +37,6 @@ fn main() {
             check_client_update,
             gamepad::gamepad_snapshot,
             world_assets::world_asset_check,
-            world_assets::world_asset_import,
             world_assets::world_asset_read,
             network::get_network_settings,
             network::save_network_settings,

@@ -1,5 +1,7 @@
 # SpaceNova desktop launcher (Tauri 2)
 
+> **Current rename-branch behavior:** the launcher shows Game content at 0% while waiting for a publishing source. Play is hidden, and the manual EQG picker has been removed. The published-content gate intentionally remains closed until a real catalog/download implementation is available. Account and network controls remain available. Earlier descriptions of hosted gameplay and manual local installation below are historical.
+
 This is the first, server-hosted SpaceNova desktop client for Pop!_OS and
 other supported Linux desktops. The launcher UI is bundled in the app, but
 the game remains served over HTTPS from the authoritative Phoenix server.

@@ -4,7 +4,7 @@ import {DEFAULT_SERVER_URL, serverOrigin, passwordResetUrl} from "./server_url.m
 import {nativePostJson, nativeErrorMessage} from "./native_transport.mjs"
 import {installGameplayBrowserGuard} from "./gameplay_browser_guard.mjs"
 import {rememberedLogin} from "./remembered_login.mjs"
-import {checkRequiredWorld,worldAssetError} from "./game/world_assets.mjs"
+import {checkPublishedWorld,worldAssetError} from "./game/world_assets.mjs"
 
 const login = document.querySelector("#native-login")
 const form = document.querySelector("#native-login-form")
@@ -88,7 +88,7 @@ async function refreshToken() {
 }
 
 async function activateSession(session) {
-  await checkRequiredWorld()
+  await checkPublishedWorld()
   token = session.token
   document.querySelector("#native-password").value = ""
   game.dataset.socketToken = session.token
@@ -187,11 +187,11 @@ for (const equipment of document.querySelectorAll("[data-native-equipment]")) {
 
 void (async()=>{
   try{
-    await checkRequiredWorld()
+    await checkPublishedWorld()
     localWorldReady=true
     await resumeRememberedLogin()
   }catch(cause){
     busy.disabled=true
-    showError("Required local Earth world is unavailable. Return to the launcher and install it. "+worldAssetError(cause))
+    showError("Game content is not ready. Return to the launcher. "+worldAssetError(cause))
   }
 })()

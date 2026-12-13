@@ -12,8 +12,11 @@ function nativeInvoke(invoke){
 export async function checkRequiredWorld(invoke=globalThis.__TAURI__?.core?.invoke){
   return nativeInvoke(invoke)("world_asset_check",{digest:worldDigest(REQUIRED_EARTH_ID)})
 }
-export async function importRequiredWorld(invoke=globalThis.__TAURI__?.core?.invoke){
-  return nativeInvoke(invoke)("world_asset_import",{digest:worldDigest(REQUIRED_EARTH_ID)})
+// Pre-publication readiness gate. A locally imported legacy archive is not a
+// published catalog. The next milestone will supply a real source and verify
+// its required revisions before this gate can resolve. No network calls yet.
+export async function checkPublishedWorld(){
+  throw Error("Waiting for published game assets. No publishing source is configured yet.")
 }
 export async function readInstalledWorld(id,invoke=globalThis.__TAURI__?.core?.invoke){
   const raw=await nativeInvoke(invoke)("world_asset_read",{digest:worldDigest(id)})

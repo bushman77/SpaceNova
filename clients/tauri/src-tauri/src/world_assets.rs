@@ -1,11 +1,13 @@
 //! Local, content-addressed world storage. No network or arbitrary path IPC.
 use ring::digest::{digest, SHA256};
-use std::{fs, io::{Read, Write}, path::{Path, PathBuf}, sync::Mutex};
+use std::{fs, io::Read, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager, WebviewWindow};
-use tauri_plugin_dialog::DialogExt;
+#[cfg(test)]
+use std::{io::Write, sync::Mutex};
 
 const MAX_BYTES: u64 = 256 * 1024 * 1024;
 const FILE_NAME: &str = "continental_gateway.eqg";
+#[cfg(test)]
 static INSTALL_LOCK: Mutex<()> = Mutex::new(());
 
 fn valid_digest(value: &str) -> bool {
@@ -41,6 +43,8 @@ fn verified_bytes(path: &Path, sha: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+// Keep the verified installation primitive under test until the downloader is implemented.
+#[cfg(test)]
 fn install(root: &Path, source: &Path, sha: &str) -> Result<(), String> {
     let destination = archive_path(root, sha)?;
     let _guard = INSTALL_LOCK.lock().map_err(|_| "World installation lock unavailable.")?;
@@ -86,24 +90,6 @@ pub async fn world_asset_check(app: AppHandle, window: WebviewWindow, digest: St
     tauri::async_runtime::spawn_blocking(move || {
         verified_bytes(&path, &digest).map(|bytes| bytes.len() as u64)
     }).await.map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn world_asset_import(app: AppHandle, window: WebviewWindow, digest: String) -> Result<bool, String> {
-    crate::network::require_local(&window)?;
-    let root = root(&app)?;
-    archive_path(&root, &digest)?;
-    // The only source path comes from the native OS file picker, not JavaScript.
-    let (send, receive) = tokio::sync::oneshot::channel();
-    app.dialog().file().add_filter("Compiled EQG world", &["eqg"])
-        .pick_file(move |selection| { let _ = send.send(selection); });
-    let Some(selection) = receive.await.map_err(|_| "World file dialog closed unexpectedly.")? else {
-        return Ok(false);
-    };
-    let path = selection.into_path().map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || install(&root, &path, &digest))
-        .await.map_err(|e| e.to_string())??;
-    Ok(true)
 }
 
 #[tauri::command]

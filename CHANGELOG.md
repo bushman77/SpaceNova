@@ -1,3 +1,10 @@
+## 2026-12-13 — Pre-publication launcher readiness (rename branch)
+
+- Replace Play with a zero-percent game-content progress bar while no publishing source is configured. A previously imported archive is not evidence of a published catalog.
+- Remove manual EQG picker and its native IPC permission/command. Retain exact-digest local read/check commands and the verified installation primitive under test.
+- Both launcher navigation and direct native game activation require the shared published-content gate. During this milestone it always reports waiting; no catalog fetch, simulated transfer, automatic retry or upload is performed.
+- Add regression checks for the fail-closed gate and launcher markup. Changed tests and runtime verification pending. Actual AI3D publishing, catalog resolution and download progress are deferred until the identity migration is complete.
+
 ## 2026-12-07 — SpaceNova public domain migration
 
 ## 2026-12-07 — Smooth automatic door animation

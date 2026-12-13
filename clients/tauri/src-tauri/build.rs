@@ -5,7 +5,6 @@ fn main() {
                 "check_client_update",
                 "gamepad_snapshot",
                 "world_asset_check",
-                "world_asset_import",
                 "world_asset_read",
                 "get_network_settings",
                 "save_network_settings",
