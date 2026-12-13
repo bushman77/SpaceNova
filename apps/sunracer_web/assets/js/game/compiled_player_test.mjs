@@ -1,0 +1,47 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import {createLocalCollision,advanceLocalPose} from "./compiled_local_collision.mjs"
+import {CompiledPlayer} from "./compiled_player.mjs"
+function fixture(){
+  const positions=new Float32Array([
+    -10,0,-10,10,0,-10,-10,0,10,
+    10,0,10,-10,0,10,10,0,-10,
+    2,0,-3,2,3,3,2,0,3,
+    1,0,-3,1,3,3,1,0,3
+  ])
+  return createLocalCollision({positions,indices:new Uint32Array(Array.from({length:12},(_,i)=>i)),triangleFlags:new Uint32Array([65536,65536,65536,65537])})
+}
+const start={x:0,z:0,y:0,yaw:0,pitch:0}
+test("local collision uses solid triangles and excludes permeable walls",()=>{
+  const world=fixture()
+  assert.equal(world.ground(0,0),0)
+  assert.equal(world.step(.6,0,1.2,0),0)
+  assert.equal(world.step(1.5,0,1.9,0),null)
+  assert.equal(world.ground(11,0),null)
+})
+test("local walking is smooth and independent of packet cadence",()=>{
+  const world=fixture(),axes={forward:1,strafe:0,turn:0}
+  let pose=start
+  for(let i=0;i<60;i++){
+    const next=advanceLocalPose(pose,axes,1/60,world)
+    assert.ok(Math.abs(next.z-pose.z+.06)<1e-9)
+    pose=next
+  }
+  assert.ok(Math.abs(pose.z+3.6)<1e-9)
+})
+test("acknowledgments never rewind camera; rejected path resets to trusted pose",()=>{
+  const p=new CompiledPlayer(start,fixture(),"eqg:fixture")
+  p.axes={forward:1,strafe:0,turn:0}
+  p.frame(1/60,true)
+  const packet=p.packet(0)
+  assert.equal(packet.seq,1)
+  for(let i=0;i<12;i++)p.frame(1/60,true)
+  const before=p.view()
+  p.reply(packet,{accepted:true,seq:1})
+  assert.deepEqual(p.view(),before)
+  const next=p.packet(250)
+  p.reply(next,{accepted:false,seq:1,pose:start})
+  assert.equal(p.view().z,0)
+  assert.equal(p.corrections,1)
+  assert.equal(p.pending.length,0)
+})
