@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Prepare the SpaceNova namespace migration in an isolated Git worktree.
 
-Dry run is the default. Never writes to the live checkout, remote repository,
-database, installed client, or VPS. Review the staged diff before committing.
+Dry run is the default. Apply modifies only the selected rename-branch worktree.
+No remote, database, installed client or VPS changes. Review the staged diff.
 """
 import argparse
 import os
@@ -57,6 +57,7 @@ def renamed(value):
 
 
 def transform(path, text):
+    original_env_keys = set(re.findall(r"SUNRACER_[A-Z0-9_]+", text))
     # Retain exact legacy origin only in migration implementation/tests.
     # Elsewhere replace obsolete DNS name with the real deployed domain.
     old_origin = "__SPACENOVA_LEGACY_ORIGIN_PLACEHOLDER__"
@@ -136,9 +137,6 @@ def plan(paths):
             continue
         if not OLD.search(original):
             continue
-        # The transform uses this set only for the current source file.
-        global original_env_keys
-        original_env_keys = set(re.findall(r"SUNRACER_[A-Z0-9_]+", original))
         updated = transform(path, original)
         if updated != original:
             changes[path] = updated.encode("utf-8")
@@ -149,9 +147,6 @@ def plan(paths):
             if OLD.search(line):
                 residual.append(f"{dest}:{n}: {line.strip()[:200]}")
     return changes, moves, opaque, review, residual
-
-
-original_env_keys = set()
 
 
 def main():
@@ -169,6 +164,9 @@ def main():
     print(f"Paths to rename: {len(moves)}")
     print(f"Text files to update: {len(changes)}")
     print(f"Opaque binary/generated payloads left byte-identical: {len(opaque)}")
+    for path in opaque:
+        if path.endswith("_data.mjs") and OLD.search((ROOT / path).read_text(encoding="utf-8", errors="replace")):
+            print("  Generated text requires separate inspection: " + path)
     print("\nCompatibility-sensitive references for review:")
     for item in review:
         print("  " + item)
