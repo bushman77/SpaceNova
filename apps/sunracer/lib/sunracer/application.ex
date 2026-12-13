@@ -7,6 +7,24 @@ defmodule Sunracer.Application do
 
   @impl true
   def start(_type, _args) do
+    with :ok <- configure_compiled_surface() do
+      start_world()
+    end
+  end
+
+  defp configure_compiled_surface do
+    Core.World.CompiledSurface.clear()
+    case Application.get_env(:sunracer, :compiled_surface_root) do
+      nil -> :ok
+      root ->
+        with {:ok, zone} <- Sunracer.World.CompiledZone.load(root, "sol", "earth", "continental_gateway", "0001"),
+             :ok <- Core.World.CompiledSurface.commission(zone) do
+          :ok
+        end
+    end
+  end
+
+  defp start_world do
     world_options = Application.get_env(:core, Core.World, [])
 
     # The Core physics simulator stays independent of PostgreSQL; the
