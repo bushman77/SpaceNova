@@ -70,8 +70,12 @@
           <p class="nova-tagline">Space exploration <span>·</span> Trade <span>·</span> Combat <span>·</span> Adventure</p>
         </header>
         <p class="connection-summary">Selected server: <span id="selected-server"></span></p>
+        <section class="nova-world-assets" aria-label="Installed world assets">
+          <p id="world-asset-status" class="connection-summary" role="status" aria-live="polite">Checking local Earth assets…</p>
+          <button type="button" id="world-asset-import" class="secondary" disabled>Install / repair Earth EQG</button>
+        </section>
         <form id="connect-form" class="nova-menu" aria-label="SpaceNova main menu" novalidate>
-          <button type="submit" class="nova-button nova-button-primary">
+          <button type="submit" id="play-game" class="nova-button nova-button-primary" disabled>
             <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg>
             <span>Play</span>
           </button>
