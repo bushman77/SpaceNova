@@ -58,6 +58,44 @@ defmodule Core.World.CompiledSurface do
     end
   end
 
+
+  @doc "Validate a client-calculated path using server-clock movement credit."
+  def accept_path(pose, %{"zone" => zone, "seq" => seq, "path" => path,
+                          "yaw" => yaw, "pitch" => pitch}, now)
+      when is_integer(seq) and seq > 0 and seq <= 9_007_199_254_740_991 and
+             is_list(path) and length(path) <= 48 and is_number(yaw) and
+             is_number(pitch) and abs(yaw) <= 3.142 and abs(pitch) <= 1.554 and
+             is_integer(now) do
+    last = Map.get(pose, :compiled_seq, 0)
+    previous = Map.get(pose, :compiled_at_ms, now)
+    credit = min(3.7, Map.get(pose, :compiled_credit, 0.55) +
+                        max(0, now - previous) * 0.0037)
+
+    with true <- active?() and zone == id() and seq > last,
+         {:ok, x, z, remaining} <- validate_path(path, pose.x, pose.z, credit) do
+      {:ok, Map.merge(pose, %{x: x, z: z, yaw: yaw, pitch: pitch,
+                            compiled_seq: seq, compiled_at_ms: now,
+                            compiled_credit: remaining})}
+    else
+      _ -> {:error, :invalid_compiled_path}
+    end
+  end
+
+  def accept_path(_, _, _), do: {:error, :invalid_compiled_path}
+
+  defp validate_path([], x, z, credit), do: {:ok, x, z, credit}
+  defp validate_path([[nx, nz] | rest], x, z, credit)
+       when is_number(nx) and is_number(nz) and abs(nx) <= @half and abs(nz) <= @half do
+    distance = :math.sqrt((nx - x) * (nx - x) + (nz - z) * (nz - z))
+    if distance <= 0.181 and distance <= credit + 1.0e-8 and
+         clear_step?(x, z, nx, nz) do
+      validate_path(rest, nx, nz, max(0.0, credit - distance))
+    else
+      {:error, :invalid_compiled_step}
+    end
+  end
+  defp validate_path(_, _, _, _), do: {:error, :invalid_compiled_step}
+
   # Conservative swept expanded AABB vs triangle AABBs. False positives
   # are acceptable in this test mode; do not treat this as exact capsule collision.
   defp clear_box?(index, x, z, nx, nz, low, high) do
