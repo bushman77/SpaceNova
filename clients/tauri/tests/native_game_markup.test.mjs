@@ -26,9 +26,9 @@ test("standalone markup contains the real Atlas and 3D/SBS cockpit", () => {
 })
 
 test("native game includes an initially hidden Earth recovery overlay", () => {
-  assert.match(markup, /id="pilot-respawn-panel" hidden/)
+  assert.match(markup, /id="pilot-respawn-panel"\s+hidden\b/)
   assert.match(markup, /RESPAWN AT EARTH/)
-  assert.match(markup, /id="pilot-respawn-button" type="button"/)
+  assert.match(markup, /id="pilot-respawn-button"\s+type="button"/)
 })
 
 test("native renderer has exactly ten server-populated hotbar placeholders", () => {
@@ -109,7 +109,7 @@ test("native package contains both strategic map renderers and real toolbar SVGs
 
 test("installed cockpit keeps automatic docking countdown without approach popup",()=>{
   assert.doesNotMatch(document,/id="(?:starbase-docking-prompt|starbase-dock|starbase-dock-feedback)"/)
-  assert.match(document,/id="starbase-docking-countdown" hidden/)
+  assert.match(document,/id="starbase-docking-countdown"\s+hidden\b/)
   assert.match(document,/id="starbase-docking-seconds"/)
   assert.match(document,/id="station-proximity-warning"/)
   assert.match(document,/id="starbase-docked-panel"/)
@@ -127,7 +127,7 @@ test("installed global chat is a closed disclosure with bounded text input",()=>
   for(const id of ["global-chat-toggle","global-chat-panel","global-chat-log","global-chat-form","global-chat-input","global-chat-send"]){
     assert.equal((document.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id)
   }
-  assert.match(document,/id="global-chat-panel" hidden/)
+  assert.match(document,/id="global-chat-panel"\s+hidden\b/)
   assert.match(document,/id="global-chat-input"[^>]*maxlength="280"/)
 })
 
