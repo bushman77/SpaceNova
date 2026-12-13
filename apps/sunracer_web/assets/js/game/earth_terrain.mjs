@@ -1,4 +1,5 @@
 // Local terrain contract. Keep in parity with Core.World.EarthTerrain.
+import {compiledSurfaceId,compiledSurfaceReady} from "./compiled_surface_state.mjs"
 import {DEM_BASE64, DEM_SHA256, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_dem_data.mjs"
 export {DEM_DATUM_M, DEM_ATTRIBUTION}
 export const TERRAIN_DATA_ID = DEM_SHA256 || "procedural-v2"
@@ -16,6 +17,8 @@ export function sampleDem(view, x, z) {
   return u+v<=1 ? a+u*(b-a)+v*(c-a) : d+(1-u)*(c-d)+(1-v)*(b-d)
 }
 export function terrainCompatible(pose) {
+  const compiled=compiledSurfaceId(pose)
+  if(compiled)return compiledSurfaceReady(compiled)
   return pose?.room_id !== "earth_surface" ||
     (pose.terrain_data_id || "procedural-v2") === TERRAIN_DATA_ID
 }
