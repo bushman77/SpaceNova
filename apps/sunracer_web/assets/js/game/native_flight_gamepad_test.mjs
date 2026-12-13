@@ -169,3 +169,12 @@ test("dialogue maps Gilrs upward stick and D-pad to previous choice", () => {
   assert.equal(dialogueGamepadInput({dpad_down:true}).direction,1)
   assert.equal(dialogueGamepadInput({left_y:0.3}).direction,0)
 })
+
+test("on-foot layout independently maps physical stick axes and preserves flight",()=>{
+  assert.deepEqual(stationGamepadInput({left_x:1}),{forward:0,strafe:1,turn:0,pitch:0})
+  assert.deepEqual(stationGamepadInput({right_x:1}),{forward:0,strafe:0,turn:1,pitch:0})
+  assert.deepEqual(stationGamepadInput({left_y:1,right_y:-1}),{forward:1,strafe:0,turn:0,pitch:-1})
+  assert.deepEqual(stationGamepadInput({left_x:1,right_y:-1},"swap_horizontal"),{forward:0,strafe:0,turn:1,pitch:-1})
+  assert.deepEqual(stationGamepadInput({right_x:1,left_y:1},"swap_horizontal"),{forward:1,strafe:1,turn:0,pitch:0})
+  assert.equal(flightGamepadInput({left_x:1,right_x:-1}).yaw,1)
+})
