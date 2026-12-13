@@ -6,6 +6,7 @@ mod remembered_login;
 mod sbs_relay_probe;
 mod helmet_gateway;
 mod gamepad;
+mod world_assets;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem, Submenu};
@@ -35,6 +36,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             check_client_update,
             gamepad::gamepad_snapshot,
+            world_assets::world_asset_check,
+            world_assets::world_asset_import,
+            world_assets::world_asset_read,
             network::get_network_settings,
             network::save_network_settings,
             network::restart_client,
