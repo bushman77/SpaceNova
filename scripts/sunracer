@@ -28,6 +28,8 @@ SunRacer build and release menu:
   ./scripts/sunracer release X.Y.Z  Publish an already committed version (also retry)
   ./scripts/sunracer publish ...    Alias for release
   ./scripts/sunracer deploy [vX.Y.Z]  Deploy verified Ubuntu server build (or published tag)
+  ./scripts/sunracer world-check  Verify local compiled Earth candidate
+  ./scripts/sunracer deploy-world vX.Y.Z  Deploy a signed release plus verified Earth assets
   ./scripts/sunracer bootstrap  Prepare a fresh Ubuntu 24.04 VPS
 GitHub commands require 'gh auth login' first. SSH uses your local private key.
 EOF
@@ -209,12 +211,22 @@ bootstrap_server() (
   ssh "${ssh_args[@]}" "$target" 'sudo -n bash -s' < "$ROOT/scripts/sunracer-bootstrap"
 )
 
+world_check() {
+  require python3
+  python3 "$ROOT/scripts/stage-compiled-world.py" "$ROOT/assets"
+}
+
 deploy_server() (
   require git; require ssh; require scp; require sha256sum; require tar
   on_branch; gh_ready
 
   local sha row run_id status conclusion archive_dir key target confirmed stage i
   local tag="${1:-}" source_description digest
+  local world_mode="${2:-}" world_digest=""
+  if [[ "$world_mode" == world ]]; then
+    require python3
+    [[ -n "$tag" ]] || die "Compiled world deployment requires a published server/client release tag."
+  fi
   local -a ssh_args
   deployment_target
   umask 077
@@ -274,6 +286,16 @@ deploy_server() (
     die "Server archive does not contain the expected executable."
 
 
+  if [[ "$world_mode" == world ]]; then
+    world_digest="$(python3 "$ROOT/scripts/stage-compiled-world.py" "$ROOT/assets" "$archive_dir/compiled-world")" ||
+      die "Local compiled world did not pass preflight."
+    [[ "$world_digest" =~ ^[a-f0-9]{64}$ ]] || die "Invalid world digest."
+    (cd "$archive_dir/compiled-world" &&
+      sha256sum systems/sol/earth/zones/continental_gateway/revisions/0001/{manifest.json,continental_gateway.eqg,collision.bin}) > "$archive_dir/WORLD_SHA256SUMS"
+    echo "Compiled Earth revision 0001: $world_digest"
+    echo "This installs and publicly serves the compiled game archive. Ensure the asset license allows distribution in your game."
+    echo "All players need the matching updated desktop client before entering the compiled zone."
+  fi
   echo
   echo "Deploy source: $source_description"
   echo "Destination: $target:/home/ubuntu/deploy/space_mmo"
@@ -301,9 +323,17 @@ deploy_server() (
     die "Transfer failed; running server unchanged."
   fi
 
-  ssh "${ssh_args[@]}" "$target" bash -se -- "$stage" <<'REMOTE_DEPLOY'
+  if [[ -n "$world_digest" ]]; then
+    if ! scp -r "${ssh_args[@]}" "$archive_dir/compiled-world" "$archive_dir/WORLD_SHA256SUMS" "$target:$stage/"; then
+      ssh "${ssh_args[@]}" "$target" "rm -rf -- '$stage'" || true
+      die "World asset transfer failed; running server unchanged."
+    fi
+  fi
+
+  ssh "${ssh_args[@]}" "$target" bash -se -- "$stage" "$world_digest" <<'REMOTE_DEPLOY'
 set -euo pipefail
 stage="$1"
+world_digest="${2:-}"
 active=/home/ubuntu/deploy/space_mmo
 service=space-mmo
 stopped=0
@@ -340,6 +370,21 @@ trap recover EXIT
 (cd "$stage" && sha256sum -c SHA256SUMS)
 tar -xzf "$stage/sunracer-server-linux-x64.tar.gz" -C "$stage"
 test -x "$stage/space_mmo/bin/space_mmo"
+
+# Assets and code are one rollback unit. Never silently remove a live compiled world.
+if [[ -n "$world_digest" ]]; then
+  [[ "$world_digest" =~ ^[a-f0-9]{64}$ ]]
+  find "$stage/space_mmo/lib" -name Elixir.SunracerWeb.CompiledZoneController.beam -type f | grep -q .
+  grep -Fq 'compiled-world' "$stage/space_mmo/releases/"*/runtime.exs
+  (cd "$stage/compiled-world" && sha256sum -c "$stage/WORLD_SHA256SUMS")
+  actual="$(sha256sum "$stage/compiled-world/systems/sol/earth/zones/continental_gateway/revisions/0001/continental_gateway.eqg")"
+  [[ "${actual%% *}" == "$world_digest" ]]
+  mv -- "$stage/compiled-world" "$stage/space_mmo/compiled-world"
+elif [[ -e "$active/compiled-world" ]]; then
+  echo "Active compiled world requires deploy-world with matching verified assets; refusing implicit downgrade." >&2
+  exit 1
+fi
+
 sudo -n test -f /home/ubuntu/.config/space_mmo.env
 sudo -n systemctl cat "$service" >/dev/null
 
@@ -372,6 +417,13 @@ for attempt in $(seq 1 40); do
     curl -fsS --max-time 2 -H 'Host: 127.0.0.1' \
       -H 'X-Forwarded-Proto: https' \
       http://127.0.0.1:4000/login -o /dev/null; then
+    if [[ -n "$world_digest" ]]; then
+      actual="$(curl -fsS --max-time 60 -H 'Host: 127.0.0.1' \
+        -H 'X-Forwarded-Proto: https' \
+        "http://127.0.0.1:4000/zone-assets/$world_digest/continental_gateway.eqg" | sha256sum)"
+      [[ "${actual%% *}" == "$world_digest" ]] || { echo "Served archive digest mismatch." >&2; exit 1; }
+      echo "Compiled world archive verified through the running Phoenix server."
+    fi
     sudo -n systemctl enable "$service" >/dev/null
     echo "SunRacer updated successfully; Phoenix responds on 127.0.0.1:4000."
     exit 0
@@ -398,6 +450,8 @@ SunRacer desktop build manager
   8) Compile local Linux server (diagnostic)
   9) Deploy Ubuntu server release to configured VPS
   10) Bootstrap a fresh Ubuntu VPS
+  11) Verify local compiled Earth assets
+  12) Deploy signed server release with compiled Earth assets
   0) Exit
 EOF
   local answer ver
@@ -409,6 +463,8 @@ EOF
     7) read -r -p 'Version (patch/minor/major or X.Y.Z) [patch]: ' ver; publish_release "${ver:-patch}";;
     8) server_build;; 9) read -r -p 'Published tag (blank for main build): ' ver; deploy_server "$ver";;
     10) bootstrap_server;;
+    11) world_check;;
+    12) read -r -p 'Published tag (vX.Y.Z): ' ver; deploy_server "$ver" world;;
     0) exit 0;; *) die "Invalid choice";;
   esac
 }
@@ -418,6 +474,7 @@ case "${1:-menu}" in
   status) gh_ready; gh run list --repo "$REPO" --branch "$BRANCH" --limit 12;;
   version) prepare_version "${2:-}";; release|publish) publish_release "${2:-patch}";;
   server) server_build;; deploy) deploy_server "${2:-}";;
+  world-check) world_check;; deploy-world) deploy_server "${2:-}" world;;
   bootstrap) bootstrap_server;;
   *) usage; exit 1;;
 esac
