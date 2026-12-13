@@ -2379,3 +2379,10 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
   #game-client[data-ground-hud="true"]:not([data-ground-full="true"]) .surface-hud-compass {top:114px!important;}
   #game-client[data-ground-hud="true"]:not([data-ground-full="true"]) .surface-hud-map {top:156px!important;}
 }
+
+.ground-controller-panel[hidden]{display:none!important;}
+.ground-controller-panel{position:absolute;right:16px;top:70px;z-index:110;width:min(340px,calc(100% - 32px));padding:14px;background:rgba(5,16,24,.95);border:1px solid #71968b80;border-radius:9px;color:#e7f4ef;pointer-events:auto;font:13px/1.5 system-ui,sans-serif;}
+.ground-controller-panel p{margin:8px 0;white-space:pre-line;}
+.ground-controller-panel button{padding:8px 10px;background:#2c514e;border-radius:5px;color:white;width:100%;text-align:left;}
+.ground-controller-panel button:focus-visible{outline:2px solid #a7f3d0;}
+@media(max-width:760px){.ground-controller-panel{top:150px;}}
