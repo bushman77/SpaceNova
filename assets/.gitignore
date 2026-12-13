@@ -1,1 +1,5 @@
 *.eqg
+
+/systems/**/revisions/*/collision.bin
+/systems/**/revisions/*/manifest.json
+/systems/**/revisions/*/*.tmp-*
