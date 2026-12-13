@@ -64,4 +64,15 @@ defmodule Core.World.CompiledSurfaceTest do
       CompiledSurface.accept_path(next, %{input | "seq" => 2, "path" => [[0.30, 8.0]]}, 1100)
     assert later.x == 0.30
   end
+  test "movement credit waits are distinct from a genuine collision rejection" do
+    assert :ok = CompiledSurface.commission(candidate())
+    pose = %{room_id: "earth_surface", x: 0.0, z: 8.0, yaw: 0.0,
+             compiled_credit: 0.0, compiled_at_ms: 1000}
+    input = %{"zone" => CompiledSurface.id(), "seq" => 1, "path" => [[0.15, 8.0]],
+              "yaw" => 0.0, "pitch" => 0.0}
+    assert {:error, :compiled_credit_wait} = CompiledSurface.accept_path(pose, input, 1000)
+    assert {:ok, _} = CompiledSurface.accept_path(pose, input, 1100)
+    assert {:error, :compiled_collision_blocked} =
+      CompiledSurface.accept_path(%{pose | x: 1.6}, %{input | "path" => [[1.75, 8.0]]}, 1100)
+  end
 end
