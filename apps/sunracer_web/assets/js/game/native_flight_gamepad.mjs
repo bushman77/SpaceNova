@@ -15,11 +15,11 @@ export function flightGamepadInput(sample) {
 }
 
 // Gilrs stick Y is positive upwards. The server accepts signed analog walking axes.
-export function stationGamepadInput(sample, layout = "standard") {
+export function stationGamepadInput(sample, layout = "left_turn") {
   const axis = value => Math.round(shapeAxis(value) * 100) / 100 || 0
-  const swapped = layout === "swap_horizontal"
-  return {forward: axis(sample.left_y), strafe: axis(swapped ? sample.right_x : sample.left_x),
-    turn: axis(swapped ? sample.left_x : sample.right_x), pitch: axis(sample.right_y)}
+  const leftTurn = layout !== "right_turn"
+  return {forward: axis(sample.left_y), strafe: axis(leftTurn ? sample.right_x : sample.left_x),
+    turn: axis(leftTurn ? sample.left_x : sample.right_x), pitch: axis(sample.right_y)}
 }
 
 export function dialogueGamepadInput(sample) {
@@ -35,7 +35,7 @@ export function dialogueGamepadInput(sample) {
 }
 
 export class NativeFlightGamepad {
-  constructor({controls, walking = null, dialogue = null, onInteract = () => {}, flightEnabled = () => true, walkingLayout = () => "standard", onSample = () => {}, read, focused = () => true, now = () => performance.now()}) {
+  constructor({controls, walking = null, dialogue = null, onInteract = () => {}, flightEnabled = () => true, walkingLayout = () => "left_turn", onSample = () => {}, read, focused = () => true, now = () => performance.now()}) {
     Object.assign(this, {controls, walking, dialogue, onInteract, flightEnabled, walkingLayout, onSample, read, focused, now})
     this.interactHeld = false
     this.mode = null
