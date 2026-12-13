@@ -4,21 +4,8 @@ import {readStaticEqg} from "./eqg_archive.mjs"
 import {createLocalCollision} from "./compiled_local_collision.mjs"
 import {retainCompiledSurface} from "./compiled_surface_state.mjs"
 
-// Resolve the asset against the authenticated session's configured server.
-// Only loopback development may use the original staged local archive.
-export function compiledArchiveUrl(id, serverOrigin = "") {
-  if (!/^eqg:[a-f0-9]{64}$/.test(id)) throw Error("Invalid compiled archive identity")
-  const route = "/zone-assets/" + id.slice(4) + "/continental_gateway.eqg"
-  if (!serverOrigin) return route
-  const origin = new URL(serverOrigin)
-  if (origin.protocol !== "https:" && !(origin.protocol === "http:" && ["127.0.0.1","localhost"].includes(origin.hostname)))
-    throw Error("Compiled assets require HTTPS or loopback HTTP")
-  if (origin.username || origin.password) throw Error("Invalid asset server")
-  return new URL(route,origin.origin).href
-}
+import {readInstalledWorld,worldAssetError} from "./world_assets.mjs"
 
-const MAX_BYTES=256*1024*1024
-const mib=n=>(n/1048576).toFixed(1)
 const nextPaint=()=>new Promise(resolve=>setTimeout(resolve,0))
 
 // The verified PFS archive consists of many independent zlib blocks (at most
@@ -31,49 +18,7 @@ export function inflateCompiledBlock(bytes,size){
   return decoded
 }
 
-// Bound both the HTTP request and the response body. Report actual bytes
-// rather than relying on the server or proxy to supply Content-Length.
-export async function downloadCompiledArchive(url,{signal,onProgress=()=>{},request=globalThis.fetch,timeoutMs=180000}={}){
-  const controller=new AbortController()
-  const cancel=()=>controller.abort()
-  if(signal?.aborted)cancel()
-  signal?.addEventListener("abort",cancel,{once:true})
-  let timedOut=false
-  const timeout=setTimeout(()=>{timedOut=true;cancel()},timeoutMs)
-  let reader
-  try{
-    const response=await request(url,{signal:controller.signal,mode:"cors",credentials:"omit",redirect:"error"})
-    if(!response.ok){const error=Error("HTTP "+response.status+" retrieving compiled EQG");error.status=response.status;throw error}
-    const length=Number(response.headers.get("content-length"))
-    if(length>MAX_BYTES)throw Error("EQG size exceeds limit")
-    if(!response.body?.getReader)throw Error("Streaming response unavailable in this webview")
-    reader=response.body.getReader()
-    const chunks=[];let received=0
-    onProgress(0,length)
-    for(;;){
-      const {done,value}=await reader.read()
-      if(done)break
-      received+=value.byteLength
-      if(received>MAX_BYTES)throw Error("EQG size exceeds limit")
-      chunks.push(value)
-      onProgress(received,length)
-    }
-    if(!received)throw Error("Empty EQG response")
-    const bytes=new Uint8Array(received);let offset=0
-    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
-    return bytes
-  }catch(error){
-    if(timedOut)throw Error("EQG download timed out; check the server or network connection")
-    throw error
-  }finally{
-    clearTimeout(timeout)
-    signal?.removeEventListener("abort",cancel)
-    controller.abort()
-    if(reader){try{reader.releaseLock()}catch{}}
-  }
-}
-
-export function buildCompiledSurface(interior,id,serverOrigin=""){
+export function buildCompiledSurface(interior,id){
   const T=interior.THREE,group=new T.Group()
   group.name="SpaceNova / compiled surface"
   interior.node=group;interior.scene.add(group)
@@ -88,18 +33,9 @@ export function buildCompiledSurface(interior,id,serverOrigin=""){
   interior.compiledStatus="Loading compiled EQG…"
   async function run(){
     const status=message=>{if(!controller.signal.aborted)interior.compiledStatus=message}
-    const url=compiledArchiveUrl(id,serverOrigin)
-    const local=serverOrigin && ["127.0.0.1","localhost"].includes(new URL(serverOrigin).hostname)
-    const options={signal:controller.signal,onProgress:(received,total)=>{
-      status("Downloading EQG · "+mib(received)+" MiB"+(total>0?" / "+mib(total)+" MiB":""))
-    }}
-    status("Connecting to world asset server…")
-    let bytes
-    try { bytes=await downloadCompiledArchive(url,options) }
-    catch(error){
-      if(!local||controller.signal.aborted)throw error
-      bytes=await downloadCompiledArchive("/zone-assets/continental_gateway.eqg",options)
-    }
+    status("Reading installed EQG from disk…")
+    const bytes=await readInstalledWorld(id)
+    if(controller.signal.aborted)return
     status("Verifying EQG SHA-256…");await nextPaint()
     if(!globalThis.crypto?.subtle)throw Error("SHA-256 unavailable in this webview")
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("")
@@ -120,7 +56,7 @@ export function buildCompiledSurface(interior,id,serverOrigin=""){
   }
   run().catch(error=>{
     if(controller.signal.aborted)return
-    interior.compiledStatus="EQG load failed: "+error.message
+    interior.compiledStatus="Local EQG unavailable: "+worldAssetError(error)+" · return to launcher"
     console.error(interior.compiledStatus)
   })
 }
