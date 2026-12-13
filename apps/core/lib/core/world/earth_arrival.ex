@@ -22,6 +22,8 @@ defmodule Core.World.EarthArrival do
     end
   end
 
+  def elevation(_), do: nil
+
   def terrain_data_id do
     if CompiledSurface.active?(), do: CompiledSurface.id(), else: Core.World.EarthTerrain.data_id()
   end
@@ -37,8 +39,6 @@ defmodule Core.World.EarthArrival do
       Core.World.SurfaceStructureLayout.recover(pose)
     end
   end
-
-  def elevation(_), do: nil
 
   def station_id, do: @station
   def region_id, do: @region
