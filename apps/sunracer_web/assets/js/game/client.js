@@ -370,7 +370,7 @@ class SpaceClient {
       this.nativeFlightGamepad = new NativeFlightGamepad({
         controls: this.flightControls,
         walking: this.stationWalking,
-        walkingLayout:()=>this.groundHud?.walkingLayout||"standard",
+        walkingLayout:()=>this.groundHud?.walkingLayout||"left_turn",
         onSample:sample=>this.groundHud?.showStickSample(sample),
         onInteract: () => {
           if (!this.stationWalking.active() || !this.docked || this.stationNpcBusy) return
