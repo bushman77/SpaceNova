@@ -7,3 +7,13 @@ Verify the installed archive:
     node scripts/inspect-eqg.mjs assets/systems/sol/earth/zones/continental_gateway/revisions/0001/continental_gateway.eqg continental_gateway
 
 The static profile is PFS version 0x20000, EQGT v2 and EQGZ v1, with diffuse PNGs, bounded zlib blocks and the exact AI3D compiler shader subset. Coordinates are metres, east/north/up on disk and east/up/south in Three.js. The inspector validates structural references and texture headers; it does not certify image decoding, collision, gameplay interactions, rendering or publication. SHA-256 is computed from the installed archive, not from a hardcoded digest. The renderer, asset distribution and manifest registry, authoritative collision, interactive objects, zone admission and removal of legacy generation are subsequent work. No fallback should exist after production cutover.
+
+## Prepare a development zone candidate
+
+From the repository root, run:
+
+    node scripts/prepare-zone.mjs sol earth continental_gateway 0001 sol:surface:earth:arrival_site
+
+This derives a bounded 64 m spatial index from the solid (flag 65536) triangles in the exact EQG and writes `collision.bin` plus `manifest.json` next to the archive. Both assets are SHA-256 bound; the SNC1 index embeds the archive digest. Existing differing output is never overwritten; use a new revision for changed content. The manifest is deliberately marked candidate, not published. Server loader `Sunracer.World.CompiledZone.load/5` verifies hashes before exposing the immutable collision index. `Core.World.CompiledCollision.support_heights/5` returns triangle-interpolated support heights inside an explicit vertical band; vertical or overly steep faces are excluded from support queries. This is not a movement solver: roofs and floors can both be candidates, and swept wall collision, doors, spawn certification and server-controlled publication still need authored metadata and validation. Alpha/permeable faces are excluded, which is not sufficient to establish all collision semantics. The live game is unchanged.
+
+Inspect with `mix run --no-start` from the umbrella root, loading the candidate once and calling support_heights at local arrival coordinates (0,8). Do not commit generated assets. This transitional development compiler will move to AI3D's release pipeline before final cutover.
