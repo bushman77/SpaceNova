@@ -18,10 +18,24 @@ export class CompiledPlayer {
     this.pose.pitch=Math.max(-limit,Math.min(limit,this.pose.pitch+delta_pitch))
     this.dirty=true
   }
+  record(x,z){
+    const n=this.pending.length
+    if(n>=2){
+      const [ax,az]=this.pending[n-2], [bx,bz]=this.pending[n-1]
+      const ux=bx-ax,uz=bz-az,vx=x-bx,vz=z-bz
+      // Merge only forward collinear segments with a locally verified sweep.
+      // Keep turns and wall slides as separate validation samples.
+      if(ux*vx+uz*vz>0&&Math.abs(ux*vz-uz*vx)<1e-9&&
+        Math.hypot(x-ax,z-az)<=.18&&this.world.step(ax,az,x,z)!==null){
+        this.pending[n-1]=[x,z];return
+      }
+    }
+    this.pending.push([x,z])
+  }
   frame(dt,active){
     if(!active||this.pending.length>=44)return
     const prior=this.pose
-    this.pose=advanceLocalPose(prior,this.axes,dt,this.world,(x,z)=>this.pending.push([x,z]))
+    this.pose=advanceLocalPose(prior,this.axes,dt,this.world,(x,z)=>this.record(x,z))
     if(this.pose.yaw!==prior.yaw||this.pose.x!==prior.x||this.pose.z!==prior.z)this.dirty=true
     // Small overlaps in the static archive (road/ground) must not bounce the eye.
     this.visualY+=(this.pose.y-this.visualY)*(1-Math.exp(-Math.max(0,Math.min(.05,dt))/.06))
