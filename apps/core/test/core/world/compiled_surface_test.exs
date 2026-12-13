@@ -1,0 +1,51 @@
+defmodule Core.World.CompiledSurfaceTest do
+  use ExUnit.Case, async: false
+  alias Core.World.{CompiledCollision, CompiledSurface}
+
+  defp triangle(points) do
+    for {x, y, z} <- points, into: <<>> do
+      <<x::little-float-32, y::little-float-32, z::little-float-32>>
+    end
+  end
+
+  defp candidate do
+    digest = :crypto.hash(:sha256, "compiled surface fixture")
+    floor_a = triangle([{-20.0, 0.05, -20.0}, {20.0, 0.05, -20.0}, {-20.0, 0.05, 20.0}])
+    floor_b = triangle([{20.0, 0.05, 20.0}, {-20.0, 0.05, 20.0}, {20.0, 0.05, -20.0}])
+    wall = triangle([{2.0, 0.05, 2.0}, {2.0, 3.0, 12.0}, {2.0, 0.05, 12.0}])
+    cell = floor_a <> floor_b <> wall
+    data = <<"SNC1", 64::little-32, -1::little-signed-32, -1::little-signed-32,
+             2::little-32, 2::little-32, 12::little-32, digest::binary,
+             0::little-32, 3::little-32, 6::little-32, 9::little-32, 12::little-32,
+             cell::binary, cell::binary, cell::binary, cell::binary>>
+    {:ok, index} = CompiledCollision.decode(data, digest)
+    %{manifest: %{"region_id" => "sol:surface:earth:arrival_site",
+                  "archive" => %{"sha256" => Base.encode16(digest, case: :lower)}},
+      collision: index}
+  end
+
+  setup do
+    CompiledSurface.clear()
+    on_exit(fn -> CompiledSurface.clear() end)
+    :ok
+  end
+
+  test "commission requires both arrival and return support and uses archive identity" do
+    zone = candidate()
+    assert :ok = CompiledSurface.commission(zone)
+    assert CompiledSurface.active?()
+    assert CompiledSurface.id() == "eqg:" <> zone.manifest["archive"]["sha256"]
+    assert {:ok, y} = CompiledSurface.ground(0.0, 8.0)
+    assert_in_delta y, 0.05, 0.00001
+    assert CompiledSurface.valid?(0.0, 0.0)
+    assert {:error, :unsupported_ground} = CompiledSurface.ground(61.0, 0.0)
+  end
+
+  test "rejects unsupported ground and conservative swept wall crossing" do
+    assert :ok = CompiledSurface.commission(candidate())
+    assert CompiledSurface.clear_step?(0.0, 8.0, 0.3, 8.0)
+    refute CompiledSurface.clear_step?(1.5, 8.0, 2.2, 8.0)
+    refute CompiledSurface.valid?(2.0, 8.0)
+    refute CompiledSurface.clear_step?(19.9, 8.0, 20.1, 8.0)
+  end
+end
