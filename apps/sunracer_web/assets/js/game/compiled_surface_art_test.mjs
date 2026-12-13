@@ -1,47 +1,32 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {compiledArchiveUrl,downloadCompiledArchive,inflateCompiledBlock} from "./compiled_surface_art.mjs"
+import {readFileSync} from "node:fs"
+import {inflateCompiledBlock} from "./compiled_surface_art.mjs"
+import {REQUIRED_EARTH_ID,worldDigest,checkRequiredWorld,importRequiredWorld,readInstalledWorld} from "./world_assets.mjs"
 import {deflateSync} from "node:zlib"
 
-const digest="a".repeat(64),id="eqg:"+digest
-const route="/zone-assets/"+digest+"/continental_gateway.eqg"
-test("request exactly the server-announced digest from configured origin",()=>{
-  assert.equal(compiledArchiveUrl(id,"https://spacenova.info"),"https://spacenova.info"+route)
-  assert.equal(compiledArchiveUrl(id,"http://127.0.0.1:4000"),"http://127.0.0.1:4000"+route)
-  assert.equal(compiledArchiveUrl(id),route)
+test("launcher verifies and imports the exact required world before game startup",async()=>{
+  const calls=[]
+  const invoke=async(command,args)=>{calls.push({command,args});return command==="world_asset_check"?14426399:true}
+  assert.equal(await checkRequiredWorld(invoke),14426399)
+  assert.equal(await importRequiredWorld(invoke),true)
+  assert.deepEqual(calls,["world_asset_check","world_asset_import"].map(command=>({command,args:{digest:worldDigest(REQUIRED_EARTH_ID)}})))
+  await assert.rejects(checkRequiredWorld(async()=>{throw Error("World missing")}),/World missing/)
 })
-test("reject malformed digests, insecure remote origins and URL credentials",()=>{
-  assert.throws(()=>compiledArchiveUrl("eqg:../secret","https://spacenova.info"))
-  assert.throws(()=>compiledArchiveUrl(id,"http://spacenova.info"))
-  assert.throws(()=>compiledArchiveUrl(id,"https://user:password@spacenova.info"))
-})
-
-test("stream archive bytes and report download progress",async()=>{
-  const progress=[]
-  const body=new Uint8Array([1,2,3,4])
-  const bytes=await downloadCompiledArchive("https://spacenova.info/zone-assets/test",{
-    request:async()=>new Response(body,{headers:{"content-length":"4"}}),
-    onProgress:(received,total)=>progress.push([received,total])
+test("renderer reads only the exact announced revision via local native IPC",async()=>{
+  const id="eqg:"+"b".repeat(64)
+  const bytes=await readInstalledWorld(id,async(command,args)=>{
+    assert.equal(command,"world_asset_read")
+    assert.equal(args.digest,"b".repeat(64))
+    return new Uint8Array([1,2,3]).buffer
   })
-  assert.deepEqual(bytes,body)
-  assert.deepEqual(progress[0],[0,4])
-  assert.deepEqual(progress.at(-1),[4,4])
-})
-test("reject missing archives and oversized advertised responses",async()=>{
-  await assert.rejects(downloadCompiledArchive("https://spacenova.info",{
-    request:async()=>new Response("",{status:404})
-  }),/HTTP 404/)
-  await assert.rejects(downloadCompiledArchive("https://spacenova.info",{
-    request:async()=>new Response("x",{headers:{"content-length":"268435457"}})
-  }),/size exceeds/)
-})
-test("a stalled request fails with a visible timeout",async()=>{
-  await assert.rejects(downloadCompiledArchive("https://spacenova.info",{
-    timeoutMs:5,
-    request:(_url,{signal})=>new Promise((_,reject)=>{
-      signal.addEventListener("abort",()=>reject(new Error("aborted")),{once:true})
-    })
-  }),/download timed out/)
+  assert.deepEqual(bytes,new Uint8Array([1,2,3]))
+  await assert.rejects(readInstalledWorld("eqg:../secret",()=>{throw Error("Unexpected IPC")}),/Invalid compiled world identity/)
+  await assert.rejects(readInstalledWorld(id,async()=>new ArrayBuffer(0)),/Invalid local world archive size/)
+  await assert.rejects(readInstalledWorld(id,async()=>{throw Error("World archive SHA-256 mismatch")}),/SHA-256 mismatch/)
+  const source=readFileSync(new URL("./compiled_surface_art.mjs",import.meta.url),"utf8")
+  assert.match(source,/await readInstalledWorld\(id\)/)
+  assert.doesNotMatch(source,/\bfetch\s*\(|\/zone-assets\//)
 })
 test("bundled zlib decoder reads a full PFS block and rejects length mismatches",()=>{
   const bytes=new Uint8Array(8192).map((_,i)=>i%251)
