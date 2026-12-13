@@ -302,6 +302,7 @@ class SpaceClient {
       playerId: this.root.dataset.layoutPlayerId,
     }).start()
     this.groundHud = new GroundHud(this.root)
+    this.groundHud.onLayoutChange=()=>this.nativeFlightGamepad?.suspend()
     this.floatingHud = new FloatingHud({
       root: this.root,
       playerId: this.root.dataset.layoutPlayerId,
@@ -369,6 +370,8 @@ class SpaceClient {
       this.nativeFlightGamepad = new NativeFlightGamepad({
         controls: this.flightControls,
         walking: this.stationWalking,
+        walkingLayout:()=>this.groundHud?.walkingLayout||"standard",
+        onSample:sample=>this.groundHud?.showStickSample(sample),
         onInteract: () => {
           if (!this.stationWalking.active() || !this.docked || this.stationNpcBusy) return
           const npc = this.nearbyStationNpc()
