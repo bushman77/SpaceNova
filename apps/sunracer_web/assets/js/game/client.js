@@ -27,6 +27,7 @@ import {
 import {CockpitWindowManager} from "./cockpit_window_manager.mjs"
 import {advanceCabinPose, canWalkInTransit, cabinRoom, CABIN_START, EMPTY_WALK} from "./ship_cabin.mjs"
 import {FloatingHud} from "./floating_hud.mjs"
+import {GroundHud} from "./ground_hud.mjs"
 import {MinimapRenderer} from "./minimap_renderer.mjs"
 import {SurfaceNavigationHud} from "./surface_navigation_hud.mjs"
 import {TerrainTileStream} from "./terrain_tile_stream.mjs"
@@ -300,6 +301,7 @@ class SpaceClient {
       root: this.root.querySelector("#cockpit-interface"),
       playerId: this.root.dataset.layoutPlayerId,
     }).start()
+    this.groundHud = new GroundHud(this.root)
     this.floatingHud = new FloatingHud({
       root: this.root,
       playerId: this.root.dataset.layoutPlayerId,
@@ -2249,6 +2251,7 @@ class SpaceClient {
     const panel = this.root.querySelector("#starbase-docked-panel")
     if (panel) panel.style.display = this.docked ? "grid" : "none"
     this.applyStationIdentity()
+    if (!this.docked || previousLocation !== this.dockedStationId) this.groundHud?.sync(false,null,this.displayMode)
     if (this.docked) {
       if (!wasDocked) {
         // Force the local cockpit/hangar viewport to the foreground on a
@@ -2273,6 +2276,7 @@ class SpaceClient {
       avatar => entityKey(avatar.player_id) === this.selfId)
     this.stationPosition = this.docked && pose || null
     const compiledId=compiledSurfaceId(this.stationPosition)
+    this.groundHud?.sync(this.docked,this.stationPosition,this.displayMode)
     if(compiledId){
       if(this.compiledPlaybackId!==compiledId){this.compiledPlayback=new CompiledPosePlayback();this.compiledPlaybackId=compiledId}
       const p=this.stationPosition
@@ -3691,6 +3695,7 @@ class SpaceClient {
     this.navigation?.cancel()
     this.displayMode = mode
     this.root.dataset.displayMode = mode
+    this.groundHud?.sync(this.docked,this.stationPosition,mode)
     const select = this.root.querySelector("#display-mode")
     if (select) select.value = mode
     this.stereoView.setMode(mode)
