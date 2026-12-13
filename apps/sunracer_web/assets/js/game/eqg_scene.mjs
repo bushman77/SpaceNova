@@ -20,7 +20,7 @@ async function loadPng(bytes){
   finally{URL.revokeObjectURL(url)}
 }
 
-export async function createEqgScene(decoded,{loadTexture=loadPng}={}){
+export async function createEqgScene(decoded,{loadTexture=loadPng,onProgress=()=>{}}={}){
   const textures=new Map(),materials=[]
   let geometry,mesh,disposed=false
   const group=new THREE.Group()
@@ -47,6 +47,7 @@ export async function createEqgScene(decoded,{loadTexture=loadPng}={}){
       texture.flipY=true
       texture.anisotropy=4
       texture.needsUpdate=true
+      onProgress(textures.size,decoded.textures.size)
     }
     for(const m of decoded.materials){
       const map=textures.get(m.texture)
