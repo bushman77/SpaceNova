@@ -3,9 +3,20 @@ import {readStaticEqg} from "./eqg_archive.mjs"
 import {createLocalCollision} from "./compiled_local_collision.mjs"
 import {retainCompiledSurface} from "./compiled_surface_state.mjs"
 
-// The local development asset is staged from the same candidate revision as
-// the server. Only the server's announced SHA-256 can authorize this scene.
-export function buildCompiledSurface(interior,id){
+// Resolve the asset against the authenticated session's configured server.
+// Only loopback development may use the original staged local archive.
+export function compiledArchiveUrl(id, serverOrigin = "") {
+  if (!/^eqg:[a-f0-9]{64}$/.test(id)) throw Error("Invalid compiled archive identity")
+  const route = "/zone-assets/" + id.slice(4) + "/continental_gateway.eqg"
+  if (!serverOrigin) return route
+  const origin = new URL(serverOrigin)
+  if (origin.protocol !== "https:" && !(origin.protocol === "http:" && ["127.0.0.1","localhost"].includes(origin.hostname)))
+    throw Error("Compiled assets require HTTPS or loopback HTTP")
+  if (origin.username || origin.password) throw Error("Invalid asset server")
+  return new URL(route,origin.origin).href
+}
+
+export function buildCompiledSurface(interior,id,serverOrigin=""){
   const T=interior.THREE,group=new T.Group()
   group.name="SpaceNova / compiled surface"
   interior.node=group;interior.scene.add(group)
@@ -19,8 +30,16 @@ export function buildCompiledSurface(interior,id){
   interior.disposeSurface=()=>{controller.abort();release?.();loaded?.dispose()}
   interior.compiledStatus="Loading compiled EQG…"
   async function run(){
-    const response=await fetch("/zone-assets/continental_gateway.eqg",{signal:controller.signal})
-    if(!response.ok)throw Error("local EQG asset missing; start client with SPACENOVA_EQG_DEV=1")
+    const options={signal:controller.signal,credentials:"omit",redirect:"error"}
+    const url=compiledArchiveUrl(id,serverOrigin)
+    const local=serverOrigin && ["127.0.0.1","localhost"].includes(new URL(serverOrigin).hostname)
+    let response
+    try { response=await fetch(url,options) }
+    catch(error){if(!local||controller.signal.aborted)throw error}
+    if(!response?.ok && local)response=await fetch("/zone-assets/continental_gateway.eqg",options)
+    if(!response?.ok)throw Error("Compiled EQG archive unavailable on selected server")
+    const length=Number(response.headers.get("content-length"))
+    if(length>256*1024*1024)throw Error("EQG size exceeds limit")
     const bytes=await response.arrayBuffer()
     if(bytes.byteLength>256*1024*1024)throw Error("EQG size exceeds limit")
     if(!globalThis.crypto?.subtle)throw Error("SHA-256 unavailable in this webview")
