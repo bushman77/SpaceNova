@@ -2,6 +2,7 @@ import {attendantPartPose,fitImportedAttendant} from "./surface_character_scale.
 import {StationPilotModels} from "./station_pilot_models.mjs"
 import {stationInteriorVisible} from "./green_starbase_interior_state.mjs"
 import {buildEarthSurface} from "./earth_surface_art.mjs"
+import {buildCompiledSurface} from "./compiled_surface_art.mjs"
 import {buildForwardRefinery} from "./forward_refinery_art.mjs"
 import {buildGreenStarbaseArt} from "./green_starbase_art.mjs"
 import {
@@ -13,7 +14,7 @@ import {
 // here: the pilot's authenticated room pose is replicated by MapServer, and
 // both the desktop and paired SBS viewer render the same local geometry.
 export class GreenStarbaseInterior {
-  constructor(THREE, scene, {lowPower, loadGltf = null, parseGltf = null, layout = "starbase"} = {}) {
+  constructor(THREE, scene, {lowPower, loadGltf = null, parseGltf = null, layout = "starbase", compiledId = null} = {}) {
     this.layout = layout
     this.scene = scene
     this.lowPower = typeof lowPower === "boolean" ? lowPower :
@@ -38,7 +39,8 @@ export class GreenStarbaseInterior {
     this.attendantParts = []
     this.humanScaleAttendants = false
     this.signTexts = []
-    if (this.layout === "surface") buildEarthSurface(this)
+    if (this.layout === "surface" && compiledId) buildCompiledSurface(this,compiledId)
+    else if (this.layout === "surface") buildEarthSurface(this)
     else if (this.layout === "refinery") buildForwardRefinery(this)
     else this.build()
     this.remotePilots = new StationPilotModels(THREE, this.node)
@@ -377,11 +379,11 @@ export class GreenStarbaseInterior {
     if (!force && human === this.humanScaleAttendants) return
     this.humanScaleAttendants = human
     for (const {mesh,npc,dx,y,dz} of this.attendantParts) {
-      const p = attendantPartPose(npc,dx,y,dz,human)
+      const p = attendantPartPose(npc,dx,y,dz,human,this.compiledSurfaceId?0:null)
       mesh.position.set(p.x,p.y,p.z)
       mesh.scale.setScalar(p.scale)
     }
-    for (const model of this.importedCharacters) fitImportedAttendant(model,human)
+    for (const model of this.importedCharacters) fitImportedAttendant(model,human,this.compiledSurfaceId?0:null)
   }
 
   // Replace an attendant's procedural figure with their imported model, for
@@ -413,7 +415,7 @@ export class GreenStarbaseInterior {
         disposeStationCharacter(gltf?.scene)
         throw error
       }
-      if (this.layout === "surface") fitImportedAttendant(model,Boolean(this.ai3dGatewayActive))
+      if (this.layout === "surface") fitImportedAttendant(model,Boolean(this.ai3dGatewayActive),this.compiledSurfaceId?0:null)
       this.node.add(model)
       this.importedCharacters.push(model)
       // Each attendant enters its idle at a different point and runs a few
@@ -446,7 +448,7 @@ export class GreenStarbaseInterior {
     const delta = this.lastUpdatedAt == null ? 0 :
       Math.min(0.1, Math.max(0, (time - this.lastUpdatedAt) / 1000))
     this.lastUpdatedAt = time
-    this.remotePilots.update(pilots, selfId, delta, this.layout === "surface" && Boolean(this.ai3dGatewayActive))
+    this.remotePilots.update(pilots, selfId, delta, this.layout === "surface" && Boolean(this.ai3dGatewayActive),Boolean(this.compiledSurfaceId))
     for (const animator of this.characterAnimators) animator.update(delta)
     if (!this.doorLeft || !this.doorRight) return
     this.doorOpen += (Number(Boolean(near)) - this.doorOpen) *
