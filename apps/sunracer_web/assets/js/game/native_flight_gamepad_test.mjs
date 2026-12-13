@@ -1,7 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {FlightControls} from "./flight_controls.mjs"
-import {NativeFlightGamepad, flightGamepadInput} from "./native_flight_gamepad.mjs"
+import {NativeFlightGamepad, flightGamepadInput, stationGamepadInput} from "./native_flight_gamepad.mjs"
+import {StationWalkingControls} from "./station_walking_controls.mjs"
 
 test("native mapping preserves analog attitude and trigger direction", () => {
   assert.deepEqual(flightGamepadInput({left_x:0.02,left_y:-0.05}), {yaw:0,pitch:-0,roll:0,throttle:0,fire:false})
@@ -90,4 +91,43 @@ test("only the right stick click fires lasers", () => {
   assert.equal(flightGamepadInput({l3:true,r3:false}).fire,false)
   assert.equal(flightGamepadInput({l3:false,r3:true}).fire,true)
   assert.equal(flightGamepadInput({l3:true,r3:true}).fire,true)
+})
+
+
+test("docking automatically switches to walking and disarms held inputs", async () => {
+  let time = 0, docked = false
+  let sample = {connected:true,id:"0"}
+  const moves = [], flights = [], looks = []
+  const controls = new FlightControls({now:()=>time,active:()=>!docked,send:x=>flights.push(x)})
+  const walking = new StationWalkingControls({active:()=>docked,canvas:null,win:{},sendWalk:x=>moves.push(x),sendLook:x=>looks.push(x)})
+  const pad = new NativeFlightGamepad({controls,walking,read:()=>sample,now:()=>time})
+  await pad.tick(time)
+  sample = {...sample,left_y:1,r3:true}
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),true)
+  docked = true
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),false)
+  assert.equal(moves.length,0)
+  sample = {connected:true,id:"0"}
+  await pad.tick(time+=30)
+  sample = {...sample,left_y:0.6,left_x:0.4,right_x:1,right_y:0.7}
+  await pad.tick(time+=30)
+  assert.deepEqual(moves.at(-1), {forward:stationGamepadInput(sample).forward,strafe:stationGamepadInput(sample).strafe,turn:1})
+  assert.equal(pad.isFiring(),false)
+  walking.frame(time)
+  walking.frame(time+=40)
+  assert.ok(looks.at(-1).delta_pitch > 0)
+  sample = {connected:false}
+  await pad.tick(time+=30)
+  assert.deepEqual(moves.at(-1), {forward:0,strafe:0,turn:0})
+  const lookCount = looks.length
+  walking.frame(time+=50)
+  assert.equal(looks.length,lookCount)
+  docked = false
+  sample = {connected:true,id:"0"}
+  await pad.tick(time+=30)
+  sample = {...sample,r3:true}
+  await pad.tick(time+=30)
+  assert.equal(pad.isFiring(),true)
 })

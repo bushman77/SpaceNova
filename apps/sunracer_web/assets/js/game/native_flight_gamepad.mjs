@@ -14,9 +14,17 @@ export function flightGamepadInput(sample) {
   }
 }
 
+// Gilrs stick Y is positive upwards. The server accepts signed analog walking axes.
+export function stationGamepadInput(sample) {
+  const axis = value => Math.round(shapeAxis(value) * 100) / 100 || 0
+  return {forward: axis(sample.left_y), strafe: axis(sample.left_x),
+    turn: axis(sample.right_x), pitch: axis(sample.right_y)}
+}
+
 export class NativeFlightGamepad {
-  constructor({controls, read, focused = () => true, now = () => performance.now()}) {
-    Object.assign(this, {controls, read, focused, now})
+  constructor({controls, walking = null, flightEnabled = () => true, read, focused = () => true, now = () => performance.now()}) {
+    Object.assign(this, {controls, walking, flightEnabled, read, focused, now})
+    this.mode = null
     this.lastPoll = -Infinity
     this.pending = null
     this.armed = false
@@ -26,10 +34,17 @@ export class NativeFlightGamepad {
     this.lastSample = -Infinity
   }
 
-  allowed() { return this.controls.active() && this.focused() }
+  currentMode() {
+    if (!this.focused()) return null
+    if (this.walking?.active()) return "walking"
+    return this.flightEnabled() && this.controls.active() ? "flight" : null
+  }
+
+  allowed() { return this.currentMode() !== null }
 
   isFiring() {
-    return this.armed && this.fireHeld && this.allowed() && this.now() - this.lastSample < 150
+    return this.mode === "flight" && this.currentMode() === "flight" &&
+      this.armed && this.fireHeld && this.now() - this.lastSample < 150
   }
 
   suspend() {
@@ -38,21 +53,24 @@ export class NativeFlightGamepad {
     this.id = null
     this.fireHeld = false
     this.lastSample = -Infinity
-    this.controls.clearGamepadSteering({silent: !this.controls.active()})
+    this.controls.clearGamepadSteering({silent: !this.controls.active() || !this.flightEnabled()})
+    this.walking?.clearGamepadInput()
+    this.mode = null
   }
 
   tick(time) {
-    if (!this.allowed()) {
+    const mode = this.currentMode()
+    if (this.mode !== mode || (this.armed && this.now() - this.lastSample >= 150)) {
       this.suspend()
-      return
+      this.mode = mode
     }
-    if (this.armed && this.now() - this.lastSample >= 150) this.suspend()
+    if (!mode) return
     if (this.pending || time - this.lastPoll < 25) return
     this.lastPoll = time
     const generation = this.generation
     const started = this.now()
     const task = Promise.resolve().then(() => this.read()).then(sample => {
-      if (generation !== this.generation || !this.allowed()) return
+      if (generation !== this.generation || this.currentMode() !== mode) return
       if (this.now() - started >= 150 || !sample?.connected) {
         this.suspend()
         return
@@ -60,12 +78,17 @@ export class NativeFlightGamepad {
       if (this.id !== sample.id) {
         this.suspend()
         this.id = sample.id
+        this.mode = mode
       }
       this.lastSample = this.now()
-      const input = flightGamepadInput(sample)
+      const input = mode === "walking" ? stationGamepadInput(sample) : flightGamepadInput(sample)
       // Require all flight inputs neutral after login, focus loss, menus or hotplug.
       if (!this.armed) {
         this.armed = !Object.values(input).some(Boolean)
+        return
+      }
+      if (mode === "walking") {
+        this.walking.setGamepadInput(input)
         return
       }
       this.fireHeld = input.fire

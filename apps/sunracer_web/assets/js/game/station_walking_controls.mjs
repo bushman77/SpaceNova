@@ -20,6 +20,9 @@ export class StationWalkingControls {
     this.lastLookAt = -Infinity
     this.pendingLook = 0
     this.pendingPitch = 0
+    this.gamepadAxes = {forward: 0, strafe: 0, turn: 0}
+    this.gamepadPitch = 0
+    this.lastGamepadLookAt = null
   }
 
   start() {
@@ -78,7 +81,9 @@ export class StationWalkingControls {
   }
 
   emit() {
-    const axes = stationAxes(this.held)
+    const keyboard = stationAxes(this.held)
+    const axes = Object.fromEntries(Object.keys(keyboard).map(key =>
+      [key, keyboard[key] || this.gamepadAxes[key]]))
     const key = JSON.stringify(axes)
     if (key !== this.sent) {
       this.sent = key
@@ -86,7 +91,31 @@ export class StationWalkingControls {
     }
   }
 
+  setGamepadInput({forward = 0, strafe = 0, turn = 0, pitch = 0} = {}) {
+    if (!this.active()) return false
+    const clamp = value => Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) || 0 : 0
+    this.gamepadAxes = {forward: clamp(forward), strafe: clamp(strafe), turn: clamp(turn)}
+    this.gamepadPitch = clamp(pitch)
+    if (!this.gamepadPitch) this.lastGamepadLookAt = null
+    this.emit()
+    return true
+  }
+
+  clearGamepadInput() {
+    const walking = Object.values(this.gamepadAxes).some(Boolean)
+    this.gamepadAxes = {forward: 0, strafe: 0, turn: 0}
+    this.gamepadPitch = 0
+    this.lastGamepadLookAt = null
+    if (walking) {
+      if (this.active()) this.emit()
+      else this.release()
+    }
+  }
+
   release() {
+    this.gamepadAxes = {forward: 0, strafe: 0, turn: 0}
+    this.gamepadPitch = 0
+    this.lastGamepadLookAt = null
     if (this.held.size || this.sent) {
       this.held.clear()
       this.sent = ""
@@ -97,6 +126,19 @@ export class StationWalkingControls {
   }
 
   frame(now) {
-    if (this.active() && now - this.lastLookAt >= 40) this.flushLook(now)
+    if (!this.active()) {
+      this.clearGamepadInput()
+      return
+    }
+    if (now - this.lastLookAt >= 40) this.flushLook(now)
+    if (this.gamepadPitch) {
+      if (this.lastGamepadLookAt === null) this.lastGamepadLookAt = now
+      const elapsed = now - this.lastGamepadLookAt
+      if (elapsed >= 40) {
+        this.lastGamepadLookAt = now
+        // 1.8 radians/sec at full deflection; never replay a stalled frame.
+        this.sendLook({delta_yaw: 0, delta_pitch: this.gamepadPitch * Math.min(elapsed, 50) * 0.0018})
+      }
+    }
   }
 }

@@ -68,3 +68,23 @@ test("vertical-only pointer motion sends pitch with normal mouse direction", () 
   controls.frame(300)
   assert.equal(turns.length, 2)
 })
+
+
+test("analog movement merges with keyboard and releases only the gamepad", () => {
+  const moves = [], looks = []
+  const controls = new StationWalkingControls({active:()=>true,canvas:null,win:{},sendWalk:x=>moves.push(x),sendLook:x=>looks.push(x)})
+  controls.setGamepadInput({forward:0.4,strafe:-0.5,turn:0.3,pitch:-0.5})
+  assert.deepEqual(moves.at(-1), {forward:0.4,strafe:-0.5,turn:0.3})
+  controls.held.add("KeyW")
+  controls.emit()
+  assert.equal(moves.at(-1).forward,1)
+  controls.frame(100)
+  controls.frame(140)
+  assert.ok(looks.at(-1).delta_pitch < 0)
+  controls.clearGamepadInput()
+  assert.deepEqual(moves.at(-1), {forward:1,strafe:0,turn:0})
+  controls.release()
+  assert.deepEqual(moves.at(-1), {forward:0,strafe:0,turn:0})
+  controls.frame(200)
+  assert.equal(looks.length,1)
+})

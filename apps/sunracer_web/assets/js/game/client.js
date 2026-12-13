@@ -330,6 +330,7 @@ class SpaceClient {
         terrainCompatible(this.stationPosition) && !this.navComputer?.isOpen &&
         !this.surfaceNavigation?.atlas.isOpen &&
         !this.stationNpcDialogOpen && !this.dispatchOfferOpen &&
+        !this.outfittingPanel?.opened && !this.tradePanel?.opened &&
         !this.inventoryPanel?.opened && !this.globalChat?.editing &&
         this.channel?.state === "joined",
       canvas: this.canvas,
@@ -353,8 +354,10 @@ class SpaceClient {
     if (this.root.dataset.nativeClient === "true" && typeof window.__TAURI__?.core?.invoke === "function") {
       this.nativeFlightGamepad = new NativeFlightGamepad({
         controls: this.flightControls,
+        walking: this.stationWalking,
+        flightEnabled: () => !this.shipWalkPose,
         read: () => window.__TAURI__.core.invoke("gamepad_snapshot"),
-        focused: () => !this.shipWalkPose && !document.hidden && document.hasFocus() &&
+        focused: () => !document.hidden && document.hasFocus() &&
           !document.activeElement?.isContentEditable &&
           !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName),
       })
@@ -2747,13 +2750,13 @@ class SpaceClient {
     // Only the authenticated Rust LAN link receives it; Phoenix never does.
     this.publishOwnVisualPose(time)
     this.syncShipWalk()
+    this.nativeFlightGamepad?.tick(time)
     this.stationWalking?.frame(time)
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)
       this.text("#ship-walk-room", cabinRoom(this.shipWalkPose.z))
     }
     this.updateDockingCountdown(time)
-    this.nativeFlightGamepad?.tick(time)
     this.flightControls?.heartbeat(time)
     this.updateFlightInputStatus()
     // Both input sources share the world-owned weapon cooldown. Releasing one
