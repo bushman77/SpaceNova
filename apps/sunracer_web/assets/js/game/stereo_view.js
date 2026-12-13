@@ -1299,7 +1299,8 @@ export class StereoSpaceView {
             const hud=document.createElement("div")
             hud.setAttribute("role","status")
             Object.assign(hud.style,{position:"fixed",left:"50%",top:"24%",transform:"translateX(-50%)",zIndex:"10000",background:"rgba(0,0,0,.85)",color:"#b9f5dc",font:"12px monospace",padding:"7px 10px",borderRadius:"4px",whiteSpace:"pre-line",pointerEvents:"none"})
-            document.body.append(hud)
+            hud.className="eqg-timing-hud"
+            ;(client.root || document.body).append(hud)
             this.compiledTimingHud=hud
           }
           this.compiledTimingHud.hidden=false
