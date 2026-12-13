@@ -19,7 +19,10 @@ export class GroundHud {
     location.className="ground-hud-location"
     const kicker=this.doc.createElement("small");kicker.textContent="SOL / EARTH"
     const name=this.doc.createElement("strong");name.textContent="Continental Gateway"
-    location.append(kicker,name)
+    this.status=this.doc.createElement("small")
+    this.status.setAttribute("role","status")
+    this.status.hidden=true
+    location.append(kicker,name,this.status)
     this.bar.append(location)
     const controls=this.doc.createElement("div")
     controls.className="ground-hud-actions"
@@ -45,11 +48,16 @@ export class GroundHud {
     this.help.hidden=true
     root.append(this.bar,this.help)
   }
+  setStatus(message){
+    const value=message||""
+    if(this.status.textContent!==value)this.status.textContent=value
+    this.status.hidden=!value
+  }
   sync(docked,pose,displayMode){
     const active=groundHudMode(docked,pose,displayMode)
     if(active===this.active)return
     this.active=active
-    if(!active)this.options={map:false,missions:false,diagnostics:false,full:false}
+    if(!active){this.options={map:false,missions:false,diagnostics:false,full:false};this.setStatus("")}
     this.apply()
   }
   apply(){
