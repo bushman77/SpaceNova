@@ -9,8 +9,34 @@ defmodule Core.World.EarthArrival do
   @station "sol:base:earth"
   @region "sol:surface:earth:arrival_site"
 
-  def elevation(%{room_id: "earth_surface", x: x, z: z}),
-    do: Core.World.EarthTerrain.height(x, z)
+  alias Core.World.CompiledSurface
+
+  def elevation(%{room_id: "earth_surface", x: x, z: z}) do
+    if CompiledSurface.active?() do
+      case CompiledSurface.ground(x, z) do
+        {:ok, y} -> y
+        _ -> nil
+      end
+    else
+      Core.World.EarthTerrain.height(x, z)
+    end
+  end
+
+  def terrain_data_id do
+    if CompiledSurface.active?(), do: CompiledSurface.id(), else: Core.World.EarthTerrain.data_id()
+  end
+
+  def recover(pose) do
+    if CompiledSurface.active?() do
+      case pose do
+        %{room_id: "earth_surface", x: x, z: z} ->
+          if CompiledSurface.valid?(x, z), do: pose, else: arrival()
+        _ -> pose
+      end
+    else
+      Core.World.SurfaceStructureLayout.recover(pose)
+    end
+  end
 
   def elevation(_), do: nil
 
@@ -18,7 +44,7 @@ defmodule Core.World.EarthArrival do
   def region_id, do: @region
 
   def rooms do
-    half = Core.World.EarthTerrain.coverage_half_m() * 1.0
+    half = if CompiledSurface.active?(), do: CompiledSurface.half(), else: Core.World.EarthTerrain.coverage_half_m() * 1.0
     [{"earth_surface", -half, half, -half, half}]
   end
 
