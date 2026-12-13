@@ -4,7 +4,7 @@ defmodule Core.World.CompiledSurface do
   No legacy terrain or wall geometry is consulted while commissioned.
   Not a published zone, multi-level solver, or moving-door implementation.
   """
-  alias Core.World.CompiledCollision
+  alias Core.World.CompiledLocalIndex
   @key {__MODULE__, :active}
   @half 60.0
   @radius 0.30
@@ -16,7 +16,7 @@ defmodule Core.World.CompiledSurface do
 
   def commission(%{manifest: %{"region_id" => "sol:surface:earth:arrival_site",
                               "archive" => %{"sha256" => sha}}, collision: index}) do
-    candidate = %{index: index, id: "eqg:" <> sha}
+    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha}
     if valid?(candidate, 0.0, 8.0) and valid?(candidate, 0.0, 0.0) do
       :persistent_term.put(@key, candidate)
       :ok
@@ -31,9 +31,9 @@ defmodule Core.World.CompiledSurface do
   def ground(x, z), do: ground(current(), x, z)
   def ground(%{index: index}, x, z) when is_number(x) and is_number(z) and
                                         abs(x) <= @half and abs(z) <= @half do
-    case CompiledCollision.support_heights(index, x, z, -0.20, 0.20) do
-      {:ok, [_ | _] = values} -> {:ok, Enum.max(values)}
-      _ -> {:error, :unsupported_ground}
+    case CompiledLocalIndex.ground(index, x, z) do
+      nil -> {:error, :unsupported_ground}
+      y -> {:ok, y}
     end
   end
   def ground(_, _, _), do: {:error, :unsupported_ground}
@@ -68,7 +68,7 @@ defmodule Core.World.CompiledSurface do
              is_integer(now) do
     last = Map.get(pose, :compiled_seq, 0)
     previous = Map.get(pose, :compiled_at_ms, now)
-    credit = min(3.7, Map.get(pose, :compiled_credit, 0.55) +
+    credit = min(3.7, Map.get(pose, :compiled_credit, 1.8) +
                         max(0, now - previous) * 0.0037)
 
     with true <- active?() and zone == id() and seq > last,
@@ -77,6 +77,7 @@ defmodule Core.World.CompiledSurface do
                             compiled_seq: seq, compiled_at_ms: now,
                             compiled_credit: remaining})}
     else
+      {:error, reason} -> {:error, reason}
       _ -> {:error, :invalid_compiled_path}
     end
   end
@@ -87,11 +88,11 @@ defmodule Core.World.CompiledSurface do
   defp validate_path([[nx, nz] | rest], x, z, credit)
        when is_number(nx) and is_number(nz) and abs(nx) <= @half and abs(nz) <= @half do
     distance = :math.sqrt((nx - x) * (nx - x) + (nz - z) * (nz - z))
-    if distance <= 0.181 and distance <= credit + 1.0e-8 and
-         clear_step?(x, z, nx, nz) do
-      validate_path(rest, nx, nz, max(0.0, credit - distance))
-    else
-      {:error, :invalid_compiled_step}
+    cond do
+      distance > 0.181 -> {:error, :compiled_step_too_long}
+      distance > credit + 1.0e-8 -> {:error, :compiled_credit_wait}
+      not clear_step?(x, z, nx, nz) -> {:error, :compiled_collision_blocked}
+      true -> validate_path(rest, nx, nz, max(0.0, credit - distance))
     end
   end
   defp validate_path(_, _, _, _), do: {:error, :invalid_compiled_step}
@@ -103,34 +104,6 @@ defmodule Core.World.CompiledSurface do
     x1 = max(x, nx) + @radius
     z0 = min(z, nz) - @radius
     z1 = max(z, nz) + @radius
-    a = floor(x0 / index.cell) - index.min_x
-    b = floor(x1 / index.cell) - index.min_x
-    c = floor(z0 / index.cell) - index.min_z
-    d = floor(z1 / index.cell) - index.min_z
-
-    a >= 0 and c >= 0 and b < index.nx and d < index.nz and
-      Enum.all?(c..d, fn cz ->
-        Enum.all?(a..b, fn cx ->
-          cell = cz * index.nx + cx
-          <<first::little-32, last::little-32>> = binary_part(index.offsets, cell * 4, 8)
-          data = binary_part(index.triangles, first * 36, (last - first) * 36)
-          clear_triangles?(data, {x0, x1, z0, z1, low, high})
-        end)
-      end)
+    CompiledLocalIndex.clear?(index, x0, x1, z0, z1, low, high)
   end
-
-  defp clear_triangles?(<<>>, _), do: true
-  defp clear_triangles?(
-         <<ax::little-float-32, ay::little-float-32, az::little-float-32,
-           bx::little-float-32, by::little-float-32, bz::little-float-32,
-           cx::little-float-32, cy::little-float-32, cz::little-float-32, rest::binary>>,
-         {x0, x1, z0, z1, low, high} = bounds
-       ) do
-    finite = Enum.all?([ax, ay, az, bx, by, bz, cx, cy, cz], &(abs(&1) <= 1_000_000))
-    outside = max(ax, max(bx, cx)) < x0 or min(ax, min(bx, cx)) > x1 or
-              max(az, max(bz, cz)) < z0 or min(az, min(bz, cz)) > z1 or
-              max(ay, max(by, cy)) < low or min(ay, min(by, cy)) > high
-    finite and outside and clear_triangles?(rest, bounds)
-  end
-  defp clear_triangles?(_, _), do: false
 end
