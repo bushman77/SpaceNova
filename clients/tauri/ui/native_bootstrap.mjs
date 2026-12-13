@@ -4,6 +4,7 @@ import {DEFAULT_SERVER_URL, serverOrigin, passwordResetUrl} from "./server_url.m
 import {nativePostJson, nativeErrorMessage} from "./native_transport.mjs"
 import {installGameplayBrowserGuard} from "./gameplay_browser_guard.mjs"
 import {rememberedLogin} from "./remembered_login.mjs"
+import {checkRequiredWorld,worldAssetError} from "./game/world_assets.mjs"
 
 const login = document.querySelector("#native-login")
 const form = document.querySelector("#native-login-form")
@@ -20,6 +21,8 @@ let refreshTimer = null
 const remember = document.querySelector("#native-remember-me")
 let vault = null
 let signingOut = false
+let localWorldReady = false
+busy.disabled = true
 
 installGameplayBrowserGuard({active: () => !game.hidden && Boolean(token)})
 
@@ -85,6 +88,7 @@ async function refreshToken() {
 }
 
 async function activateSession(session) {
+  await checkRequiredWorld()
   token = session.token
   document.querySelector("#native-password").value = ""
   game.dataset.socketToken = session.token
@@ -122,7 +126,7 @@ async function resumeRememberedLogin() {
 
 form.addEventListener("submit", async event => {
   event.preventDefault()
-  if (busy.disabled) return
+  if (busy.disabled || !localWorldReady) return
   error.hidden = true
   busy.disabled = true
   busy.textContent = "Establishing secure link…"
@@ -181,4 +185,13 @@ for (const equipment of document.querySelectorAll("[data-native-equipment]")) {
   })
 }
 
-void resumeRememberedLogin()
+void (async()=>{
+  try{
+    await checkRequiredWorld()
+    localWorldReady=true
+    await resumeRememberedLogin()
+  }catch(cause){
+    busy.disabled=true
+    showError("Required local Earth world is unavailable. Return to the launcher and install it. "+worldAssetError(cause))
+  }
+})()
