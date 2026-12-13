@@ -1,0 +1,43 @@
+import {advanceLocalPose,wrap} from "./compiled_local_collision.mjs"
+const idle=()=>({forward:0,strafe:0,turn:0})
+export class CompiledPlayer {
+  constructor(pose,world,id){
+    this.world=world;this.id=id;this.seq=0;this.pending=[];this.flight=null;this.lastSent=-Infinity;this.corrections=0;this.sent=0;this.acked=0;this.axes=idle()
+    this.reset(pose)
+  }
+  reset(p){
+    const y=this.world.ground(p.x,p.z)
+    if(y===null)throw Error("compiled spawn has no local support")
+    this.pose={x:p.x,z:p.z,y,yaw:p.yaw,pitch:p.pitch??0}
+    this.visualY=y;this.pending=[];this.flight=null;this.dirty=false
+  }
+  look({delta_yaw,delta_pitch}){
+    this.pose.yaw=wrap(this.pose.yaw+delta_yaw)
+    const limit=89*Math.PI/180
+    this.pose.pitch=Math.max(-limit,Math.min(limit,this.pose.pitch+delta_pitch))
+    this.dirty=true
+  }
+  frame(dt,active){
+    if(!active||this.pending.length>=44)return
+    const prior=this.pose
+    this.pose=advanceLocalPose(prior,this.axes,dt,this.world,(x,z)=>this.pending.push([x,z]))
+    if(this.pose.yaw!==prior.yaw||this.pose.x!==prior.x||this.pose.z!==prior.z)this.dirty=true
+    // Small overlaps in the static archive (road/ground) must not bounce the eye.
+    this.visualY+=(this.pose.y-this.visualY)*(1-Math.exp(-Math.max(0,Math.min(.05,dt))/.06))
+  }
+  view(){return {...this.pose,y:this.visualY}}
+  packet(now){
+    if(this.flight||!this.dirty||now-this.lastSent<100)return null
+    const packet={mode:"compiled_pose_v1",zone:this.id,seq:++this.seq,path:this.pending.splice(0),yaw:this.pose.yaw,pitch:this.pose.pitch}
+    this.flight=packet;this.dirty=false;this.lastSent=now;this.sent++
+    return packet
+  }
+  reply(packet,response){
+    if(this.flight!==packet)return
+    this.flight=null
+    if(response?.seq===packet.seq&&response.accepted===true){this.acked++;return}
+    if(response?.pose){this.corrections++;this.reset(response.pose);return}
+    // Unknown result: don't guess which path the server accepted.
+    this.failed=true
+  }
+}
