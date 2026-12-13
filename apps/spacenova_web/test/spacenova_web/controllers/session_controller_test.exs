@@ -21,8 +21,9 @@ defmodule SpaceNovaWeb.SessionControllerTest do
              ) == 1
 
       assert Enum.count(LazyHTML.query(document, ".hud-auth-layout main")) == 1
-      refute html =~ "SPACENOVA / ACCOUNT"
-      refute html =~ "SpaceNova mission briefing"
+      assert Enum.count(LazyHTML.query(document, ".hud-auth-story[aria-label='SpaceNova mission briefing']")) == 1
+      refute html =~ "SUNRACER / ACCOUNT"
+      refute html =~ "SunRacer mission briefing"
     end
   end
 
