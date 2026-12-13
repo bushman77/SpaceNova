@@ -1182,6 +1182,7 @@ export class StereoSpaceView {
     if (docked) {
       const stationId = client.dockedStationId || client.stationPosition?.station_id || null
       const compiledId=compiledSurfaceId(client.stationPosition)
+      if(!compiledId && this.compiledTimingHud){this.compiledTimingHud.remove();this.compiledTimingHud=null;this.compiledTiming=null}
       const interiorKey=compiledId?stationId+"|"+compiledId:stationId
       if (interiorKey !== this.interiorStationId) {
         this.hangar.dispose()
@@ -1277,14 +1278,30 @@ export class StereoSpaceView {
         timing.frames++;timing.max=Math.max(timing.max,time-timing.prev);timing.prev=time
         if(time-timing.at>=2000){
           const playback=client.compiledPlayback
-          console.info("EQG timing",{
+          const stats={
             fps:Math.round(timing.frames*1000/(time-timing.at)),
             maxFrameMs:Math.round(timing.max),
             snapshotMs:Math.round(playback?.interval??0),
             maxSnapshotGapMs:Math.round(playback?.maxGap??0),
             triangles:this.renderer.info.render.triangles,
-            drawCalls:this.renderer.info.render.calls
-          })
+            drawCalls:this.renderer.info.render.calls,
+            samples:playback?.samples??0,
+            camera:playback?.target?"playback":"fallback",
+            transport:client.channel?.state??"unknown",
+          }
+          console.info("EQG timing",stats)
+          if(!this.compiledTimingHud){
+            const hud=document.createElement("div")
+            hud.setAttribute("role","status")
+            Object.assign(hud.style,{position:"fixed",left:"50%",top:"24%",transform:"translateX(-50%)",zIndex:"10000",background:"rgba(0,0,0,.85)",color:"#b9f5dc",font:"12px monospace",padding:"7px 10px",borderRadius:"4px",whiteSpace:"pre-line",pointerEvents:"none"})
+            document.body.append(hud)
+            this.compiledTimingHud=hud
+          }
+          this.compiledTimingHud.hidden=false
+          this.compiledTimingHud.textContent=
+            "EQG diagnostics · "+stats.camera+" · "+stats.transport+" · "+stats.samples+" samples\n"+
+            "FPS "+stats.fps+" | frame max "+stats.maxFrameMs+" ms | snapshot "+stats.snapshotMs+" ms | gap max "+stats.maxSnapshotGapMs+" ms\n"+
+            stats.triangles.toLocaleString()+" triangles | "+stats.drawCalls+" draw calls"
           timing.at=time;timing.frames=0;timing.max=0
           if(playback)playback.maxGap=0
         }
@@ -1297,6 +1314,7 @@ export class StereoSpaceView {
       this.camera.updateMatrixWorld(true)
     } else {
       applyViewFar(this.camera)
+      if(this.compiledTimingHud){this.compiledTimingHud.remove();this.compiledTimingHud=null;this.compiledTiming=null}
       this.hangar.remotePilots.dispose()
       if(this.hangar.compiledSurfaceId && this.interiorStationId!==null){this.hangar.dispose();this.interiorStationId=null}
       this.stationViewPose = null
