@@ -196,14 +196,14 @@ defmodule Core.World.StationInterior do
         next_x = x + dx / count
 
         x =
-          if room_at(next_x, z, station_id) && terrain_step?(station_id, x, z, next_x, z, door_gates),
+          if next_x != x && room_at(next_x, z, station_id) && terrain_step?(station_id, x, z, next_x, z, door_gates),
             do: next_x,
             else: x
 
         next_z = z + dz / count
 
         z =
-          if room_at(x, next_z, station_id) && terrain_step?(station_id, x, z, x, next_z, door_gates),
+          if next_z != z && room_at(x, next_z, station_id) && terrain_step?(station_id, x, z, x, next_z, door_gates),
             do: next_z,
             else: z
 
