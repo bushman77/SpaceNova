@@ -15,10 +15,11 @@ export function flightGamepadInput(sample) {
 }
 
 // Gilrs stick Y is positive upwards. The server accepts signed analog walking axes.
-export function stationGamepadInput(sample) {
+export function stationGamepadInput(sample, layout = "standard") {
   const axis = value => Math.round(shapeAxis(value) * 100) / 100 || 0
-  return {forward: axis(sample.left_y), strafe: axis(sample.left_x),
-    turn: axis(sample.right_x), pitch: axis(sample.right_y)}
+  const swapped = layout === "swap_horizontal"
+  return {forward: axis(sample.left_y), strafe: axis(swapped ? sample.right_x : sample.left_x),
+    turn: axis(swapped ? sample.left_x : sample.right_x), pitch: axis(sample.right_y)}
 }
 
 export function dialogueGamepadInput(sample) {
@@ -34,8 +35,8 @@ export function dialogueGamepadInput(sample) {
 }
 
 export class NativeFlightGamepad {
-  constructor({controls, walking = null, dialogue = null, onInteract = () => {}, flightEnabled = () => true, read, focused = () => true, now = () => performance.now()}) {
-    Object.assign(this, {controls, walking, dialogue, onInteract, flightEnabled, read, focused, now})
+  constructor({controls, walking = null, dialogue = null, onInteract = () => {}, flightEnabled = () => true, walkingLayout = () => "standard", onSample = () => {}, read, focused = () => true, now = () => performance.now()}) {
+    Object.assign(this, {controls, walking, dialogue, onInteract, flightEnabled, walkingLayout, onSample, read, focused, now})
     this.interactHeld = false
     this.mode = null
     this.lastPoll = -Infinity
@@ -63,6 +64,7 @@ export class NativeFlightGamepad {
 
   suspend() {
     this.generation++
+    this.onSample(null)
     this.armed = false
     this.id = null
     this.fireHeld = false
@@ -97,8 +99,9 @@ export class NativeFlightGamepad {
         this.mode = mode
       }
       this.lastSample = this.now()
+      this.onSample(sample)
       const input = mode === "dialogue" ? dialogueGamepadInput(sample) :
-        mode === "walking" ? {...stationGamepadInput(sample), interact: sample.r3 === true} :
+        mode === "walking" ? {...stationGamepadInput(sample, this.walkingLayout()), interact: sample.r3 === true} :
         flightGamepadInput(sample)
       // Require neutral input after mode changes, focus loss or hotplug. A held
       // R3 that opened dialogue must be released before any menu action.
