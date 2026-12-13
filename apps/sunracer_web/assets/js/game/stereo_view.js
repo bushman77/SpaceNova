@@ -1227,10 +1227,10 @@ export class StereoSpaceView {
       const targetYaw = Number.isFinite(position?.yaw) ? position.yaw : 0
       const targetPitch = Number.isFinite(position?.pitch) ? position.pitch : 0
       if (compiledId) {
-        this.stationViewPose = client.compiledPlayback?.sample(time) || smoothCompiledPose(this.stationViewPose, {
+        this.stationViewPose = client.compiledPlayer?.id===compiledId ? client.compiledPlayer.view() : (client.compiledPlayback?.sample(time) || smoothCompiledPose(this.stationViewPose, {
           x: targetX, z: targetZ, y: Number.isFinite(position?.elevation_m)?position.elevation_m:0,
           yaw: targetYaw, pitch: targetPitch,
-        }, this.stationLastFrameAt == null ? 0 : time-this.stationLastFrameAt)
+        }, this.stationLastFrameAt == null ? 0 : time-this.stationLastFrameAt))
       } else if (!this.stationViewPose) {
         this.stationViewPose = {x: targetX, z: targetZ, yaw: targetYaw, pitch: targetPitch}
       } else {
@@ -1286,7 +1286,9 @@ export class StereoSpaceView {
             triangles:this.renderer.info.render.triangles,
             drawCalls:this.renderer.info.render.calls,
             samples:playback?.samples??0,
-            camera:playback?.target?"playback":"fallback",
+            camera:client.compiledPlayer?(client.compiledPlayer.failed?"LOCAL PAUSED":"client-led"):(playback?.target?"loading":"fallback"),
+            corrections:client.compiledPlayer?.corrections??0,
+            accepted:client.compiledPlayer?.acked??0,
             transport:client.channel?.state??"unknown",
           }
           console.info("EQG timing",stats)
@@ -1301,7 +1303,7 @@ export class StereoSpaceView {
           this.compiledTimingHud.textContent=
             "EQG diagnostics · "+stats.camera+" · "+stats.transport+" · "+stats.samples+" samples\n"+
             "FPS "+stats.fps+" | frame max "+stats.maxFrameMs+" ms | snapshot "+stats.snapshotMs+" ms | gap max "+stats.maxSnapshotGapMs+" ms\n"+
-            stats.triangles.toLocaleString()+" triangles | "+stats.drawCalls+" draw calls"
+            stats.triangles.toLocaleString()+" triangles | "+stats.drawCalls+" draw calls | "+stats.accepted+" accepted | "+stats.corrections+" corrections"
           timing.at=time;timing.frames=0;timing.max=0
           if(playback)playback.maxGap=0
         }
