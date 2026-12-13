@@ -1,18 +1,17 @@
-# SpaceNovaWeb
+# SpaceNovaWeb — Phoenix transport and presentation
 
-To start your Phoenix server:
+The `:spacenova_web` application provides the Phoenix/Bandit endpoint, public website, pilot account pages, equipment management, authenticated native JSON API and real-time multiplayer channels. It translates authorized client intentions to server-side domains and delivers world updates; it does not own the game simulation.
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server`
+Shared JavaScript/Three.js renderer sources are in `assets/js/game/`. The desktop build bundles these locally through the Tauri staging scripts. The former hosted `/play` route redirects to the desktop download page; the paired SBS browser viewer remains available at `/helmet`. The native desktop communicates through `/api/native` and authenticated game channels. The legacy verified compiled-zone HTTP route is retained for older clients and health checks.
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+From the umbrella root, follow [development setup](../../README.md), including the required local TLS certificate, then use:
 
-Ready to run in production? Please [check our deployment guides](https://hexdocs.pm/phoenix/deployment.html).
+```bash
+mix phx.server
+npm test --prefix apps/spacenova_web/assets
+mix assets.build
+```
 
-## Learn more
+Rebuild the native frontend separately after shared renderer changes: `npm run --prefix clients/tauri predev`. A successful web build alone does not update the packaged client.
 
-* Official website: https://www.phoenixframework.org/
-* Guides: https://hexdocs.pm/phoenix/overview.html
-* Docs: https://hexdocs.pm/phoenix
-* Forum: https://elixirforum.com/c/phoenix-forum
-* Source: https://github.com/phoenixframework/phoenix
+[Desktop architecture](../../clients/tauri/README.md) · [Server architecture](../../docs/architecture.md) · [Networking](../../docs/spacenova-port-4000.md)
