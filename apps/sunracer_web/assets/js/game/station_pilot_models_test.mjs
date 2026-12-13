@@ -17,11 +17,12 @@ test("poses interpolate along shortest yaw and snap across room boundaries",()=>
 test("avatar lifecycle removes departed pilots without recreating surviving models",()=>{
   const parent={},models=new StationPilotModels({},parent)
   let creates=0,removes=0
-  models.create=r=>{creates++;return {name:r.pilot_name,pose:r,phase:0,limbs:[],root:{position:{set(){}},rotation:{}}}}
+  models.create=r=>{creates++;return {name:r.pilot_name,pose:r,phase:0,limbs:[],root:{position:{set(){}},rotation:{},scale:{setScalar(value){this.value=value}}}}}
   models.remove=id=>{removes++;models.models.delete(id)}
   models.update([row],1,.1)
   models.update([{...row,x:1}],1,.1)
   assert.equal(creates,1)
+  assert.equal(models.models.get(row.player_id).root.scale.value,1)
   models.update([],1,.1)
   assert.equal(removes,1)
   assert.equal(models.models.size,0)
