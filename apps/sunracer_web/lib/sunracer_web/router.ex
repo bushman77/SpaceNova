@@ -19,6 +19,10 @@ defmodule SunracerWeb.Router do
     plug :accepts, ["json"]
   end
 
+  scope "/zone-assets", SunracerWeb do
+    get "/:digest/continental_gateway.eqg", CompiledZoneController, :show
+  end
+
   scope "/api/native", SunracerWeb do
     pipe_through :api
 
