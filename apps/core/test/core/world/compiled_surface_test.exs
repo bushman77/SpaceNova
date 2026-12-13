@@ -48,4 +48,20 @@ defmodule Core.World.CompiledSurfaceTest do
     refute CompiledSurface.valid?(2.0, 8.0)
     refute CompiledSurface.clear_step?(19.9, 8.0, 20.1, 8.0)
   end
+  test "client paths spend server-clock credit and reject stale or blocked steps" do
+    assert :ok = CompiledSurface.commission(candidate())
+    pose = %{room_id: "earth_surface", x: 0.0, z: 8.0, yaw: 0.0}
+    input = %{"zone" => CompiledSurface.id(), "seq" => 1, "path" => [[0.15, 8.0]],
+              "yaw" => 0.0, "pitch" => 0.0}
+    assert {:ok, next} = CompiledSurface.accept_path(pose, input, 1000)
+    assert next.x == 0.15
+    assert {:error, _} = CompiledSurface.accept_path(next, input, 1100)
+    assert {:error, _} =
+      CompiledSurface.accept_path(next, %{input | "seq" => 2, "path" => [[10.0, 8.0]]}, 1100)
+    assert {:error, _} =
+      CompiledSurface.accept_path(%{pose | x: 1.6}, %{input | "path" => [[1.75, 8.0]]}, 1100)
+    assert {:ok, later} =
+      CompiledSurface.accept_path(next, %{input | "seq" => 2, "path" => [[0.30, 8.0]]}, 1100)
+    assert later.x == 0.30
+  end
 end
