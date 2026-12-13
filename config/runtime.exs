@@ -1,5 +1,9 @@
 import Config
 
+# Explicit local-only compiled surface test. Never enable in production.
+config :sunracer, :compiled_surface_root,
+  if(config_env() == :dev, do: System.get_env("SPACENOVA_EQG_ASSETS"), else: nil)
+
 # Experimental scripted campaign is opt-in on the development server only.
 config :sunracer,
        :scripted_quests_enabled,
