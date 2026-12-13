@@ -818,6 +818,9 @@ body {
   outline: 2px solid #6ee7b7; outline-offset: 2px;
   background: #174d45; border-color: #6ee7b7; color: #ecfdf5;
 }
+/* The SBS WebGL panel mirrors the same real controls; preserve DOM focus and
+   layout but do not draw a flat duplicate across the two eyes. */
+[data-display-mode="sbs"] #station-npc-dialogue { opacity: 0; }
 .station-controller-hint { display: none; }
 [data-native-client="true"] .station-controller-hint { display: inline; }
 .nav-button:disabled { opacity: .35; cursor: not-allowed; }

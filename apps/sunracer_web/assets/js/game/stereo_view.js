@@ -32,6 +32,7 @@ import {stationLayout} from "./forward_refinery_art.mjs"
 import {EncounterShipVisual} from "./encounter_ship.js"
 import {SpaceEnvironmentVisual} from "./space_environment_visual.js"
 import {helmetHudLines, HMD_HUD_PAGES} from "./helmet_hud_pages.mjs"
+import {projectStationDialogue, paintStationDialogue} from "./station_dialogue_view.mjs"
 import {paintCockpitModeIcon} from "./cockpit_mode_icons.mjs"
 import {cockpitModePlacement} from "./cockpit_mode_layout.mjs"
 import {MODE_GAZE_TARGET} from "./helmet_mode_gaze.mjs"
@@ -191,6 +192,23 @@ export class StereoSpaceView {
     this.onHelmetGaze = null
     this.lastGazeArcProgress = -1
     this.addCockpit()
+    // Camera-relative binocular dialogue; the same mesh is rendered by both
+    // calibrated eye cameras (including the optional lens distortion pass).
+    const dialogueCanvas = document.createElement("canvas")
+    dialogueCanvas.width = 1024
+    dialogueCanvas.height = 960
+    this.stationDialogueCanvas = dialogueCanvas
+    const dialogueTexture = new THREE.CanvasTexture(dialogueCanvas)
+    dialogueTexture.colorSpace = THREE.SRGBColorSpace
+    this.stationDialoguePanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(1024/960, 1),
+      new THREE.MeshBasicMaterial({map:dialogueTexture, depthTest:false,
+        depthWrite:false, toneMapped:false}))
+    this.stationDialoguePanel.position.set(0, 0, -2.8)
+    this.stationDialoguePanel.renderOrder = 110
+    this.stationDialoguePanel.visible = false
+    this.camera.add(this.stationDialoguePanel)
+    this.lastStationDialogueKey = null
     this.beamGroup = new THREE.Group()
     this.scene.add(this.beamGroup)
     this.lastHudAt = -Infinity
@@ -1115,6 +1133,21 @@ export class StereoSpaceView {
     this.dockingCountdownTexture.needsUpdate = true
   }
 
+  updateStationDialoguePanel(value) {
+    const view = this.mode === "sbs" ? projectStationDialogue(value) : null
+    const panel = this.stationDialoguePanel
+    panel.visible = Boolean(view)
+    if (!view) { this.lastStationDialogueKey = null; return }
+    // Fit inside the actual per-eye viewport with margin for optical offsets.
+    const h = 2 * 2.8 * Math.tan(this.camera.fov * Math.PI / 360)
+    panel.scale.setScalar(Math.min(h * 0.78, h * this.camera.aspect * 0.78 / (1024/960)))
+    const key = JSON.stringify(view)
+    if (key === this.lastStationDialogueKey) return
+    this.lastStationDialogueKey = key
+    paintStationDialogue(this.stationDialogueCanvas.getContext("2d"), view)
+    panel.material.map.needsUpdate = true
+  }
+
   render(client, time) {
     // A private cabin uses the same WebGL renderer but its own camera.
     // No ship transforms, network state or headset camera are changed.
@@ -1273,6 +1306,7 @@ export class StereoSpaceView {
       this.updateHud(client, time)
       this.updateHelmetHudPanel(client, time)
     }
+    this.updateStationDialoguePanel(docked ? client.stationDialogueView : null)
     this.stereo.update(this.camera)
     const activeScene = docked ? this.hangarScene : this.scene
     const {width, height} = this.size

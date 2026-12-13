@@ -100,6 +100,7 @@ export class HelmetClient {
     this.stationPosition = null
     this.stationPilots = []
     this.stationAttendants = []
+    this.stationDialogueView = null
     this.stationDockingHold = null
     this.stationDockingSeconds = null
     this.screenWake = new HelmetScreenWake()
@@ -761,6 +762,7 @@ export class HelmetClient {
     this.stationPosition = null
     this.stationPilots = []
     this.stationAttendants = []
+    this.stationDialogueView = null
     this.stationDockingHold = null
     this.stationDockingSeconds = null
     this.beams = []

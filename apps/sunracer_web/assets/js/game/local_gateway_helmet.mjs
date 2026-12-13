@@ -3,6 +3,7 @@ import {gatewayPresentation} from "./local_gateway_presentation.mjs"
 import {localVisualPose} from "./local_visual_pose.mjs"
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 import {GatewayCombatReceiver} from "./gateway_combat_effects.mjs"
+import {projectStationDialogue} from "./station_dialogue_view.mjs"
 
 // Reuse the existing presentation, never its Phoenix connection.
 export class LocalGatewayHelmet extends HelmetClient {
@@ -45,6 +46,7 @@ export class LocalGatewayHelmet extends HelmetClient {
     if (this.sessionEnded) return
     this.lastFrameReceivedAt = performance.now()
     const {kind, self} = gatewayPresentation(map, view)
+    this.stationDialogueView = kind === "station" ? projectStationDialogue(view?.station_dialogue) : null
     if (kind !== "flight" && kind !== "station") {
       this.gatewayCombat.clear()
       this.beams = []

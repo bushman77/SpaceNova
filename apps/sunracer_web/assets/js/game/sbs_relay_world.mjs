@@ -3,7 +3,8 @@ import {relayRates} from "./local_visual_pose.mjs"
 import {surfaceStructureBoxes} from "./surface_structure_boxes.mjs"
 // Laptop-only, read-only projection of an already authenticated world stream.
 // Never send raw Phoenix join replies, player records, credentials, inventory,
-// currency, station dialogue or full navigation/contact data to the S21.
+// currency, raw station dialogue records or full navigation/contact data to the S21.
+// A separate bounded visual-only dialogue projection goes through gateway_view.
 const MAX_ENTITIES = 256
 const MAX_BYTES = 256 * 1024
 // This delay applies only to the laptop -> S21 LAN publisher. It does not

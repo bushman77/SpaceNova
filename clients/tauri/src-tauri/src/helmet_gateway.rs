@@ -205,7 +205,15 @@ pub(crate) fn publish_filtered_world(map: &serde_json::Value, view: Option<&serd
     if Instant::now() >= pair.expires { return Ok(()) }
     let mut latest = gateway.world.latest.lock().map_err(|_| "World state locked.")?;
     let seq = latest.as_ref().map_or(1, |frame| frame.seq.saturating_add(1));
-    let view = visual_context(view);
+    let mut view = visual_context(view);
+    // Only relay dialogue for the authenticated desktop pilot while berthed.
+    let berthed = view.get("self_id").filter(|id| !id.is_null()).is_some_and(|id| {
+        map.get("docked_pilots").and_then(serde_json::Value::as_array)
+            .is_some_and(|pilots| pilots.iter().any(|pilot| pilot == id ||
+                pilot.as_str().is_some_and(|s| id.as_u64().is_some_and(|n| s == n.to_string())) ||
+                id.as_str().is_some_and(|s| pilot.as_u64().is_some_and(|n| s == n.to_string()))))
+    });
+    if !berthed { view["station_dialogue"] = serde_json::Value::Null; }
     let body = serde_json::to_vec(&serde_json::json!({"seq":seq,"map":map,"view":view}))
         .map_err(|_| "Cannot encode gateway world.")?;
     if body.len() > MAX_WORLD_BYTES { return Err("Gateway world exceeds maximum LAN payload.".into()) }
@@ -226,7 +234,27 @@ fn visual_context(view: Option<&serde_json::Value>) -> serde_json::Value {
         view.and_then(|v| v.get("mode")).and_then(serde_json::Value::as_str) == Some("combat");
     let navigation = visual_navigation(view.and_then(|v| v.get("navigation")));
     let effects = visual_combat_effects(if combat { view.and_then(|v| v.get("combat_effects")) } else { None });
-    serde_json::json!({"self_id":self_id,"mode":if combat {"combat"} else {"standby"},"navigation":navigation,"combat_effects":effects})
+    let dialogue = visual_station_dialogue(if combat { view.and_then(|v| v.get("station_dialogue")) } else { None });
+    serde_json::json!({"self_id":self_id,"mode":if combat {"combat"} else {"standby"},"navigation":navigation,"combat_effects":effects,"station_dialogue":dialogue})
+}
+
+// Only visible text and a selection index, not NPC IDs, topic IDs, payments,
+// raw server replies, credentials, or any command that the phone can execute.
+fn visual_station_dialogue(input: Option<&serde_json::Value>) -> serde_json::Value {
+    use serde_json::{json, Value};
+    let Some(v) = input else { return Value::Null };
+    if v.get("open").and_then(Value::as_bool) != Some(true) { return Value::Null }
+    let text = |value: Option<&Value>, limit: usize| -> String {
+        value.and_then(Value::as_str).unwrap_or("").chars().take(limit).collect()
+    };
+    let options: Vec<String> = v.get("options").and_then(Value::as_array)
+        .map(|rows| rows.iter().take(64).map(|row| text(Some(row), 240)).collect())
+        .unwrap_or_default();
+    let selected = v.get("selected").and_then(Value::as_i64)
+        .filter(|n| *n >= 0 && (*n as usize) < options.len()).unwrap_or(-1);
+    json!({"open":true,"name":text(v.get("name"),96),"role":text(v.get("role"),96),
+        "message":text(v.get("message"),4000),"options":options,"selected":selected,
+        "busy":v.get("busy").and_then(Value::as_bool)==Some(true)})
 }
 
 // Visual-only laser data: bounded arrays, numeric coordinates and durations.
@@ -501,6 +529,20 @@ mod tests {
         let mut standby = input;
         standby["mode"] = json!("standby");
         assert!(visual_context(Some(&standby))["combat_effects"].is_null());
+    }
+    #[test]
+    fn visual_dialogue_is_bounded_and_read_only() {
+        let input = serde_json::json!({"self_id":"12","mode":"combat","station_dialogue":{
+            "open":true,"name":"Transit","message":"Welcome","options":["First","Second"],
+            "selected":1,"topic_id":"private","currency":42}});
+        let v = visual_context(Some(&input));
+        assert_eq!(v["station_dialogue"]["selected"], 1);
+        assert_eq!(v["station_dialogue"]["options"][1], "Second");
+        assert!(v["station_dialogue"].get("topic_id").is_none());
+        assert!(v["station_dialogue"].get("currency").is_none());
+        let mut standby = input;
+        standby["mode"] = serde_json::json!("standby");
+        assert!(visual_context(Some(&standby))["station_dialogue"].is_null());
     }
     #[test]
     fn visual_navigation_keeps_real_earth_orbital_preview() {

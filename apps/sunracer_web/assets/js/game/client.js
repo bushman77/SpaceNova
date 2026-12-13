@@ -39,6 +39,7 @@ import {NavigationComputer} from "./navigation_computer.mjs"
 import {FlightControls} from "./flight_controls.mjs"
 import {NativeFlightGamepad} from "./native_flight_gamepad.mjs"
 import {StationDialogueGamepad} from "./station_dialogue_gamepad.mjs"
+import {stationDialogueFromDom} from "./station_dialogue_view.mjs"
 import {flightInputState, FLIGHT_INPUT_LABELS} from "./flight_input_state.mjs"
 import {WorldStreamDelta} from "./world_stream_delta.mjs"
 import {BandwidthProbe, instrumentPhoenixSocket} from "./bandwidth_probe.mjs"
@@ -184,6 +185,7 @@ class SpaceClient {
       gatewayView: () => ({self_id: this.selfId,
         navigation: projectGatewayNavigation(this.navComputer?.solarNavigation),
         combat_effects: this.gatewayCombat.snapshot(this.mapId, performance.now()),
+        station_dialogue: this.stationDialogueView || null,
         mode: this.channel?.state === "joined" && this.selfId && this.navComputer?.isOpen === false ? "combat" : "standby"}),
     })
     this.docked = false
@@ -197,6 +199,8 @@ class SpaceClient {
     this.stationPilots = []
     this.stationAttendants = []
     this.stationNpcDialogOpen = false
+    this.stationDialogueView = null
+    this.lastStationDialogueKey = "null"
     this.outfittingPanel = null
     this.tradePanel = null
     this.inventoryPanel = null
@@ -2522,6 +2526,20 @@ class SpaceClient {
     this.setWidth("#hud-shield-bar", hud.shieldPercent)
   }
 
+  syncStationDialogueView() {
+    const view = stationDialogueFromDom(this.root, {
+      open: this.docked && this.stationNpcDialogOpen && !this.navComputer?.isOpen &&
+        !this.outfittingPanel?.opened && !this.tradePanel?.opened,
+      busy: this.stationNpcBusy,
+    })
+    const key = JSON.stringify(view)
+    if (key === this.lastStationDialogueKey) return
+    this.lastStationDialogueKey = key
+    this.stationDialogueView = view
+    // Dialogue and highlight changes must publish even with a stationary avatar.
+    if (this.worldStream?.map) this.sbsRelayWorld.publish(this.worldStream.map, true)
+  }
+
   showStationNpcResponse(response) {
     const name = this.root.querySelector("#station-npc-name")
     const role = this.root.querySelector("#station-npc-role")
@@ -2769,6 +2787,7 @@ class SpaceClient {
     this.publishOwnVisualPose(time)
     this.syncShipWalk()
     this.nativeFlightGamepad?.tick(time)
+    this.syncStationDialogueView()
     this.stationWalking?.frame(time)
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)
