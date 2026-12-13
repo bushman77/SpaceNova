@@ -1,5 +1,6 @@
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 import {compiledSurfaceId} from "./compiled_surface_state.mjs"
+import {CompiledPosePlayback} from "./compiled_surface_camera.mjs"
 import {terrainCompatible, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_terrain.mjs"
 import {EarthTerrainPreview} from "./earth_terrain_preview.mjs"
 import {SURFACE_VIEW_OPTIONS, readSurfaceView, saveSurfaceView} from "./surface_view_distance.mjs"
@@ -2265,6 +2266,12 @@ class SpaceClient {
     const pose = map.station_avatars?.find(
       avatar => entityKey(avatar.player_id) === this.selfId)
     this.stationPosition = this.docked && pose || null
+    const compiledId=compiledSurfaceId(this.stationPosition)
+    if(compiledId){
+      if(this.compiledPlaybackId!==compiledId){this.compiledPlayback=new CompiledPosePlayback();this.compiledPlaybackId=compiledId}
+      const p=this.stationPosition
+      this.compiledPlayback.receive({x:p.x,z:p.z,y:p.elevation_m,yaw:p.yaw,pitch:p.pitch??0},performance.now())
+    }else{this.compiledPlayback=null;this.compiledPlaybackId=null}
     if (!terrainCompatible(this.stationPosition)) this.stationWalking?.release()
     if (this.root.dataset.nativeClient === "true") {
       const anchor = this.root.querySelector("#starbase-current-room")
