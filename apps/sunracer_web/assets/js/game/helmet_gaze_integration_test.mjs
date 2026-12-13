@@ -66,11 +66,13 @@ test("the SBS viewer receives the immutable kiosk roster without station authori
   assert.doesNotMatch(helmet, /channel\.push\("station_talk"/)
 })
 
-test("desktop and SBS render the same server-owned walking pose", () => {
+test("legacy walking and SBS use replicated poses; compiled desktop walking uses the local controller", () => {
   assert.match(view, /const position = client\.stationPosition/)
-  // The viewport now interpolates the server-owned walking pose instead of
-  // snapping straight to the latest 100-ms network snapshot.
-  assert.match(view, /this\.camera\.position\.set\(this\.stationViewPose\.x, 2\.6, this\.stationViewPose\.z\)/)
+  assert.match(view, /const eyeY = surface && this\.hangar\.ai3dGatewayActive \? SURFACE_FLOOR_Y \+ SURFACE_EYE_HEIGHT : 2\.6/)
+  assert.match(view, /this\.camera\.position\.set\(this\.stationViewPose\.x, eyeY, this\.stationViewPose\.z\)/)
+  assert.match(view, /client\.compiledPlayer\?\.id===compiledId \? client\.compiledPlayer\.view\(\) : \(client\.compiledPlayback\?\.sample\(time\) \|\| smoothCompiledPose/)
+  assert.match(view, /this\.camera\.position\.y = this\.stationViewPose\.y\+SURFACE_EYE_HEIGHT/)
+  assert.doesNotMatch(helmet, /new CompiledPlayer\(/)
   assert.match(view, /this\.camera\.rotation\.set\(this\.stationViewPose\.pitch, -this\.stationViewPose\.yaw, 0, "YXZ"\)/)
   assert.match(view, /this\.stationViewPose\.x \+= \(targetX - this\.stationViewPose\.x\) \* blend/)
   assert.match(view, /this\.camera\.quaternion\.multiply\(this\.helmetHeadRotation\)/)
