@@ -88,7 +88,7 @@ export class StationPilotModels {
     this.models.delete(id)
   }
 
-  update(rows,selfId,dt,humanScale=false) {
+  update(rows,selfId,dt,humanScale=false,compiled=false) {
     const active=new Set()
     for(const row of stationPilotRows(rows,selfId)){
       const id=row.player_id;active.add(id)
@@ -96,7 +96,7 @@ export class StationPilotModels {
       if(model&&model.name!==row.pilot_name){this.remove(id);model=null}
       if(!model){model=this.create(row);this.models.set(id,model)}
       const prior=model.pose
-      model.pose=blendStationPilot(prior,row,dt)
+      model.pose=compiled?{...row}:blendStationPilot(prior,row,dt)
       const moved=Math.hypot(model.pose.x-prior.x,model.pose.z-prior.z)
       const walking=prior.room_id===row.room_id&&moved>.005&&moved<8
       if(walking)model.phase+=dt*9
@@ -105,11 +105,11 @@ export class StationPilotModels {
         leg.rotation.x=swing;arm.rotation.x=-swing*.7
       }
       const elevation = model.pose.room_id === "earth_surface" ?
-        terrainHeight(model.pose.x, model.pose.z) : 0
+        (compiled ? (Number.isFinite(row.elevation_m)?row.elevation_m:0) : terrainHeight(model.pose.x, model.pose.z)) : 0
       const human = humanScale && model.pose.room_id === "earth_surface"
       const scale = human ? PILOT_SCALE : 1
       model.root.scale.setScalar(scale)
-      const y = human ? elevation+SURFACE_FLOOR_Y-PILOT_MIN*scale : elevation
+      const y = human ? elevation+(compiled?0:SURFACE_FLOOR_Y)-PILOT_MIN*scale : elevation
       model.root.position.set(model.pose.x,y,model.pose.z)
       model.root.rotation.y=-model.pose.yaw
     }
