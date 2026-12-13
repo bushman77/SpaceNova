@@ -42,3 +42,24 @@ test("optional windows toggle without changing original controllers and reset on
   assert.equal(root.dataset.groundMap,"false")
   assert.equal(root.dataset.groundDiagnostics,"false")
 })
+
+test("walking layout persists independently of ground HUD visibility",()=>{
+  const root=element(), stored=new Map()
+  root.ownerDocument={createElement:element,defaultView:{localStorage:{
+    getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)
+  }}}
+  const hud=new GroundHud(root)
+  let changes=0;hud.onLayoutChange=()=>changes++
+  assert.equal(hud.walkingLayout,"standard")
+  hud.sync(true,pose,"3d")
+  hud.controllerButton.click()
+  assert.equal(hud.controllerPanel.hidden,false)
+  hud.layoutButton.click()
+  assert.equal(hud.walkingLayout,"swap_horizontal")
+  assert.equal(changes,1)
+  hud.showStickSample({connected:true,left_x:1,right_x:0})
+  assert.match(hud.stickReadout.textContent,/Left X 1.00/)
+  hud.sync(false,null,"3d")
+  assert.equal(hud.controllerPanel.hidden,true)
+  assert.equal(new GroundHud(root).walkingLayout,"swap_horizontal")
+})
