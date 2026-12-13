@@ -259,7 +259,7 @@ defmodule SunracerWeb.WorldChannel do
 
   def handle_in("station_walk", input, socket) when is_map(input) do
     socket =
-      if Enum.any?(["forward", "strafe", "turn"], fn key ->
+      if (input["mode"] == "compiled_pose_v1" and is_list(input["path"]) and input["path"] != []) or Enum.any?(["forward", "strafe", "turn"], fn key ->
            is_number(input[key]) and input[key] != 0
          end),
          do: clear_station_offer(socket),
