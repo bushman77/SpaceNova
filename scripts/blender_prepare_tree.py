@@ -26,8 +26,12 @@ def material_budgets(counts, foliage, target):
     if target < 64 * len(counts):
         raise ValueError("Target too small for material-preserving decimation")
     budgets = {i: min(n, 64) for i, n in counts.items()}
-    remaining = min(target, sum(counts.values())) - sum(budgets.values())
-    crown = min(remaining, max(0, int(target * .70) - sum(budgets[i] for i in foliage)))
+    available = min(target, sum(counts.values()))
+    remaining = available - sum(budgets.values())
+    # Integer ceiling guarantees at least 70% when source capacity permits,
+    # without binary floating-point truncation (5500 * .70 is 3849.999...).
+    crown_target = (7 * available + 9) // 10
+    crown = min(remaining, max(0, crown_target - sum(budgets[i] for i in foliage)))
     def distribute(keys, amount):
         # Largest unmet demand first, with deterministic slot ordering.
         while amount:
