@@ -113,7 +113,7 @@ test("docking automatically switches to walking and disarms held inputs", async 
   await pad.tick(time+=30)
   sample = {...sample,left_y:0.6,left_x:0.4,right_x:1,right_y:0.7}
   await pad.tick(time+=30)
-  assert.deepEqual(moves.at(-1), {forward:stationGamepadInput(sample).forward,strafe:stationGamepadInput(sample).strafe,turn:1})
+  assert.deepEqual(moves.at(-1), {forward:stationGamepadInput(sample).forward,strafe:1,turn:stationGamepadInput(sample).turn})
   assert.equal(pad.isFiring(),false)
   walking.frame(time)
   walking.frame(time+=40)
@@ -171,10 +171,15 @@ test("dialogue maps Gilrs upward stick and D-pad to previous choice", () => {
 })
 
 test("on-foot layout independently maps physical stick axes and preserves flight",()=>{
-  assert.deepEqual(stationGamepadInput({left_x:1}),{forward:0,strafe:1,turn:0,pitch:0})
-  assert.deepEqual(stationGamepadInput({right_x:1}),{forward:0,strafe:0,turn:1,pitch:0})
+  assert.deepEqual(stationGamepadInput({left_x:1}),{forward:0,strafe:0,turn:1,pitch:0})
+  assert.deepEqual(stationGamepadInput({right_x:1}),{forward:0,strafe:1,turn:0,pitch:0})
   assert.deepEqual(stationGamepadInput({left_y:1,right_y:-1}),{forward:1,strafe:0,turn:0,pitch:-1})
-  assert.deepEqual(stationGamepadInput({left_x:1,right_y:-1},"swap_horizontal"),{forward:0,strafe:0,turn:1,pitch:-1})
-  assert.deepEqual(stationGamepadInput({right_x:1,left_y:1},"swap_horizontal"),{forward:1,strafe:1,turn:0,pitch:0})
+  assert.deepEqual(stationGamepadInput({left_x:1,right_y:-1},"right_turn"),{forward:0,strafe:1,turn:0,pitch:-1})
+  assert.deepEqual(stationGamepadInput({right_x:1,left_y:1},"right_turn"),{forward:1,strafe:0,turn:1,pitch:0})
   assert.equal(flightGamepadInput({left_x:1,right_x:-1}).yaw,1)
+})
+
+test("preferred horizontal axes never cross-couple turn and strafe",()=>{
+  assert.deepEqual(stationGamepadInput({left_x:-1}),{forward:0,strafe:0,turn:-1,pitch:0})
+  assert.deepEqual(stationGamepadInput({right_x:-1}),{forward:0,strafe:-1,turn:0,pitch:0})
 })
