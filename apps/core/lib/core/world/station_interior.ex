@@ -179,6 +179,14 @@ defmodule Core.World.StationInterior do
     dx = :math.sin(yaw) * forward + :math.cos(yaw) * strafe
     dz = -:math.cos(yaw) * forward + :math.sin(yaw) * strafe
 
+    if station_id == "sol:surface:earth:arrival_site" and Core.World.CompiledSurface.active?() and dx == 0.0 and dz == 0.0 do
+      %{pose | yaw: yaw}
+    else
+      move(pose, dx, dz, yaw, station_id, door_gates)
+    end
+  end
+
+  defp move(pose, dx, dz, yaw, station_id, door_gates) do
     # 0.35-unit swept subdivisions prevent jumping through thin walls and
     # preserve predictable collision when diagonal walking into corners.
     count = max(1, ceil(max(abs(dx), abs(dz)) / 0.35))
