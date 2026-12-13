@@ -1,5 +1,6 @@
 import {PILOT_SCALE,PILOT_MIN,SURFACE_FLOOR_Y} from "./surface_character_scale.mjs"
 import {terrainHeight} from "./earth_terrain.mjs"
+import {smoothCompiledPose} from "./compiled_surface_camera.mjs"
 
 // Display-only avatars. Server owns pose, room topology and docking.
 export function stationPilotRows(rows, selfId) {
@@ -96,7 +97,12 @@ export class StationPilotModels {
       if(model&&model.name!==row.pilot_name){this.remove(id);model=null}
       if(!model){model=this.create(row);this.models.set(id,model)}
       const prior=model.pose
-      model.pose=compiled?{...row}:blendStationPilot(prior,row,dt)
+      if(compiled){
+        const target={x:row.x,z:row.z,y:Number.isFinite(row.elevation_m)?row.elevation_m:0,yaw:row.yaw,pitch:0}
+        const previous=prior.room_id===row.room_id?{x:prior.x,z:prior.z,y:prior.elevation_m,yaw:prior.yaw,pitch:0}:null
+        const smooth=smoothCompiledPose(previous,target,dt*1000)
+        model.pose={...row,x:smooth.x,z:smooth.z,yaw:smooth.yaw,elevation_m:smooth.y}
+      }else model.pose=blendStationPilot(prior,row,dt)
       const moved=Math.hypot(model.pose.x-prior.x,model.pose.z-prior.z)
       const walking=prior.room_id===row.room_id&&moved>.005&&moved<8
       if(walking)model.phase+=dt*9
@@ -105,7 +111,7 @@ export class StationPilotModels {
         leg.rotation.x=swing;arm.rotation.x=-swing*.7
       }
       const elevation = model.pose.room_id === "earth_surface" ?
-        (compiled ? (Number.isFinite(row.elevation_m)?row.elevation_m:0) : terrainHeight(model.pose.x, model.pose.z)) : 0
+        (compiled ? (Number.isFinite(model.pose.elevation_m)?model.pose.elevation_m:0) : terrainHeight(model.pose.x, model.pose.z)) : 0
       const human = humanScale && model.pose.room_id === "earth_surface"
       const scale = human ? PILOT_SCALE : 1
       model.root.scale.setScalar(scale)
