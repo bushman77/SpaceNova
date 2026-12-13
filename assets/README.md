@@ -48,3 +48,7 @@ Compiled movement uses a 4 m local index over the central 120 m commissioned foo
 This is a planned contract, not an existing storage service or final catalog schema. Do not commit proprietary archives, source rasters, credentials or private keys; confirm all contributing asset licenses permit distribution before publishing. Application/server packages remain separate from game-content releases.
 
 [Desktop client](../clients/tauri/README.md) · [Earth design](../docs/story/planets/earth/README.md) · [Historical commissioning notes](https://github.com/bushman77/SpaceNova/blob/45a84a93f530de2b6606a23468ed12ec84870618/assets/README.md)
+
+## Retired placeholder artwork
+
+The original SVG game-object sprites and their unused graphics catalog are removed. Preserve interface and navigation graphics, existing character GLBs and the galaxy image. Replacement gameplay models should be authored in AI3D Studio and delivered through the planned verified content catalog. Existing procedural 3D geometry remains a separate migration task; this cleanup does not enable Play, publish assets or alter collision/gameplay.

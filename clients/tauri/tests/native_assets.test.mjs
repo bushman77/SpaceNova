@@ -20,7 +20,7 @@ test("desktop packaging stages renderer and assets without build-time network ac
   const client = path.join(temp, "clients/tauri")
   const game = path.join(temp, "apps/spacenova_web/assets/js/game")
   const vendor = path.join(temp, "apps/spacenova_web/assets/node_modules/three")
-  const images = path.join(temp, "apps/spacenova_web/priv/static/images/game/ships")
+  const images = path.join(temp, "apps/spacenova_web/priv/static/images/game/galaxy")
   const station = path.join(temp, "apps/spacenova_web/priv/static/images/game/station")
   const landing = path.join(temp, "apps/spacenova_web/priv/static/images/landing")
   const titleCss = path.join(temp, "apps/spacenova_web/assets/css")
@@ -44,7 +44,7 @@ test("desktop packaging stages renderer and assets without build-time network ac
       "import {Group} from 'three'")
     await writeFile(path.join(vendor, "examples/jsm/utils/SkeletonUtils.js"),
       "import {Group} from 'three'")
-    await writeFile(path.join(images, "local-scout.svg"), "<svg></svg>")
+    await writeFile(path.join(images, "milky-way.webp"), "galaxy-image-fixture")
     await writeFile(path.join(station, "mara_venn.glb"), "local-blender-model")
     const destination = path.join(client, "dist/ui")
     const result = await stageClient({sourceRoot: temp, client, destination, includeNativeGame: false})
@@ -55,8 +55,8 @@ test("desktop packaging stages renderer and assets without build-time network ac
     assert.equal(await readFile(path.join(destination, "index.html"), "utf8"), "launcher")
     assert.match(await readFile(path.join(destination, "game/stereo_view.js"), "utf8"),
       /game\/vendor\/three.module.js/)
-    assert.equal(await readFile(path.join(destination, "images/game/ships/local-scout.svg"), "utf8"),
-      "<svg></svg>")
+    assert.equal(await readFile(path.join(destination, "images/game/galaxy/milky-way.webp"), "utf8"),
+      "galaxy-image-fixture")
     assert.equal(await readFile(path.join(destination, "images/game/station/mara_venn.glb"), "utf8"),
       "local-blender-model", "desktop bundles the Blender GLB without a runtime download")
     assert.match(await readFile(path.join(destination, "game/vendor/loaders/GLTFLoader.js"), "utf8"),
