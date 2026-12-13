@@ -1,4 +1,5 @@
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
+import {compiledSurfaceId} from "./compiled_surface_state.mjs"
 import {terrainCompatible, DEM_DATUM_M, DEM_ATTRIBUTION} from "./earth_terrain.mjs"
 import {EarthTerrainPreview} from "./earth_terrain_preview.mjs"
 import {SURFACE_VIEW_OPTIONS, readSurfaceView, saveSurfaceView} from "./surface_view_distance.mjs"
@@ -2272,7 +2273,7 @@ class SpaceClient {
       }
       const onSurface = this.stationPosition?.room_id === "earth_surface" &&
         this.channel?.state === "joined"
-      this.terrainPreview?.setAvailable(onSurface)
+      this.terrainPreview?.setAvailable(onSurface && !compiledSurfaceId(this.stationPosition))
       if (anchor && !this.surfaceViewControl) {
         const control = document.createElement("label")
         control.className = "mt-2 text-xs text-emerald-200"
@@ -2293,11 +2294,11 @@ class SpaceClient {
         anchor.after(control)
         this.surfaceViewControl = control
       }
-      if (this.surfaceViewControl) this.surfaceViewControl.hidden = !onSurface
+      if (this.surfaceViewControl) this.surfaceViewControl.hidden = !onSurface || Boolean(compiledSurfaceId(this.stationPosition))
     }
     const attribution = this.root.querySelector("#earth-terrain-attribution")
     if (attribution) {
-      attribution.hidden = this.stationPosition?.room_id !== "earth_surface" || !DEM_ATTRIBUTION
+      attribution.hidden = this.stationPosition?.room_id !== "earth_surface" || !DEM_ATTRIBUTION || Boolean(compiledSurfaceId(this.stationPosition))
       attribution.textContent = DEM_ATTRIBUTION || ""
     }
     const display = this.root.querySelector("#starbase-current-room")
@@ -2316,7 +2317,7 @@ class SpaceClient {
       display.textContent = "Current area: " +
         (names[this.stationPosition?.room_id] || "Main Hangar")
       if (Number.isFinite(this.stationPosition?.elevation_m)) {
-        const offset = terrainCompatible(this.stationPosition) && Number.isFinite(DEM_DATUM_M) ? DEM_DATUM_M : 0
+        const offset = !compiledSurfaceId(this.stationPosition) && terrainCompatible(this.stationPosition) && Number.isFinite(DEM_DATUM_M) ? DEM_DATUM_M : 0
         display.textContent += " · Elevation " + (this.stationPosition.elevation_m + offset).toFixed(0) +
           (offset ? " m (EGM2008, graded)" : " m (local)")
         if (!terrainCompatible(this.stationPosition)) display.textContent += " · TERRAIN MISMATCH — rebuild client and server"
