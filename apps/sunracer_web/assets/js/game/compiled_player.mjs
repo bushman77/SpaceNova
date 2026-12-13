@@ -3,6 +3,7 @@ const idle=()=>({forward:0,strafe:0,turn:0})
 export class CompiledPlayer {
   constructor(pose,world,id){
     this.world=world;this.id=id;this.seq=0;this.pending=[];this.flight=null;this.lastSent=-Infinity;this.corrections=0;this.sent=0;this.acked=0;this.axes=idle()
+    this.seq=Number.isSafeInteger(pose.compiled_seq)?pose.compiled_seq:0
     this.reset(pose)
   }
   reset(p){
@@ -36,7 +37,7 @@ export class CompiledPlayer {
     if(this.flight!==packet)return
     this.flight=null
     if(response?.seq===packet.seq&&response.accepted===true){this.acked++;return}
-    if(response?.pose){this.corrections++;this.reset(response.pose);return}
+    if(response?.pose){this.corrections++;this.seq=Math.max(this.seq,response.seq||0);this.reset(response.pose);return}
     // Unknown result: don't guess which path the server accepted.
     this.failed=true
   }
