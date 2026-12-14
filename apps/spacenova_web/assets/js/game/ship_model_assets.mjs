@@ -1,7 +1,10 @@
 import {disposeStationCharacter} from "./station_character_models.mjs"
+import {receiptLocation, parseInstallReceipt, verifyInstalledAsset} from "./ship_asset_receipt.mjs"
 
 // Visual-only allowlist. Install a preview with ai3d, then explicitly register
 // its runtime_id here. No registration means no request and the original mesh.
+// Registration alone does not display an asset: it must also match the identity
+// ai3d recorded for it. See docs/SPACECRAFT_ASSET_VERIFICATION.md.
 export const SHIP_MODEL_ASSETS = Object.freeze({
   // spacenova: "/images/game/ship/spacenova.glb",
 })
@@ -57,20 +60,78 @@ export function fitShipModel(THREE, gltf, {
   return fitted
 }
 
+// One receipt describes every asset in its directory, and an entity node is
+// created per ship, so the document is fetched once per directory per session.
+// A rejected fetch is cached too: retrying it per spawned NPC would be a
+// request storm for an asset that is not going to appear.
+const RECEIPTS = new Map()
+
+export function clearInstallReceiptCache() {
+  RECEIPTS.clear()
+}
+
+function installReceipt(receiptPath, loadReceipt) {
+  if (!RECEIPTS.has(receiptPath)) {
+    RECEIPTS.set(receiptPath, Promise.resolve()
+      .then(() => loadReceipt(receiptPath))
+      .then(parseInstallReceipt)
+      .catch(() => null))
+  }
+  return RECEIPTS.get(receiptPath)
+}
+
+async function fetchReceiptDocument(url) {
+  // A missing receipt is a refusal, not a crash: no-store keeps a cached copy
+  // from vouching for bytes that have since been reinstalled.
+  const response = await fetch(url, {cache: "no-store"})
+  if (!response.ok) return null
+  return await response.json()
+}
+
+async function fetchAssetBytes(url) {
+  const response = await fetch(url, {cache: "no-store"})
+  if (!response.ok) throw Error(`${url} returned HTTP ${response.status}`)
+  return await response.arrayBuffer()
+}
+
 // Called once when the existing entity node is created, never per frame.
-// Preserve its identity, pose, ring and selection contract. A failed or stale
-// load leaves the original node alone and releases any imported resources.
+// Preserve its identity, pose, ring and selection contract. A failed, stale or
+// unverified load leaves the original node alone and releases any imported
+// resources.
+//
+// The bytes are fetched, verified against the identity ai3d recorded for them,
+// and only then parsed. Handing the URL to the loader instead would leave
+// nothing to check, and parsing with an empty base path keeps a verified GLB
+// from pulling unverified .bin or texture files behind the check: an installed
+// spacecraft asset is a single self-contained file.
 export async function installShipVisual(THREE, node, {
-  loadGltf, isCurrent = () => true, resolveAsset = shipModelAsset,
+  loadBytes = fetchAssetBytes, parseGltf, loadReceipt = fetchReceiptDocument,
+  isCurrent = () => true, resolveAsset = shipModelAsset, warn = console.warn,
 } = {}) {
   const id = node?.userData?.modelId
   if (!Object.hasOwn(SHIP_MODEL_FITS, id)) return false
   const path = resolveAsset(id)
-  if (!path || typeof loadGltf !== "function") return false
+  if (!path || typeof loadBytes !== "function" || typeof parseGltf !== "function") return false
+  const location = receiptLocation(path)
+  if (!location) return false
   const originals = node.children.filter(child => child !== node.userData.ring)
   let gltf
   try {
-    gltf = await loadGltf(path)
+    const [bytes, assets] = await Promise.all([
+      loadBytes(path),
+      installReceipt(location.receiptPath, loadReceipt),
+    ])
+    if (!isCurrent()) return false
+    const verdict = await verifyInstalledAsset(assets, {modelId: id, filename: location.filename, bytes})
+    if (!verdict.ok) {
+      warn(`Keeping the procedural hull for ${id}: ${verdict.reason}`)
+      return false
+    }
+    if (!verdict.validated) {
+      warn(`Ship asset ${id} was installed without a runtime manifest; its validation and staleness were not confirmed.`)
+    }
+    if (!isCurrent()) return false
+    gltf = await parseGltf(bytes)
     if (!isCurrent()) {
       disposeStationCharacter(gltf?.scene)
       return false
@@ -82,8 +143,9 @@ export async function installShipVisual(THREE, node, {
       disposeStationCharacter(child)
     }
     return true
-  } catch {
+  } catch (error) {
     disposeStationCharacter(gltf?.scene)
+    warn(`Keeping the procedural hull for ${id}: ${error?.message || error}`)
     return false
   }
 }

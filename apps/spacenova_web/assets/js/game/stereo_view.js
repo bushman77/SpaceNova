@@ -903,7 +903,7 @@ export class StereoSpaceView {
         // The procedural hull stays visible until a registered GLB is fitted.
         // Never attach a late result to an entity that has since disappeared.
         void installShipVisual(THREE, node, {
-          loadGltf: url => new GLTFLoader().loadAsync(url),
+          parseGltf: bytes => new GLTFLoader().parseAsync(bytes, ""),
           isCurrent: () => this.nodes.get(entity.id) === node,
         })
       }

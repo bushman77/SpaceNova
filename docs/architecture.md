@@ -64,6 +64,10 @@ The first zone is Continental Gateway (SOL/Earth, revision 0001). See [compiled 
 
 The current published-content gate always reports waiting because no source/catalog has been configured. This deliberately blocks launcher Play and direct game activation. It must be replaced by real validated readiness after AI3D publishing/retrieval is proven. Do not equate an existing local file or a successful software update with content readiness.
 
+### Spacecraft asset lifecycle
+
+Spacecraft visuals follow a separate, smaller chain from compiled zones. `ai3d install-ship` enforces the runtime manifest beside a validated Studio preview, copies the GLB into the checkout, and records that asset's identity - runtime ID, SHA-256, byte length, manifest revision and whether validation was confirmed - in `.ai3d-install.json` beside it. The renderer fetches the asset as bytes, verifies them against that receipt, and parses only on a match; a registered model whose bytes do not match what AI3D recorded keeps its procedural hull and reports why. Registration in `SHIP_MODEL_ASSETS` is necessary but not sufficient, and an installed asset is a single self-contained GLB so that nothing is fetched after the check. See [spacecraft asset verification](SPACECRAFT_ASSET_VERIFICATION.md). Studio does not yet persist the runtime manifest, so validation is currently reported as unconfirmed rather than enforced.
+
 ## Networking, packaging and release boundaries
 
 The established production deployment uses OVHcloud, Caddy public HTTPS on 443, Phoenix on private loopback port 4000 and PostgreSQL. Development uses loopback HTTP 4000 for the client and a separate trusted LAN HTTPS listener on 4443 for the headset. See [networking](spacenova-port-4000.md) and [headset certificates](helmet-local-https.md).
