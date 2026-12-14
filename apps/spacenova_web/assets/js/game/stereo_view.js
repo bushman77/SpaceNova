@@ -22,6 +22,8 @@ import {createDartModel, dartHeadingRotation} from "./dart_model.mjs"
 import {createScowModel} from "./scow_model.mjs"
 import {createSpaceNovaModel} from "./spacenova_model.mjs"
 import {npcVisualClass} from "./ship_model_selection.mjs"
+import {installShipVisual} from "./ship_model_assets.mjs"
+import {disposeStationCharacter} from "./station_character_models.mjs"
 import {PlanetaryBody} from "./planetary_body.js"
 import {SpaceBaseVisual} from "./space_base_visual.js"
 import {AmbientRefineryTraffic} from "./ambient_refinery_traffic.mjs"
@@ -110,12 +112,8 @@ function modeIconTexture(mode, selected = false, pending = false) {
 }
 
 function disposeMesh(root) {
-  root.traverse(child => {
-    child.geometry?.dispose()
-    if (child.material) {
-      for (const m of (Array.isArray(child.material) ? child.material : [child.material])) m.dispose()
-    }
-  })
+  // Imported ships may own textures as well as geometries and materials.
+  disposeStationCharacter(root)
 }
 
 // Weapon crosshair geometry is sized for 5 units; scaling by distance/5
@@ -902,6 +900,12 @@ export class StereoSpaceView {
         node.userData.shipClass = entity.shipClass || null
         this.scene.add(node)
         this.nodes.set(entity.id, node)
+        // The procedural hull stays visible until a registered GLB is fitted.
+        // Never attach a late result to an entity that has since disappeared.
+        void installShipVisual(THREE, node, {
+          loadGltf: url => new GLTFLoader().loadAsync(url),
+          isCurrent: () => this.nodes.get(entity.id) === node,
+        })
       }
       const pos = toScene(entity.render)
       // Match rendered NPC centre to the server's XYZ collision sphere.
