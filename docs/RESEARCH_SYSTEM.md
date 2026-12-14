@@ -1,0 +1,146 @@
+# Research system
+
+Status: **graph engine and visibility implemented and tested; catalog content,
+persistence and the research lifecycle are not.** The shipped technology
+catalog is empty on purpose. Nothing can be researched yet.
+
+## Why the catalog is empty
+
+`Core.Technology.Catalog.all/0` returns `[]`. No technology identity,
+discipline assignment or prerequisite chain has been approved, and shipping the
+illustrative graph from the design documents would make it content by accident
+— the exact thing section 21 warns against when it calls those examples
+"architectural examples, not finalized system lore or approved resource names."
+
+The illustrative graph instead lives in `catalog_test.exs`, where it proves the
+engine handles cross-system convergence without pretending to be the game's
+research tree. Override the real catalog with
+`config :core, :technology_catalog, definitions`.
+
+## The graph
+
+Prerequisites are an expression, not a flat list, so that different genuine
+routes to the same knowledge can be described:
+
+```elixir
+"exotic_alloy_processing"
+{:all_of, ["precision_electronics", "advanced_energy_storage"]}
+{:any_of, ["salvaged_schematic", "prototype_validated"]}
+{:all_of, ["metallurgy_fundamentals", {:any_of, ["kiln_access", "orbital_furnace"]}]}
+```
+
+`{:all_of, []}` is a root with nothing to wait for. `{:any_of, []}` can never
+be satisfied, and the catalog rejects it rather than shipping a node no pilot
+could ever reach.
+
+Depth is a consequence of prerequisites. Nothing in a definition records a
+tier, a rank or a position on a ladder, because a new solar system is supposed
+to introduce genuinely different capabilities rather than a stronger version of
+the last system's equipment.
+
+## What validation refuses to load
+
+`validate/2` is the gate. It rejects duplicate identifiers, prerequisites
+naming technologies that do not exist, the same technology listed twice in one
+prerequisite group, self-dependencies, dependency cycles, unknown facilities,
+unknown disciplines, skill requirements above a discipline's ceiling or below
+zero, prerequisite groups that can never be satisfied, malformed expressions,
+blank identifiers, malformed or repeated unlocks, malformed evidence, and nodes
+no sequence of research could reach.
+
+Two details matter more than the list:
+
+**Cycles report identically whatever order the catalog was written in.** A
+cycle is normalized to start at its smallest identifier, so the same content
+error produces the same message in a diff rather than a different one.
+
+**Reachability is only computed once references are sound.** A missing
+prerequisite or a cycle already strands large parts of a graph, and reporting
+both would bury the cause under its consequences.
+
+Unlock identifiers are *not* checked against real recipes, because recipes do
+not exist. Pass the known set as `recipes:` and a typo in an unlock becomes a
+validation failure instead of a silent no-op. No change to this module is
+needed when the recipe catalog lands.
+
+## Visibility
+
+Six states, kept distinct because collapsing any two loses something:
+
+| State | Meaning |
+|---|---|
+| `:undiscovered` | No reason to believe it exists. **Never sent to a client.** |
+| `:opportunity` | Known to exist, prerequisites unmet. The goal to work toward. |
+| `:eligible` | Prerequisites, evidence, facility and skills all satisfied. |
+| `:in_progress` | Under research now. |
+| `:researched` | The knowledge is held, and stays held if the catalog retires it. |
+| `:manufacturable` | Researched, and the industrial system reports it is buildable. |
+
+A technology can be researched while its manufacturing requirements remain
+unavailable, which is why the last two are separate. Knowing how a reactor works
+is not having a laboratory, a supply chain and the materials.
+
+`:manufacturable` is currently unreachable in practice, by design: the
+`manufacturing` set is populated by a production system that does not exist, so
+it is empty and researching something never implies the ability to build it.
+
+### Spoiler containment
+
+`Visibility.visible/3` is the only function a transport layer should use to
+decide what to send. It drops every `:undiscovered` node server-side. Filtering
+in the client would publish the entire graph, including unexplored systems'
+research branches and any campaign content gated behind them, to anyone willing
+to open a console.
+
+A hidden technology becomes visible when the pilot holds **any one** piece of
+its evidence; satisfying all of it is the separate question `eligible?/3`
+answers. That is what lets a single recovered sample reveal that a line of
+research exists without handing over the whole branch.
+
+### Explaining a lock
+
+`blockers/3` returns every unmet requirement — which prerequisite, which
+evidence, which facility, which skill and the level actually held — so the
+interface can say what is missing instead of showing a locked node with no
+explanation. It is only meaningful for a discovered technology and must not be
+rendered for an `:undiscovered` one.
+
+## Retirement, not deletion
+
+Section 19 forbids a catalog change silently revoking knowledge a pilot already
+holds. A technology removed from the design is marked `retired: true` rather
+than deleted, so stored knowledge always resolves against a real entry.
+
+A retired technology a pilot researched still reads `:researched`. One they
+never researched reads `:undiscovered` and cannot be worked toward: a tombstone
+exists so records resolve, not so it becomes a goal.
+
+## Not implemented
+
+- **The research lifecycle.** Section 22's discover → sample → analyze →
+  prototype → validate → acquire sequence is modelled only as the `:in_progress`
+  state. Duration, interaction, collaboration and the offline policy are all
+  open decisions in section 37, and building a progression engine before they
+  are settled would prejudge them.
+- **Facilities as real machines.** `Core.Technology.Facility` names eight kinds
+  so the catalog can be validated against a closed set and a typo fails at load
+  rather than at runtime. No facility can be built, placed or powered yet, so a
+  technology requiring one can never currently be eligible. That is honest
+  rather than broken: the requirement is real and the machine is missing.
+- **Persistence.** See the changelog for what landed and when.
+
+## Tests
+
+- `apps/core/test/core/technology/catalog_test.exs` — 31 tests: the empty
+  shipped catalog, a sound cross-system graph, expression flattening,
+  satisfaction including nested routes and fail-closed malformed expressions,
+  every rejection above, order-independent cycle reporting, cascade
+  suppression, deterministic problem ordering, and lookup.
+- `apps/core/test/core/technology/visibility_test.exs` — 20 tests: knowledge
+  assembly defaulting to empty rather than absent, discovery by partial
+  evidence, each state transition, research not conferring manufacture,
+  per-discipline skill gating, retirement, spoiler containment, and blockers.
+
+Executed locally under Elixir 1.14 against the pure Core modules. The project
+targets Elixir 1.18, and `mix test`, `mix format --check-formatted` and
+`mix precommit` have not been run.
