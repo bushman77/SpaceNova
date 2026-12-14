@@ -53,6 +53,12 @@ defmodule SpaceNovaWeb.PageControllerTest do
     assert html =~ "planned game direction"
     assert html =~ "Skill trees"
     assert html =~ "Technology trees"
+    assert Enum.count(LazyHTML.query(document, "#technology-graph")) == 1
+    assert Enum.count(LazyHTML.query(document, "#research-graph-caption")) == 1
+    assert html =~ "Experimental reactor research"
+    assert html =~ "Requires precision electronics, exotic alloy processing and advanced energy storage."
+    assert html =~ "not finalized game content"
+    assert html =~ "Laboratory analysis"
     assert html =~ "no offline mining"
     assert html =~ "Repairing or manufacturing that suit requires"
     assert html =~ "Neither a space-based nor a planetary starting scenario has been finalized."

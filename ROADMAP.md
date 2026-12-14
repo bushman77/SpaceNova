@@ -1,3 +1,8 @@
+## 2026-12-14 — Interstellar technology dependency graph (design)
+
+- Record the [technology graph](docs/TECHNOLOGY_GRAPH.md), discovery lifecycle, cross-system prerequisite convergence and future catalog validation requirements. Add an illustrative graph and research lifecycle to the public game-direction page, with explicit placeholder content.
+- No global levels, no offline mining, no research granted by item ownership. Personal skills, technology knowledge and industrial facilities remain independent. Spacecraft construction remains the immediate implementation priority; research runtime, schema, content catalog and live deployment are deferred.
+
 ## 2026-12-14 — Game direction: skills, technology and planetary industry
 
 - Establish the [game design direction](docs/GAME_DIRECTION.md) and a public `/game-direction` page. No universal character levels or general XP progression; distinct skills and research dependencies; equipment benefits available to recipients without transferring repair or manufacturing knowledge. Active mining only, with player-built surface bases, refining and fabrication planned.

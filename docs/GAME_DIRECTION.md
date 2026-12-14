@@ -10,6 +10,10 @@ Status: design direction established December 14, 2026. These are planned system
 - Technological, environmental and equipment constraints should replace arbitrary global level restrictions. Specialization and trade support multiplayer cooperation.
 - Develop original SpaceNova models using AI3D. Retain the existing generative character creation pipeline; add a reusable modular character assembly alternative later.
 
+## Interstellar technology graph
+
+Research expands as players discover new solar systems, materials and phenomena. Multiple disciplines and system-specific discoveries can converge on advanced technologies through a directed dependency graph rather than a fixed tier ladder. Discoveries reveal research opportunities; sample analysis, laboratory facilities and prototype validation may be required before knowledge is unlocked. See the [technology dependency graph](TECHNOLOGY_GRAPH.md) for diagrams, illustrative branches, proposed domain boundaries and open decisions.
+
 ## Development priority and unresolved decisions
 
 Complete spacecraft construction, optimization and validated runtime integration before expanding into other asset categories. The SunRacer remains the planned complimentary ship. Whether players start in space, on a planet or at a settlement, and when they receive the ship, is not decided. Exact skill advancement rules, research mechanisms, resource depletion, land claims, death, PvP, persistence and crafting/refining offline behavior require further design. No release dates are committed.
