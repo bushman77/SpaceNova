@@ -127,7 +127,49 @@ exists so records resolve, not so it becomes a goal.
   rather than at runtime. No facility can be built, placed or powered yet, so a
   technology requiring one can never currently be eligible. That is honest
   rather than broken: the requirement is real and the machine is missing.
-- **Persistence.** See the changelog for what landed and when.
+## Persistence
+
+Three tables, not columns on `player_equipment`: competency and knowledge are
+not items, and that row is a single JSON document the ARCH-001 audit records as
+needing replacement rather than extension.
+
+| Table | Holds |
+|---|---|
+| `player_skills` | One row per pilot per discipline: `level` and `practice_events` |
+| `player_technologies` | One row per pilot per technology: `in_progress` or `researched` |
+| `player_discoveries` | One row per pilot per piece of evidence |
+
+Each has a unique index on its pilot-and-subject pair, so a duplicate event, a
+reconnect or a repeated dialogue cannot grant the same thing twice: the second
+attempt is a no-op rather than a second row. `player_technologies` carries a
+check constraint admitting only two states — in progress with no completion
+time, or researched with one that cannot precede the start.
+
+`SpaceNova.Research` has **no function that deletes acquired knowledge**, which
+is how section 19's rule is kept rather than merely stated. `complete_research/2`
+only ever advances a row that is already in progress, so a stray completion
+event cannot award a technology the pilot never began, and completing twice
+succeeds without changing anything.
+
+Stored discipline names are resolved against the catalog rather than through
+`String.to_atom`, so database content cannot create atoms and a discipline
+removed from the catalog cannot be revived by reading an old row.
+
+`knowledge/1` returns `facilities` and `manufacturing` empty, because no
+facility can be built and no production system exists. They are present so
+callers already pass a complete model and so a technology requiring a laboratory
+correctly reports as not eligible rather than quietly skipping the requirement.
+
+The `practice_events` counter records that a pilot did a discipline's work.
+Nothing consumes it. It is not experience: it is per discipline, never pooled,
+never spent and never transferable.
+
+**Not verified.** hex.pm is unreachable from the authoring environment, so the
+umbrella's dependencies could not be fetched and this layer has never been
+compiled against Ecto, never had its migration run, and has no tests. CI
+confirms it compiles under the project's Elixir with warnings as errors; that is
+not the same as working. Running the migration and exercising these functions
+against a real database is required before anything calls them.
 
 ## Tests
 
