@@ -115,6 +115,13 @@ A retired technology a pilot researched still reads `:researched`. One they
 never researched reads `:undiscovered` and cannot be worked toward: a tombstone
 exists so records resolve, not so it becomes a goal.
 
+**Open:** research already *in progress* when its technology is retired
+currently reads `:undiscovered`, so it disappears from the pilot's view and
+leaves a row nothing will complete. In-progress research is not acquired
+knowledge, so section 19 does not settle this. The choices are to surface it as
+abandoned, to complete it as a courtesy, or to cancel it explicitly. It is not
+decided here and no code depends on the current behaviour.
+
 ## Not implemented
 
 - **The research lifecycle.** Section 22's discover → sample → analyze →
@@ -184,6 +191,12 @@ before anything calls them.
   assembly defaulting to empty rather than absent, discovery by partial
   evidence, each state transition, research not conferring manufacture,
   per-discipline skill gating, retirement, spoiler containment, and blockers.
+- `apps/spacenova/test/spacenova/research_test.exs` and `skills_test.exs` — 39
+  database-backed tests covering idempotent grants, prerequisite and competency
+  gating, probe resistance, cross-pilot isolation, level clamping, practice not
+  conferring level, and the absence of any revocation path. **Written but never
+  executed**: hex.pm is unreachable from the authoring environment, so these run
+  for the first time on a machine that has the dependencies and a database.
 
 Executed locally under Elixir 1.14 against the pure Core modules. The project
 targets Elixir 1.18, and `mix test`, `mix format --check-formatted` and

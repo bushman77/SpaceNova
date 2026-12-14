@@ -139,20 +139,18 @@ defmodule SpaceNova.Research do
         {:error, :unknown_technology}
 
       {:ok, definition} ->
-        held = knowledge(user_id)
-
-        cond do
-          not Visibility.discovered?(definition, held) ->
-            {:error, :unknown_technology}
-
-          researched?(user_id, technology_id) ->
-            {:ok, :already_researched}
-
-          not Visibility.eligible?(definition, held, opts) ->
-            {:error, :not_eligible}
-
-          true ->
-            start(user_id, technology_id)
+        # Decided from the pilot's visible state, so this agrees with what the
+        # interface shows by construction. Checking discovery and eligibility
+        # separately here would let a retired technology report as ineligible
+        # while the graph reports it as undiscovered, and that difference is
+        # exactly what a probe reads to learn an identity exists.
+        case Visibility.state(definition, knowledge(user_id), opts) do
+          :undiscovered -> {:error, :unknown_technology}
+          :opportunity -> {:error, :not_eligible}
+          :in_progress -> {:ok, :already_started}
+          :researched -> {:ok, :already_researched}
+          :manufacturable -> {:ok, :already_researched}
+          :eligible -> start(user_id, technology_id)
         end
     end
   end
