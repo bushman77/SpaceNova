@@ -72,6 +72,8 @@ The root Mix version governs application/server release metadata. GitHub Actions
 
 ## Status and verification
 
-The identity migration passed the reported 1,751-test local regression suite and launcher waiting-state smoke check. That does not certify live gameplay on the migrated build, full-world traversability, Windows upgrades, or production security. Preserve existing databases, legacy compatibility keys, stable native identity and historical releases. See [migration notes](RENAME_MIGRATION.md), [release runbook](spacenova-release.md), [campaign design](story/README.md), [roadmap](../ROADMAP.md) and [changelog](../CHANGELOG.md).
+The identity migration passed the reported 1,751-test local regression suite and launcher waiting-state smoke check. That does not certify live gameplay on the migrated build, full-world traversability, Windows upgrades, or production security. Preserve existing databases, legacy compatibility keys, stable native identity and historical releases. See [migration notes](RENAME_MIGRATION.md), [release runbook](spacenova-release.md), [campaign design](story/README.md), [system audit](ARCH_001_SYSTEM_AUDIT.md), [roadmap](../ROADMAP.md) and [changelog](../CHANGELOG.md).
+
+The [ARCH-001 system audit](ARCH_001_SYSTEM_AUDIT.md) records what each gameplay system implements today against what the skill- and technology-driven direction requires, and which of those steps need a migration or an owner decision. It was read from source, not executed, and approves no design.
 
 The next milestone is AI3D publishing verification, followed by the launcher content downloader. Dependency advisories and installer upgrade validation remain release gates. No deployment is implied by the source migration.
