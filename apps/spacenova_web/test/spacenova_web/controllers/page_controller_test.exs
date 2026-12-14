@@ -59,6 +59,12 @@ defmodule SpaceNovaWeb.PageControllerTest do
     assert html =~ "Requires precision electronics, exotic alloy processing and advanced energy storage."
     assert html =~ "not finalized game content"
     assert html =~ "Laboratory analysis"
+    assert Enum.count(LazyHTML.query(document, "#quest-achievement-graph")) == 1
+    assert Enum.count(LazyHTML.query(document, "#quest-graph-caption")) == 1
+    assert html =~ "Main campaign and side quests"
+    assert html =~ "Research expeditions and contracts"
+    assert html =~ "not general XP"
+    assert html =~ "not a list of currently available quests or rewards."
     assert html =~ "no offline mining"
     assert html =~ "Repairing or manufacturing that suit requires"
     assert html =~ "Neither a space-based nor a planetary starting scenario has been finalized."

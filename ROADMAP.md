@@ -1,3 +1,8 @@
+## 2026-12-14 — Quest and achievement dependency graph (design)
+
+- Document the [quest and achievement graph](docs/QUEST_AND_ACHIEVEMENT_GRAPH.md): campaign continuity, optional side quests, research expeditions, contracts, dynamic encounters, tangible rewards and verified accomplishments without general XP. Add a spoiler-free public graph and example alternative solutions.
+- Preserve First Run, the five-act campaign and SOL chapter approval/verification gates, permanent NPCs, progress, evidence and receipts. Optional campaign participation does not currently bypass passage clearance. Starting location and alternative clearance remain open. No gameplay, schema or deployment changes; spacecraft construction remains the current priority.
+
 ## 2026-12-14 — Interstellar technology dependency graph (design)
 
 - Record the [technology graph](docs/TECHNOLOGY_GRAPH.md), discovery lifecycle, cross-system prerequisite convergence and future catalog validation requirements. Add an illustrative graph and research lifecycle to the public game-direction page, with explicit placeholder content.

@@ -14,6 +14,10 @@ Status: design direction established December 14, 2026. These are planned system
 
 Research expands as players discover new solar systems, materials and phenomena. Multiple disciplines and system-specific discoveries can converge on advanced technologies through a directed dependency graph rather than a fixed tier ladder. Discoveries reveal research opportunities; sample analysis, laboratory facilities and prototype validation may be required before knowledge is unlocked. See the [technology dependency graph](TECHNOLOGY_GRAPH.md) for diagrams, illustrative branches, proposed domain boundaries and open decisions.
 
+## Quests and achievements
+
+Preserve the existing campaign and quest contract while planning optional side quests, scientific expeditions, contracts and dynamic encounters. Quests reward tangible benefits and verified evidence rather than universal XP. Achievements record actual accomplishments without granting artificial character levels. See the [quest and achievement dependency graph](QUEST_AND_ACHIEVEMENT_GRAPH.md). Campaign participation is optional; existing travel access restrictions remain in force until separately reviewed.
+
 ## Development priority and unresolved decisions
 
 Complete spacecraft construction, optimization and validated runtime integration before expanding into other asset categories. The SunRacer remains the planned complimentary ship. Whether players start in space, on a planet or at a settlement, and when they receive the ship, is not decided. Exact skill advancement rules, research mechanisms, resource depletion, land claims, death, PvP, persistence and crafting/refining offline behavior require further design. No release dates are committed.

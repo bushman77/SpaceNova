@@ -22,6 +22,11 @@ Start with [CAMPAIGN.md](CAMPAIGN.md), the proposed five-act, 29-system narrativ
 - [PLANETARY_CIVILIZATION.md](PLANETARY_CIVILIZATION.md) — settlement authoring and planetary story integration.
 - [Earth civilization](planets/earth/README.md) — first inhabited surface design and settlement register.
 
+## Broader game direction
+
+- [Quest and achievement dependency graph](../QUEST_AND_ACHIEVEMENT_GRAPH.md) — approved design direction for optional quests, contracts, research and accomplishments; preserves the existing campaign and mission contract. Does not authorize new runtime content or modify existing chapter approvals.
+- [Interstellar technology graph](../TECHNOLOGY_GRAPH.md) — independent research and discovery prerequisites.
+
 ## Planned companion documents
 
 Other system directories are created when their narrative is developed. A proposed outline is not an implemented feature or approved canon.
