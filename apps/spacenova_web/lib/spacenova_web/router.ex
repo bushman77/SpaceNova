@@ -37,6 +37,7 @@ defmodule SpaceNovaWeb.Router do
     pipe_through :browser
 
     get "/", PageController, :home
+    get "/game-direction", PageController, :game_direction
     # Retired hosted gameplay: old links lead to desktop download information.
     get "/play", GameController, :retired
     get "/helmet", HelmetController, :show

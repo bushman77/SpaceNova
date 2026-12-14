@@ -1,6 +1,6 @@
 # SpaceNova
 
-**Space exploration · Trade · Combat · Adventure**
+**Space exploration · Survival · Industry · Adventure**
 
 SpaceNova is an online multiplayer space adventure set in a living Solar System, with a locally rendered desktop client and an authoritative Elixir/OTP game server. Explore in the Solar Atlas, pilot ships in a 3D cockpit, trade and outfit vessels, dock at stations, interact with NPCs, and progress through a developing campaign. Side-by-side (SBS) headset presentation and gamepad controls are part of the client architecture.
 
@@ -34,6 +34,8 @@ The desktop game is not a streamed browser page and is not an offline single-pla
 See [architecture and implementation boundaries](docs/architecture.md), [story bible](docs/story/README.md) and [roadmap](ROADMAP.md).
 
 ## Game content direction
+
+SpaceNova's planned direction is a connected planetary survival, exploration and industrial adventure. Read the [game design direction](docs/GAME_DIRECTION.md) and the [public vision page](https://spacenova.info/game-direction) (available after server deployment). Spacecraft construction remains the immediate priority. The planned mechanics below are not a claim of current playtest availability.
 
 AI3D Studio authors and exports worlds. SpaceNova consumes compiled assets rather than rebuilding commissioned world geometry in the client. The first compiled zone is Continental Gateway on Earth. Its static EQG rendering and authoritative collision pipeline exist; only the commissioned central walking footprint is supported, not unrestricted whole-planet movement. Legacy procedural environments remain in the code where they have not yet been replaced.
 

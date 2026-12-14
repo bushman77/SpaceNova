@@ -1,3 +1,8 @@
+## 2026-12-14 — Game direction: skills, technology and planetary industry
+
+- Establish the [game design direction](docs/GAME_DIRECTION.md) and a public `/game-direction` page. No universal character levels or general XP progression; distinct skills and research dependencies; equipment benefits available to recipients without transferring repair or manufacturing knowledge. Active mining only, with player-built surface bases, refining and fabrication planned.
+- Retain the complimentary SunRacer concept; initial spawn and ship introduction remain undecided. Finish spacecraft construction first. Keep generative NPC creation and plan modular character assembly as an alternative. No gameplay mechanics or production deployment changed by this documentation and website update.
+
 ## 2026-12-13 — SpaceNova identity audit
 
 - Removed the one-time rename utility from the active branch and updated migration notes. Retained existing browser session and remember-cookie names, old public-origin migration and old environment-variable fallbacks for compatibility; all new project names use SpaceNova.

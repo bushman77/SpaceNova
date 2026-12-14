@@ -8,6 +8,8 @@ defmodule SpaceNovaWeb.PageControllerTest do
 
     assert html =~ "SpaceNova"
     assert html =~ "Space exploration"
+    assert html =~ "YOUR SKILLS. YOUR TECHNOLOGY. YOUR FRONTIER."
+    assert Enum.count(LazyHTML.query(document, "#nova-game-direction-link[href='/game-direction']")) == 1
     assert Enum.count(LazyHTML.query(document, "#landing-page.nova-title-screen")) == 1
     assert Enum.count(LazyHTML.query(document, "#nova-title")) == 1
 
@@ -40,5 +42,21 @@ defmodule SpaceNovaWeb.PageControllerTest do
     assert Enum.count(LazyHTML.query(document, "a[href='/register/resend']")) == 1
     assert Enum.count(LazyHTML.query(document, "#nova-equipment-link")) == 0
     assert Enum.count(LazyHTML.query(document, "#nova-logout-link")) == 0
+  end
+
+  test "GET /game-direction explains planned mechanics without claiming availability", %{conn: conn} do
+    html = conn |> get(~p"/game-direction") |> html_response(200)
+    document = LazyHTML.from_document(html)
+
+    assert Enum.count(LazyHTML.query(document, "#game-direction")) == 1
+    assert Enum.count(LazyHTML.query(document, "#direction-status")) == 1
+    assert html =~ "planned game direction"
+    assert html =~ "Skill trees"
+    assert html =~ "Technology trees"
+    assert html =~ "no offline mining"
+    assert html =~ "Repairing or manufacturing that suit requires"
+    assert html =~ "Neither a space-based nor a planetary starting scenario has been finalized."
+    assert html =~ "SunRacer"
+    assert Enum.count(LazyHTML.query(document, "a[href='/']")) >= 1
   end
 end

@@ -1,0 +1,68 @@
+<main id="game-direction" class="min-h-screen bg-slate-950 px-5 py-12 text-slate-200 sm:px-8 sm:py-16">
+  <div class="mx-auto max-w-5xl">
+    <nav aria-label="Game direction navigation" class="mb-12 flex flex-wrap items-center justify-between gap-4">
+      <.link href={~p"/"} class="text-xl font-bold tracking-widest text-white">
+        SPACE<span class="text-cyan-300">NOVA</span>
+      </.link>
+      <.link href={~p"/"} class="text-sm text-cyan-200 underline underline-offset-4">
+        Back to home
+      </.link>
+    </nav>
+    <header class="mb-10 max-w-3xl">
+      <p class="mb-3 text-sm font-semibold uppercase tracking-widest text-cyan-300">Development vision · December 2026</p>
+      <h1 class="text-4xl font-bold tracking-tight text-white sm:text-5xl">Build your future among the stars.</h1>
+      <p class="mt-5 text-lg leading-relaxed text-slate-300">
+        SpaceNova is evolving into a multiplayer science-fiction adventure where exploration,
+        survival, engineering and industry are connected. Progress is defined by what you know,
+        what you can do and what you build — not by a character level.
+      </p>
+      <p id="direction-status" class="mt-6 border-l-2 border-cyan-400 pl-4 text-sm leading-relaxed text-slate-300">
+        This page describes our planned game direction, not a list of features available in the
+        current playtest. Spacecraft construction and asset validation are our immediate development priority.
+      </p>
+    </header>
+    <section aria-labelledby="progression-heading" class="mb-10 border-t border-slate-800 pt-8">
+      <h2 id="progression-heading" class="mb-5 text-2xl font-semibold text-white">Progress through knowledge, not levels</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <article class="rounded-xl border border-slate-700 bg-slate-900 p-5">
+          <h3 class="text-lg font-semibold text-cyan-200">Skill trees</h3>
+          <p class="mt-2 leading-relaxed">Develop discipline-specific competencies through relevant practice and training. Mining, engineering, piloting and combat are distinct skills, not rewards from a universal experience level.</p>
+        </article>
+        <article class="rounded-xl border border-slate-700 bg-slate-900 p-5">
+          <h3 class="text-lg font-semibold text-cyan-200">Technology trees</h3>
+          <p class="mt-2 leading-relaxed">Research technological knowledge and unlock manufacturing and repair capabilities through appropriate prerequisites. Knowledge, materials and suitable facilities all matter.</p>
+        </article>
+        <article class="rounded-xl border border-slate-700 bg-slate-900 p-5">
+          <h3 class="text-lg font-semibold text-cyan-200">Equipment without level gates</h3>
+          <p class="mt-2 leading-relaxed">A player can receive or buy an advanced environmental suit and benefit from its protection without having researched it. Repairing or manufacturing that suit requires the relevant unlocked knowledge, skills and equipment.</p>
+        </article>
+        <article class="rounded-xl border border-slate-700 bg-slate-900 p-5">
+          <h3 class="text-lg font-semibold text-cyan-200">Specialization and trade</h3>
+          <p class="mt-2 leading-relaxed">Miners, engineers, manufacturers and pilots can support one another through goods and services. Ownership transfers equipment, not the knowledge required to reproduce it.</p>
+        </article>
+      </div>
+    </section>
+    <section aria-labelledby="industry-heading" class="mb-10 border-t border-slate-800 pt-8">
+      <h2 id="industry-heading" class="mb-4 text-2xl font-semibold text-white">From planetary resources to industry</h2>
+      <p class="mb-5 leading-relaxed">Explore planetary surfaces, locate deposits, extract raw materials, transport them to a base you construct, refine them and fabricate useful equipment. Mining requires active participation: no offline mining or automatic resource rewards for time spent disconnected.</p>
+      <ol class="grid gap-3 sm:grid-cols-3">
+        <li class="rounded-lg border border-slate-700 p-4"><strong class="block text-cyan-200">01 · Survey</strong>Discover resource deposits.</li>
+        <li class="rounded-lg border border-slate-700 p-4"><strong class="block text-cyan-200">02 · Extract</strong>Actively mine with suitable tools.</li>
+        <li class="rounded-lg border border-slate-700 p-4"><strong class="block text-cyan-200">03 · Transport</strong>Carry resources to your base.</li>
+        <li class="rounded-lg border border-slate-700 p-4"><strong class="block text-cyan-200">04 · Construct</strong>Build and expand facilities.</li>
+        <li class="rounded-lg border border-slate-700 p-4"><strong class="block text-cyan-200">05 · Refine</strong>Process raw materials.</li>
+        <li class="rounded-lg border border-slate-700 p-4"><strong class="block text-cyan-200">06 · Fabricate</strong>Produce equipment and components.</li>
+      </ol>
+      <p class="mt-4 text-sm text-slate-400">Whether already-started refining or crafting jobs continue while offline is still a design decision.</p>
+    </section>
+    <section aria-labelledby="spacecraft-heading" class="mb-10 border-t border-slate-800 pt-8">
+      <h2 id="spacecraft-heading" class="mb-4 text-2xl font-semibold text-white">Your spacecraft, your frontier</h2>
+      <p class="leading-relaxed">The SunRacer remains the planned complimentary spacecraft. We are reconsidering where the player's journey begins and when the ship is introduced. Neither a space-based nor a planetary starting scenario has been finalized.</p>
+      <p class="mt-4 leading-relaxed">We are developing original spacecraft and reusable asset creation tools in AI3D Studio. Our longer-term plans include modular buildings and characters, while retaining the generative character workflow for unique assets.</p>
+    </section>
+    <footer class="border-t border-slate-800 pt-6 text-sm leading-relaxed text-slate-400">
+      <p>SpaceNova · In active development. Mechanics and implementation order may evolve as the game is tested.</p>
+      <.link href={~p"/"} class="mt-4 inline-block text-cyan-200 underline underline-offset-4">Return to the playtest homepage</.link>
+    </footer>
+  </div>
+</main>

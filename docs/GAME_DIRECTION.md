@@ -1,0 +1,19 @@
+# SpaceNova — game design direction
+
+Status: design direction established December 14, 2026. These are planned systems, not an assertion that they are implemented.
+
+## Core principles
+
+- No global character level or general XP-based progression. Skills advance independently through relevant activity and training; technology trees represent researched knowledge and prerequisites.
+- Ownership, operation, maintenance and manufacture are distinct. Receiving a manufactured suit confers its equipment benefits without granting its research. Technical repair and manufacture require the appropriate unlocked knowledge, competencies and facilities. Trading equipment does not transfer knowledge.
+- Active player mining on planetary surfaces. No offline mining or resource rewards based on time disconnected. Players extract deposits with tools, transport resources, construct bases, refine materials and fabricate equipment. Offline behavior of already-started refining/crafting remains undecided.
+- Technological, environmental and equipment constraints should replace arbitrary global level restrictions. Specialization and trade support multiplayer cooperation.
+- Develop original SpaceNova models using AI3D. Retain the existing generative character creation pipeline; add a reusable modular character assembly alternative later.
+
+## Development priority and unresolved decisions
+
+Complete spacecraft construction, optimization and validated runtime integration before expanding into other asset categories. The SunRacer remains the planned complimentary ship. Whether players start in space, on a planet or at a settlement, and when they receive the ship, is not decided. Exact skill advancement rules, research mechanisms, resource depletion, land claims, death, PvP, persistence and crafting/refining offline behavior require further design. No release dates are committed.
+
+## Player-facing communication
+
+The Phoenix homepage introduces the direction and links to the public game-direction page. The website distinguishes planned mechanics from the current playtest. Update this document and public copy as design decisions change. This change does not alter gameplay, account behavior, the launcher, or asset publication.
