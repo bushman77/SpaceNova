@@ -25,7 +25,7 @@ A paired phone renders a restricted SBS visual projection through the secure hea
 
 ### Application ownership
 
-- [Core](../apps/core/README.md): simulation ticks, world/session/map supervision, catalogues, navigation, movement, combat, NPC decisions and collision, plus the skill disciplines and the technology dependency graph with its validation and server-side visibility. Pure mechanics have no dependency on Phoenix or Ecto.
+- [Core](../apps/core/README.md): simulation ticks, world/session/map supervision, catalogues, navigation, movement, combat, NPC decisions and collision, plus the skill disciplines, the technology dependency graph with its validation and server-side visibility, and the capability model that decides what a pilot may own, use, repair or manufacture. Pure mechanics have no dependency on Phoenix or Ecto.
 - [SpaceNova](../apps/spacenova/README.md): persistent domain ownership, account/session verification records, transaction boundaries, equipment/economy, quest definitions and progress, personal competency and acquired technology knowledge, pilot-location persistence, compiled-zone loading and event integration. Its application supervisor starts the world with persistence callbacks.
 - [SpaceNovaWeb](../apps/spacenova_web/README.md): endpoint, public website, accounts, native auth API, game and helmet channels, event transport, and shared renderer code. Hosted desktop gameplay is retired.
 - [Tauri client](../clients/tauri/README.md): packaged Three.js renderer, local game HTML, native credential/network bridges, input, camera prediction, SBS presentation, signed software updates, and digest-checked world reads. No embedded game server or database.
@@ -76,7 +76,7 @@ The root Mix version governs application/server release metadata. GitHub Actions
 
 ## Status and verification
 
-The identity migration passed the reported 1,751-test local regression suite and launcher waiting-state smoke check. That does not certify live gameplay on the migrated build, full-world traversability, Windows upgrades, or production security. Preserve existing databases, legacy compatibility keys, stable native identity and historical releases. See [migration notes](RENAME_MIGRATION.md), [release runbook](spacenova-release.md), [campaign design](story/README.md), [system audit](ARCH_001_SYSTEM_AUDIT.md), [skill progression](SKILL_PROGRESSION.md), [research system](RESEARCH_SYSTEM.md), [roadmap](../ROADMAP.md) and [changelog](../CHANGELOG.md).
+The identity migration passed the reported 1,751-test local regression suite and launcher waiting-state smoke check. That does not certify live gameplay on the migrated build, full-world traversability, Windows upgrades, or production security. Preserve existing databases, legacy compatibility keys, stable native identity and historical releases. See [migration notes](RENAME_MIGRATION.md), [release runbook](spacenova-release.md), [campaign design](story/README.md), [system audit](ARCH_001_SYSTEM_AUDIT.md), [skill progression](SKILL_PROGRESSION.md), [research system](RESEARCH_SYSTEM.md), [capability model](CAPABILITY_MODEL.md), [roadmap](../ROADMAP.md) and [changelog](../CHANGELOG.md).
 
 The [ARCH-001 system audit](ARCH_001_SYSTEM_AUDIT.md) records what each gameplay system implements today against what the skill- and technology-driven direction requires, and which of those steps need a migration or an owner decision. It was read from source, not executed, and approves no design.
 
