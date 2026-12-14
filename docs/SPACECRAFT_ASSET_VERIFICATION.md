@@ -116,7 +116,24 @@ change).
   parser, an unvalidated install that renders with a warning, one receipt read
   across four spawned ships, and an entity that disappears mid-verification.
 
-Not run: `mix precommit`, `mix test`, any GUI, multiplayer or SBS check.
+### CI on commit `e078e40`
+
+All three triggered workflows passed. Two of them cover what could not be run
+locally:
+
+- **Build SpaceNova Linux server package** — `mix compile --warnings-as-errors`,
+  `mix assets.deploy` and `mix release space_mmo` all succeeded. The asset
+  deploy is the meaningful one here: it confirms the new `ship_asset_receipt.mjs`
+  import resolves and bundles under esbuild, not merely under `node --test`.
+- **Verify SOL free-flight mechanics** — `node --check` on the edited
+  `stereo_view.js`, plus its targeted `mix test` and `node --test` suites.
+- **Build SpaceNova Windows installer** — succeeded.
+
+Still not run: the full `mix test` suite, `mix format --check-formatted`, and
+therefore `mix precommit` as a whole; and any GUI, multiplayer or SBS check. No
+Elixir source was changed by this work, so Elixir formatting and the Elixir test
+suite are unaffected by it, but neither statement is a substitute for running
+them.
 
 ## Outstanding
 
