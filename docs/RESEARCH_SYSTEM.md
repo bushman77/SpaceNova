@@ -164,12 +164,14 @@ The `practice_events` counter records that a pilot did a discipline's work.
 Nothing consumes it. It is not experience: it is per discipline, never pooled,
 never spent and never transferable.
 
-**Not verified.** hex.pm is unreachable from the authoring environment, so the
-umbrella's dependencies could not be fetched and this layer has never been
-compiled against Ecto, never had its migration run, and has no tests. CI
-confirms it compiles under the project's Elixir with warnings as errors; that is
-not the same as working. Running the migration and exercising these functions
-against a real database is required before anything calls them.
+**Not verified beyond compilation.** hex.pm is unreachable from the authoring
+environment, so the umbrella's dependencies could not be fetched and this layer
+was never compiled against Ecto locally, never had its migration run, and has no
+tests. CI on commit `c47ea63` compiled it with `mix compile --warnings-as-errors`
+against the project's own Elixir and Ecto, which confirms the schemas, queries
+and contexts are valid and warning-free. Compiling is not working: running the
+migration and exercising these functions against a real database is required
+before anything calls them.
 
 ## Tests
 
