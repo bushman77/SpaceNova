@@ -175,7 +175,7 @@ defmodule SpaceNova.Research do
         where:
           technology.user_id == ^user_id and
             technology.technology_id == ^technology_id and
-            technology.status == @in_progress
+            technology.status == @in_progress and is_nil(technology.lifecycle_stage)
       )
       |> Repo.update_all(set: [status: @researched, researched_at: now, updated_at: now])
 
@@ -187,6 +187,153 @@ defmodule SpaceNova.Research do
   end
 
   def complete_research(_user_id, _technology_id), do: {:error, :invalid_request}
+
+  @doc """
+  Start a staged research trial at a commissioned, powered facility.
+  The anchor and facts must come from trusted world state. No client endpoint
+  is attached to this API. Existing legacy research calls are not redirected.
+  """
+  def start_trial(user_id, technology_id, anchor, facts, opts \\ []) do
+    catalog = Keyword.get(opts, :catalog, Catalog.all())
+
+    Repo.transaction(fn ->
+      lock_trial_account!(user_id)
+      definition = trial_definition!(technology_id, catalog)
+      held = trial_knowledge!(user_id, definition, anchor, facts)
+      revision = trial_revision(definition)
+
+      case Repo.get_by(PlayerTechnology, user_id: user_id, technology_id: technology_id) do
+        %PlayerTechnology{status: @researched} ->
+          :already_researched
+
+        %PlayerTechnology{lifecycle_stage: stage, facility_id: facility_id,
+                          definition_revision: ^revision}
+        when is_binary(stage) ->
+          if facility_id == anchor.id,
+            do: :already_started,
+            else: Repo.rollback(:different_trial_facility)
+
+        %PlayerTechnology{} ->
+          Repo.rollback(:legacy_or_changed_trial)
+
+        nil ->
+          case Visibility.state(definition, held, opts) do
+            :eligible ->
+              now = timestamp()
+
+              Repo.insert!(%PlayerTechnology{
+                user_id: user_id,
+                technology_id: technology_id,
+                status: @in_progress,
+                started_at: now,
+                lifecycle_stage: Core.Technology.Trial.initial(),
+                facility_id: anchor.id,
+                definition_revision: revision
+              })
+
+              :started
+
+            :undiscovered ->
+              Repo.rollback(:unknown_technology)
+
+            _ ->
+              Repo.rollback(:not_eligible)
+          end
+      end
+    end)
+  end
+
+  @doc """
+  Persist a verified experimental result in order. The owning world or
+  production component supplies the result and unique provenance ID; the
+  result cannot be reused across stages of the same trial. Final validation
+  and the knowledge grant are one database update.
+  """
+  def record_trial_result(user_id, technology_id, event, proof_id, anchor, facts, opts \\ [])
+
+  def record_trial_result(user_id, technology_id, event, proof_id, anchor, facts, opts)
+      when is_binary(proof_id) and byte_size(proof_id) > 0 do
+    catalog = Keyword.get(opts, :catalog, Catalog.all())
+
+    Repo.transaction(fn ->
+      lock_trial_account!(user_id)
+
+      row =
+        Repo.one(
+          from t in PlayerTechnology,
+            where: t.user_id == ^user_id and t.technology_id == ^technology_id,
+            lock: "FOR UPDATE"
+        ) || Repo.rollback(:trial_not_active)
+
+      proofs = row.trial_proofs || %{}
+      event_name = if is_atom(event), do: Atom.to_string(event), else: ""
+
+      cond do
+        proofs[event_name] == proof_id ->
+          {:already_recorded, row.lifecycle_stage}
+
+        row.status != @in_progress or not is_binary(row.lifecycle_stage) ->
+          Repo.rollback(:trial_not_active)
+
+        proof_id in Map.values(proofs) ->
+          Repo.rollback(:proof_reused)
+
+        true ->
+          definition = trial_definition!(technology_id, catalog)
+          held = trial_knowledge!(user_id, definition, anchor, facts)
+
+          unless row.facility_id == anchor.id and
+                   row.definition_revision == trial_revision(definition) and
+                   Visibility.eligible?(definition, held, opts),
+            do: Repo.rollback(:trial_requirements_changed)
+
+          case Core.Technology.Trial.advance(row.lifecycle_stage, event) do
+            {:ok, stage} ->
+              changes = %{lifecycle_stage: stage, trial_proofs: Map.put(proofs, event_name, proof_id)}
+
+              changes =
+                if stage == "acquired",
+                  do: Map.merge(changes, %{status: @researched, researched_at: timestamp()}),
+                  else: changes
+
+              row |> Ecto.Changeset.change(changes) |> Repo.update!()
+              {:advanced, stage}
+
+            {:error, reason} ->
+              Repo.rollback(reason)
+          end
+      end
+    end)
+  end
+
+  def record_trial_result(_, _, _, _, _, _, _), do: {:error, :invalid_proof}
+
+  defp trial_definition!(technology_id, catalog) do
+    case Catalog.fetch(technology_id, catalog) do
+      {:ok, %{retired: false} = definition} -> definition
+      _ -> Repo.rollback(:unknown_technology)
+    end
+  end
+
+  defp trial_knowledge!(user_id, definition, %Core.Industry.Anchor{} = anchor, facts) do
+    unless Core.Industry.Anchor.usable?(anchor, facts) and
+             (is_nil(definition.required_facility) or definition.required_facility == anchor.kind),
+      do: Repo.rollback(:facility_unavailable)
+
+    %{knowledge(user_id) | facilities: MapSet.new([anchor.kind])}
+  end
+
+  defp trial_knowledge!(_, _, _, _), do: Repo.rollback(:facility_unavailable)
+
+  defp lock_trial_account!(user_id) do
+    query = from a in SpaceNova.Accounts.PlayerAccount, where: a.id == ^user_id, lock: "FOR UPDATE"
+    Repo.one(query) || Repo.rollback(:account_unavailable)
+  end
+
+  defp trial_revision(definition) do
+    :crypto.hash(:sha256, :erlang.term_to_binary(definition, [:deterministic]))
+    |> Base.encode16(case: :lower)
+  end
 
   defp start(user_id, technology_id) do
     now = timestamp()

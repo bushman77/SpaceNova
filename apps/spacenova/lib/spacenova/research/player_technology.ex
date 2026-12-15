@@ -14,6 +14,10 @@ defmodule SpaceNova.Research.PlayerTechnology do
     field :status, :string
     field :started_at, :utc_datetime_usec
     field :researched_at, :utc_datetime_usec
+    field :lifecycle_stage, :string
+    field :facility_id, :string
+    field :definition_revision, :string
+    field :trial_proofs, :map, default: %{}
     timestamps(type: :utc_datetime_usec)
   end
 end
