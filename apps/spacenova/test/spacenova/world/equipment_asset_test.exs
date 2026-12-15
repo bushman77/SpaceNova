@@ -42,6 +42,12 @@ defmodule SpaceNova.World.EquipmentAssetTest do
     assert {:error, :invalid_equipment_address} = EquipmentAsset.load(ctx.root, "claim", "0000")
   end
 
+  test "rejects an incorrect binary chunk type even with matching checksum", ctx do
+    bytes = :binary.replace(ctx.bytes, <<"BIN", 0>>, <<"BIN", 1>>)
+    write_candidate(ctx.dir, manifest(bytes), bytes)
+    assert {:error, :invalid_or_external_glb} = load(ctx.root)
+  end
+
   test "rejects external resources even when the checksum matches", ctx do
     bytes = glb(Map.put(ctx.doc, "images", [%{"uri" => "outside.png"}]))
     write_candidate(ctx.dir, manifest(bytes), bytes)
@@ -67,7 +73,7 @@ defmodule SpaceNova.World.EquipmentAssetTest do
     bin = <<0::288>>
     total = 20 + byte_size(json) + 8 + byte_size(bin)
     <<"glTF", 2::little-32, total::little-32, byte_size(json)::little-32, "JSON",
-      json::binary, byte_size(bin)::little-32, "BIN", bin::binary>>
+      json::binary, byte_size(bin)::little-32, "BIN", 0, bin::binary>>
   end
 
   defp manifest(bytes) do

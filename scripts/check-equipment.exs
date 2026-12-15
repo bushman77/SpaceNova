@@ -17,5 +17,5 @@ case System.argv() do
     end
 
   _ ->
-    Mix.raise("Usage: mix run --no-start scripts/check-equipment.exs assets ASSET_KEY REVISION")
+    Mix.raise("Usage: MIX_ENV=test mix run --no-start scripts/check-equipment.exs assets ASSET_KEY REVISION")
 end

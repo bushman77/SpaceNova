@@ -65,7 +65,7 @@ is allowed per revision. These local candidate files are ignored by Git.
 
 From the umbrella root:
 ```sh
-mix run --no-start scripts/check-equipment.exs assets territorial-claim 0001
+MIX_ENV=test mix run --no-start scripts/check-equipment.exs assets territorial-claim 0001
 ```
 
 `SpaceNova.World.EquipmentAsset.load/3` checks the export schema, source

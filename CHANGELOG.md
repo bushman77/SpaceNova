@@ -1,3 +1,7 @@
+## 2026-12-15 — GLB equipment binary chunk correction
+
+- Correct the local candidate validator and fixtures to use the four-byte GLB BIN chunk type (`42 49 4E 00`), rather than three bytes. Document the test-environment diagnostic to avoid unrelated development HTTPS configuration. The user's real export passed manifest, byte count and hash checks before hitting the structural rejection. Regression check added; corrected real-asset verification remains pending.
+
 ## 2026-12-15 — Standalone equipment candidate loader
 
 - Add `SpaceNova.World.EquipmentAsset.load/3` and a read-only `mix run --no-start scripts/check-equipment.exs` diagnostic for manually copied equipment exports. Game asset key and exported identity remain separate. Validate candidate metadata, size/hash, GLB structure and embedded resource references; report base-colour texture metadata. Local GLB/JSON files are ignored. See [asset layout](assets/README.md#local-equipment-candidates). No renderer hookup, publication, deployment, claim ownership or launcher change. Regression tests added; Elixir/Mix unavailable in authoring environment, tests and actual local export verification pending.

@@ -141,7 +141,7 @@ defmodule SpaceNova.World.EquipmentAsset do
 
   defp valid_bin_chunk?(<<>>), do: true
 
-  defp valid_bin_chunk?(<<len::little-32, "BIN", data::binary>>),
+  defp valid_bin_chunk?(<<len::little-32, "BIN", 0, data::binary>>),
     do: len == byte_size(data) and rem(len, 4) == 0
 
   defp valid_bin_chunk?(_), do: false
