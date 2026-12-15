@@ -1,3 +1,7 @@
+## 2026-12-15 — Character equipment and backpack
+
+- Add a Dune-inspired SpaceNova paper-doll panel alongside the personal backpack, with head, body/suit, hands, legs, feet, back, shield and power pack presentation slots. Unknown occupied server slots remain visible. Worn entries are shown only in equipment slots and remain part of authoritative personal storage; selectable details expose wearability and condition. Original schematic silhouette, not an actual player model. Slot labels are provisional UI design, not new game rules. No equipping, unequipping, stat effects, multi-slot suits, gear grants or character-model changes. Regression test added; native visual verification pending.
+
 ## 2026-12-15 — MMO inventory presentation
 
 - Personal inventory defaults to a six-column visual stack grid, expanding beyond 30 cells without introducing a slot capacity rule. Separate tabs for ship cargo, loose ship gear and installed loadouts. Select a stack for authoritative condition, quantity, category and available mass/volume; preserve the surface placement preview action. Category glyphs are placeholders until item icons are authored. No drag-and-drop, transfer, equip, destroy or settlement mutation introduced. Client and server regression execution pending.

@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {PilotInventoryPanel, creditLabel, cargoRows, equipmentRows,
-  installedRows, inventoryCells, inventoryCondition} from "./pilot_inventory_panel.mjs"
+  installedRows, inventoryCells, inventoryCondition, personalBag, wearableSlots} from "./pilot_inventory_panel.mjs"
 
 const source = name => readFileSync(new URL(name, import.meta.url), "utf8")
 
@@ -84,4 +84,22 @@ test("MMO inventory keeps distinct stacks and grows beyond the visual minimum", 
     assert.match(markup,new RegExp('data-inventory-pane="'+tab+'"'))
   }
   assert.match(markup,/id="pilot-inventory-preview"/)
+})
+
+test("wearable slots reflect server equipment without duplicating it in backpack", () => {
+  const suit = {id:"suit",quantity:1,slot:"body"}
+  const ore = {id:"ore",quantity:8,slot:null}
+  const custom = {id:"utility",quantity:1,slot:"life_support"}
+  const owned = [suit,ore,custom]
+  assert.deepEqual(personalBag(owned),[ore])
+  const slots = wearableSlots(owned)
+  assert.equal(slots.find(s=>s.id==="body").item,suit)
+  assert.equal(slots.find(s=>s.id==="head").item,null)
+  assert.equal(slots.find(s=>s.id==="life_support").item,custom)
+  assert.equal(wearableSlots([]).filter(s=>s.item).length,0)
+  assert.equal(wearableSlots([{id:"unworn",quantity:1,wearable_slot:"body"}]).find(s=>s.id==="body").item,null)
+  const markup = source("../../../lib/spacenova_web/controllers/game_html/show.html.heex")
+  assert.match(markup,/id="pilot-wearable-left"/)
+  assert.match(markup,/id="pilot-wearable-right"/)
+  assert.match(markup,/class="pilot-paper-doll"/)
 })

@@ -24,6 +24,8 @@ defmodule SpaceNova.World.SurfaceEquipment do
           category: if(definition, do: Atom.to_string(definition.category), else: nil),
           mass_g: if(definition, do: definition.mass_g, else: nil),
           volume_ml: if(definition, do: definition.volume_ml, else: nil),
+          wearable_slot: if(definition && definition.requirements.slot,
+            do: Atom.to_string(definition.requirements.slot), else: nil),
           quantity: entry.quantity, condition: entry.condition, slot: entry.slot,
           previewable: is_nil(entry.slot) and entry.condition > 0 and
             match?({:ok, _}, configured_binding(entry.item_id))

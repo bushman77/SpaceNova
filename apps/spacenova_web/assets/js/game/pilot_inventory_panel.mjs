@@ -23,6 +23,34 @@ export function inventoryCells(entries, columns = 6, minimum = 30) {
 export const inventoryCondition = value =>
   Number.isInteger(value) && value >= 0 && value <= 10000 ? (value / 100).toFixed(value % 100 ? 1 : 0) + "%" : null
 
+// Presentation only. The existing catalog's "body" is a distinct slot;
+// do not infer a chest/body alias or multi-slot suit behavior.
+export const WEARABLE_SLOTS = [
+  {id:"head", label:"Head", side:"left", glyph:"◉"},
+  {id:"body", label:"Body / suit", side:"left", glyph:"⬡"},
+  {id:"hands", label:"Hands", side:"left", glyph:"✋"},
+  {id:"legs", label:"Legs", side:"left", glyph:"Ⅱ"},
+  {id:"feet", label:"Feet", side:"left", glyph:"▰"},
+  {id:"back", label:"Back", side:"right", glyph:"▣"},
+  {id:"shield", label:"Shield", side:"right", glyph:"◇"},
+  {id:"power_pack", label:"Power pack", side:"right", glyph:"ϟ"},
+]
+export function personalBag(entries = []) {
+  return entries.filter(item => item && !item.slot && Number.isInteger(item.quantity) && item.quantity > 0)
+}
+export function wearableSlots(entries = []) {
+  const worn = entries.filter(item => item && typeof item.slot === "string" &&
+    item.slot.length && Number.isInteger(item.quantity) && item.quantity > 0)
+  const slots = WEARABLE_SLOTS.map(slot => ({...slot, item: worn.find(item => item.slot === slot.id) || null}))
+  // Never hide a legitimate server-defined slot that this UI doesn't know.
+  for (const item of worn) {
+    if (!slots.some(slot => slot.id === item.slot)) {
+      slots.push({id:item.slot, label:item.slot.replaceAll("_"," "), side:"right", glyph:"◇", item})
+    }
+  }
+  return slots
+}
+
 const glyphs = {equipment:"▣", tool:"⚒", material:"◆", component:"⚙",
   consumable:"✚", laser:"ϟ", generator:"◈", cargo:"▧"}
 const glyph = category => glyphs[category] || "◇"
@@ -148,6 +176,7 @@ export class PilotInventoryPanel {
     for (const id of ["personal", "cargo", "equipment", "configs"]) {
       this.root?.querySelector("#pilot-inventory-" + id)?.replaceChildren()
     }
+    for (const side of ["left","right"]) this.root?.querySelector("#pilot-wearable-" + side)?.replaceChildren()
     this.renderDetails(null)
   }
 
@@ -178,7 +207,8 @@ export class PilotInventoryPanel {
     write("mass", item?.mass_g != null ? "Stack mass: " + (item.mass_g * item.quantity / 1000).toFixed(2) + " kg" :
       item?.total_tonnes != null ? "Stack mass: " + item.total_tonnes + " t" : "")
     write("volume", item?.volume_ml != null ? "Stack volume: " + (item.volume_ml * item.quantity / 1000).toFixed(2) + " L" : "")
-    write("slot", item?.slot ? "Equipped: " + text(item.slot).replaceAll("_", " ") : "")
+    write("slot", item?.slot ? "Equipped: " + text(item.slot).replaceAll("_", " ") :
+      item?.wearable_slot ? "Wearable slot: " + text(item.wearable_slot).replaceAll("_", " ") : "")
     const preview = this.root.querySelector("#pilot-inventory-preview")
     if (preview) preview.hidden = !(this.tab === "personal" && item?.previewable && this.onPreview)
   }
@@ -194,7 +224,8 @@ export class PilotInventoryPanel {
   renderGrid(tab) {
     const list = this.root.querySelector("#pilot-inventory-" + tab)
     if (!list) return
-    const entries = this.entriesForTab(tab)
+    const all = this.entriesForTab(tab)
+    const entries = tab === "personal" ? personalBag(all) : all
     const cells = inventoryCells(entries).map(item => {
       const li = document.createElement("li")
       li.className = "mmo-inventory-cell"
@@ -235,8 +266,43 @@ export class PilotInventoryPanel {
     if (tab === this.tab) {
       const count = this.root.querySelector("#pilot-inventory-stack-count")
       if (count) count.textContent = entries.length + (entries.length === 1 ? " stack" : " stacks")
-      this.selectItem(entries.find(item => item.id === this.selectedId) || null)
+      this.selectItem(all.find(item => item.id === this.selectedId) || null)
     }
+  }
+
+  renderWearables() {
+    const slots = wearableSlots(this.entriesForTab("personal"))
+    for (const side of ["left","right"]) {
+      const list = this.root.querySelector("#pilot-wearable-" + side)
+      if (!list) continue
+      list.replaceChildren(...slots.filter(slot => slot.side === side).map(slot => {
+        const button = document.createElement("button")
+        button.type = "button"
+        button.className = "pilot-wearable-slot"
+        button.dataset.wearableSlot = slot.id
+        button.disabled = !slot.item
+        button.title = slot.label + (slot.item ? ": " + slot.item.name : ": empty")
+        const icon = document.createElement("span")
+        icon.className = "pilot-wearable-slot-icon"
+        icon.setAttribute("aria-hidden","true")
+        icon.textContent = slot.item ? glyph(slot.item.category) : slot.glyph
+        const label = document.createElement("span")
+        label.className = "pilot-wearable-slot-label"
+        label.textContent = slot.label
+        const name = document.createElement("span")
+        name.className = "pilot-wearable-slot-name"
+        name.textContent = slot.item?.name || "Empty"
+        button.append(icon,label,name)
+        if (slot.item) {
+          button.dataset.inventoryItem = text(slot.item.id)
+          button.setAttribute("aria-pressed", String(this.tab === "personal" && slot.item.id === this.selectedId))
+          button.addEventListener("click", () => this.selectItem(slot.item))
+        }
+        return button
+      }))
+    }
+    const count = this.root.querySelector("#pilot-wearable-count")
+    if (count) count.textContent = slots.filter(slot => slot.item).length + " equipped"
   }
 
   render() {
@@ -254,6 +320,7 @@ export class PilotInventoryPanel {
       (view.cargo?.capacity_tonnes || 0) + " t")
     write("#pilot-inventory-active", "Configuration " + view.active_configuration)
 
+    this.renderWearables()
     for (const tab of ["personal", "cargo", "equipment"]) this.renderGrid(tab)
     const details = target("#pilot-inventory-details")
     if (details) details.hidden = this.tab === "configs"

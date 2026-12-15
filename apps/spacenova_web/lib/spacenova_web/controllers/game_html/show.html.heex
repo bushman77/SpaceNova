@@ -1927,8 +1927,29 @@
       <p id="pilot-inventory-message" role="status" aria-live="polite" class="mt-2 min-h-5 text-xs text-cyan-200">Requesting inventory…</p>
       <div class="mmo-inventory-body">
         <div class="min-w-0">
-          <section data-inventory-pane="personal" aria-label="Personal inventory">
-            <ul id="pilot-inventory-personal" class="mmo-inventory-grid"></ul>
+          <section data-inventory-pane="personal" aria-label="Personal inventory" class="pilot-personal-layout">
+            <section class="pilot-wearables" aria-label="Worn equipment">
+              <header class="pilot-wearables-header">
+                <h3>Character equipment</h3>
+                <span id="pilot-wearable-count">0 equipped</span>
+              </header>
+              <div class="pilot-wearables-body">
+                <div id="pilot-wearable-left" class="pilot-wearable-column"></div>
+                <div class="pilot-paper-doll" aria-hidden="true">
+                  <svg viewBox="0 0 100 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M50 7 C36 7 31 17 31 30 L33 44 41 53 41 61 25 67 16 78 8 134 4 164 15 172 24 163 32 117 33 143 29 175 30 219 26 251 22 260 43 260 47 250 50 196 53 250 57 260 78 260 74 251 70 219 71 175 67 143 68 117 76 163 85 172 96 164 92 134 84 78 75 67 59 61 59 53 67 44 69 30 C69 17 64 7 50 7Z" fill="#13283b" stroke="#52859a" stroke-width="1.5"/>
+                    <path d="M33 31 50 37 67 31 M41 53 59 53 M25 70 38 81 50 85 62 81 75 70 M33 108 50 115 67 108 M33 143 50 150 67 143 M30 175 50 182 70 175 M30 220 44 220 M56 220 70 220" stroke="#31546b" stroke-width="1.1"/>
+                    <path d="M50 86V144 M50 9V25" stroke="#396479" stroke-width="1"/>
+                  </svg>
+                  <span>Slot diagram</span>
+                </div>
+                <div id="pilot-wearable-right" class="pilot-wearable-column"></div>
+              </div>
+            </section>
+            <section class="pilot-backpack" aria-label="Backpack">
+              <h3>Backpack</h3>
+              <ul id="pilot-inventory-personal" class="mmo-inventory-grid"></ul>
+            </section>
           </section>
           <section data-inventory-pane="cargo" aria-label="Ship cargo" hidden>
             <p class="mb-2 text-xs text-slate-300">Cargo hold: <span id="pilot-inventory-capacity" class="text-emerald-300">—</span></p>

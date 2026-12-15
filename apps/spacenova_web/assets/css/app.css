@@ -2420,3 +2420,37 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 .mmo-inventory-details {min-width:0; padding:.8rem; border:1px solid #283a50; border-radius:.45rem; background:#0b1526; overflow-wrap:anywhere;}
 .mmo-inventory-detail-glyph {display:grid; place-items:center; aspect-ratio:1; max-width:4.8rem; background:#102c3e; color:#a5f3fc; font-size:2.7rem; border:1px solid #325269; border-radius:.4rem;}
 @media(max-width:620px) {.mmo-inventory-body {grid-template-columns:minmax(0,1fr)} .mmo-inventory-details {min-height:0} .mmo-inventory-detail-glyph {display:none}}
+
+/* Personal inventory: wearable paper doll plus carried items. All slot
+   bindings come from server entries; empty slots do not fabricate equipment. */
+.mmo-inventory-window:has([data-inventory-pane="personal"]:not([hidden])) {max-width:70rem}
+.mmo-inventory-body:has([data-inventory-pane="personal"]:not([hidden])) {
+  grid-template-columns:minmax(0,1fr) minmax(9rem,11rem);
+}
+.pilot-personal-layout {display:grid; grid-template-columns:minmax(15rem,.85fr) minmax(0,1fr); gap:.85rem;}
+.pilot-personal-layout[hidden] {display:none}
+.pilot-wearables {padding:.55rem; border:1px solid #283a50; border-radius:.45rem; background:radial-gradient(ellipse at 50% 45%,#132d40 0%,#0b1526 65%); min-width:0;}
+.pilot-wearables-header {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.25rem; margin-bottom:.5rem;}
+.pilot-wearables-header h3,.pilot-backpack h3 {font-size:.73rem; text-transform:uppercase; letter-spacing:.09em; color:#a5f3fc; font-weight:bold;}
+.pilot-wearables-header span {font-size:.65rem; color:#94a3b8;}
+.pilot-backpack {min-width:0}
+.pilot-backpack h3 {margin:.1rem 0 .45rem}
+.pilot-wearables-body {display:grid; grid-template-columns:minmax(0,1fr) minmax(3.25rem,.85fr) minmax(0,1fr); gap:.35rem; align-items:center;}
+.pilot-wearable-column {display:grid; gap:.35rem; min-width:0;}
+.pilot-wearable-slot {display:grid; grid-template-rows:1fr auto auto; min-width:0; min-height:3.5rem; padding:.25rem; border:1px solid #38516a; border-radius:.3rem; background:#13263a; text-align:center; cursor:pointer;}
+.pilot-wearable-slot:disabled {border-color:#263a50; background:#0b1526; cursor:default; opacity:.8;}
+.pilot-wearable-slot:not(:disabled):hover,.pilot-wearable-slot[aria-pressed="true"] {border-color:#67e8f9; background:#174257;}
+.pilot-wearable-slot:focus-visible {outline:2px solid #67e8f9; outline-offset:1px;}
+.pilot-wearable-slot-icon {color:#9cd8eb; font-size:1.1rem; line-height:1.2;}
+.pilot-wearable-slot:disabled .pilot-wearable-slot-icon {color:#57788e;}
+.pilot-wearable-slot-label {font-size:.61rem; color:#bae6fd; line-height:1.2; overflow-wrap:anywhere;}
+.pilot-wearable-slot-name {font-size:.58rem; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.pilot-paper-doll {display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0;}
+.pilot-paper-doll svg {width:100%; height:auto; max-height:18rem;}
+.pilot-paper-doll span {font-size:.52rem; text-align:center; color:#7c9bad;}
+@media(max-width:960px) {
+  .mmo-inventory-body:has([data-inventory-pane="personal"]:not([hidden])) {grid-template-columns:minmax(0,1fr)}
+  .pilot-personal-layout {grid-template-columns:minmax(14rem,.8fr) minmax(0,1fr)}
+  .mmo-inventory-body:has([data-inventory-pane="personal"]:not([hidden])) .mmo-inventory-detail-glyph {display:none}
+}
+@media(max-width:620px) {.pilot-personal-layout {grid-template-columns:minmax(0,1fr)}}
