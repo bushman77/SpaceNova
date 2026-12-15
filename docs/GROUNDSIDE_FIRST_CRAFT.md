@@ -12,21 +12,48 @@ The separate chapter `sol.groundside` precedes the original First Run (`prologue
 
 Use a small verified area of the commissioned Earth surface. No new zone, tool, machine, paid travel or land claim is required.
 
-Proposed initial content:
+### Tier 1 — Groundside Survival
 
-| Item | Acquisition |
-| --- | --- |
-| Loose stone | Hand-gathered at a validated node |
-| Plant fibre | Hand-gathered at a validated node |
-| Branch | Hand-gathered at a validated node |
-| Hand pick | Personal crafting: 2 stone + 2 fibre + 1 branch |
+The Basic Cutter supersedes the provisional hand pick. The following stable content keys are proposed for SpaceNova definitions and AI3D exports. Counts are provisional balancing targets, not an implemented economy.
 
-Names, quantities, mass/volume and stack limits are provisional. This is elementary hand-work taught by the tutorial, not advanced research or a universal XP gate.
+#### Hand-gatherable nodes
+
+| Item key | Material | World asset key | Small-node yield |
+| --- | --- | --- | ---: |
+| plant_fibre | Plant fibre | plant_fibre_clump | 2–4 |
+| scrap_metal | Scrap metal | scrap_metal_pile | 1–3 |
+| granite | Granite | loose_granite | 1–2 |
+| polymer_scrap | Polymer scrap | polymer_debris | 1–2 |
+| branch | Branch | branch_debris | 1–2 |
+| copper_wire | Copper wire | discarded_electronics | 1–2 |
+| salvaged_energy_cell | Salvaged energy cell | energy_cell_salvage | 1 |
+
+Small nodes are collectible by hand. Larger or harder deposits are tool-gated later. Each node has its own server-owned finite remaining stock; the listed range is a proposed starting stock for a small node, not a repeatable reward on every click. Exact extraction rate, depletion, regeneration, size tiers, and sharing rules remain to be balanced. Tutorial materials must have a reliable recovery source.
+
+#### Personal crafting
+
+| Output key | Output | Inputs per craft | Category / proposed wearable slot |
+| --- | --- | --- | --- |
+| basic_cutter | Basic Cutter | 3 scrap_metal, 2 plant_fibre, 1 polymer_scrap, 1 copper_wire, 1 salvaged_energy_cell | Tool / held, not wearable |
+| fibre_wraps | Fibre Wraps | 4 plant_fibre | Equipment / hands |
+| improvised_boots | Improvised Boots | 2 plant_fibre, 1 polymer_scrap | Equipment / feet |
+| scrap_vest | Scrap Vest | 5 scrap_metal, 3 plant_fibre | Equipment / body |
+| utility_sling | Utility Sling | 3 plant_fibre, 1 branch | Equipment / back |
+
+One output per craft. No bench, research gate or character-level requirement for these introductory recipes. This is deliberately simplified sci-fi salvage assembly, not a real engineering recipe. The cutter is an industrial resource tool, not a weapon. Its energy-cell input is an assembly component; operating energy, recharge, durability and extraction capability require separate design. Basic wearables are work protection, not sealed environmental suits. Granite is initially collectible and later useful for construction and mineral processing, not a required input in these five recipes. Capacity bonuses, protection effects, condition, mass, volume and stack limits remain provisional. Do not make the sling grant capacity until that rule is implemented and tested.
+
+#### First tutorial increment
 
 1. Accept the opening assignment from an authorized local contact. Learn movement and inventory.
-2. Gather basic materials by hand at nearby resource nodes.
-3. Open personal crafting, select the hand pick recipe, and craft it.
-4. Server-confirmed craft completes the first slice. The next increment teaches equipping and using the tool on harder deposits; do not enable that objective before it works.
+2. Gather the five materials required for the Basic Cutter by hand at nearby nodes.
+3. Open personal crafting, select the Basic Cutter recipe, and craft it.
+4. Server-confirmed craft completes the first slice. The next increment teaches using the cutter on harder deposits and crafting/equipping basic wearables. Do not enable those objectives before their gameplay exists.
+
+#### AI3D asset batch
+
+Generate original reusable GLB assets under the SpaceNova project, using the seven world asset keys above for gathering nodes, and the five crafted-output keys for their item models. These keys are proposed logical bindings, not published asset IDs.
+
+Prioritize plant fibre clump, scrap pile, loose granite, polymer debris, branch debris, discarded electronics, energy cell salvage and Basic Cutter. Fibre Wraps, Improvised Boots, Scrap Vest and Utility Sling follow when wearable model attachment and fitting are ready. Inventory icons may be rendered from the item models; no need to put each inventory stack into the world. Ground props require metre-scale dimensions, ground origin and interaction metadata. The cutter needs a hand-grip anchor and a separate held-item presentation; wearable meshes need a compatible character rig and attachment contract. Use the existing validated asset workflow rather than assuming industrial-placeable equipment metadata fits every category. AI3D owns visual assets; SpaceNova owns yields, inventory, recipes, eligibility and game effects. No asset generation or publishing is performed by this specification.
 
 ## Implementation and acceptance
 
