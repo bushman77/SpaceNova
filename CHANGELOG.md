@@ -1,3 +1,7 @@
+## 2026-12-15 — Local equipment placement preview
+
+- Owner reported Core placement tests passed. Add an explicit loopback browser preview of the verified local EQG and equipment GLB using Three.js and existing EQG collision index. Temporary instances, rotation, collision envelope and interaction marker; provisional local reach/ground/overlap checks. The preview stages files in a temporary directory and does not modify assets or package them in normal builds. No inventory, server placement, claim rights, live collision or launcher change. JS regression tests added; browser and new tests not executed locally. See [local equipment preview](assets/README.md#local-equipment-placement-preview).
+
 ## 2026-12-15 — Player-placeable equipment foundation
 
 - First actual equipment export validated locally by the owner. Add conservative compiled-surface placement survey, durable placed equipment records and internal atomic inventory settlement with server-approved asset binding and replay protection. No default commission or live gameplay route, renderer, ownership claim or distribution change. Provisional geometry constraints and missing integration/tests documented in [Groundside infrastructure](docs/GROUNDSIDE_INFRASTRUCTURE.md). Pure geometry tests added, not executed; database migration and transaction verification pending.

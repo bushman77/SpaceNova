@@ -36,6 +36,9 @@ export function createLocalCollision(mesh){
   function clear(x,z,nx,nz,y,ny){
     const a=Math.min(x,nx)-RADIUS,b=Math.max(x,nx)+RADIUS,c=Math.min(z,nz)-RADIUS,d=Math.max(z,nz)+RADIUS
     const low=Math.min(y,ny)+.22,high=Math.max(y,ny)+HEIGHT
+    return clearBox(a,b,c,d,low,high)
+  }
+  function clearBox(a,b,c,d,low,high){
     for(let iz=Math.floor(c/CELL);iz<=Math.floor(d/CELL);iz++){
       for(let ix=Math.floor(a/CELL);ix<=Math.floor(b/CELL);ix++){
         for(const q of cells.get(ix+","+iz)||[]){
@@ -49,7 +52,7 @@ export function createLocalCollision(mesh){
     const y=ground(x,z),ny=ground(nx,nz)
     return y!==null&&ny!==null&&Math.abs(ny-y)<=.20&&clear(x,z,nx,nz,y,ny)?ny:null
   }
-  return {ground,step}
+  return {ground,step,clearBox}
 }
 
 // Integrate each display frame using its elapsed time, never using server

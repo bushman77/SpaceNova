@@ -83,3 +83,25 @@ path or game-specific exporter is introduced. Normal builds do not include
 these files. The next integration must bind a verified revision to a
 game-owned object definition and renderer, with server-owned placement
 and collision validation.
+
+## Local equipment placement preview
+
+After the Elixir candidate check succeeds and local Continental Gateway
+revision 0001 is present, run:
+
+```sh
+python3 scripts/preview-equipment.py territorial-claim 0001
+```
+
+Open http://127.0.0.1:8765/ in a browser. Uses the existing web asset npm
+dependencies (run `npm ci --prefix apps/spacenova_web/assets` if missing).
+The loopback-only server stages verified copies in a temporary directory,
+not in the installed client or release tree. Ctrl+C removes the staging
+directory. The real EQG and textured GLB load through existing Three.js
+modules. A fixed pilot marker at the commissioned spawn (0, 8), four-metre
+reach ring, translucent model, rotate control and temporary copies exercise
+the candidate placement geometry. Green interaction ring is not a claim.
+No server connection, actual inventory settlement, persisted objects,
+territorial boundaries or gameplay admission. The preview's advisory
+checks do not substitute for authoritative placement, and terrain sampling
+has the same limited flat-area assumptions as the server foundation.
