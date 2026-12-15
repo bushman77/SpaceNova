@@ -46,7 +46,12 @@ defmodule SpaceNova.Application do
       SpaceNova.Quest.Catalog,
       {DNSCluster, query: Application.get_env(:spacenova, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: SpaceNova.PubSub},
-      {Core.World.Supervisor, world_options}
+      %{
+        id: Core.World.Supervisor,
+        start: {SpaceNova.World.EquipmentRestoration, :start_world, [world_options]},
+        type: :supervisor,
+        shutdown: :infinity
+      }
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: SpaceNova.Supervisor)

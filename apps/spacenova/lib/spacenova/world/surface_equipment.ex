@@ -6,7 +6,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
   """
   import Ecto.Query
   alias Core.Inventory.Catalog
-  alias Core.World.{CompiledSurface, EquipmentPlacement}
+  alias Core.World.{CompiledSurface, EquipmentPlacement, EquipmentCollision}
   alias SpaceNova.IndustrialInventory, as: Inventory
   alias SpaceNova.Repo
   alias SpaceNova.World.{EquipmentAsset, PlacedEquipment}
@@ -66,7 +66,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
          {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision),
          {:ok, existing} <- region_bounds(facts.region_id, facts.surface_revision),
          {:ok, pose} <- EquipmentPlacement.validate(
-           asset.manifest, proposal, facts.pilot, existing ++ facts.occupied_bounds, terrain
+           asset.manifest, proposal, facts.pilot, existing ++ facts.occupied_bounds ++ EquipmentCollision.protected_bounds(), terrain
          ) do
       {:ok, %{
         entry_id: entry.id, item_id: entry.item_id,
@@ -89,10 +89,12 @@ defmodule SpaceNova.World.SurfaceEquipment do
   end
 
   defp region_bounds(region, revision) do
-    rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region)
-    if Enum.any?(rows, &(&1.surface_revision != revision)) do
-      {:error, :placement_revision_mismatch}
-    else
+    limit = EquipmentCollision.limit()
+    rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region, limit: ^limit)
+    cond do
+      length(rows) >= limit -> {:error, :equipment_collision_capacity}
+      Enum.any?(rows, &(&1.surface_revision != revision)) -> {:error, :placement_revision_mismatch}
+      true ->
       {:ok, Enum.map(rows, fn p ->
         %{min_x: p.bounds["min_x"], max_x: p.bounds["max_x"],
           min_z: p.bounds["min_z"], max_z: p.bounds["max_z"]}

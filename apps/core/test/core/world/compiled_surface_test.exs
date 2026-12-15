@@ -64,6 +64,27 @@ defmodule Core.World.CompiledSurfaceTest do
       CompiledSurface.accept_path(next, %{input | "seq" => 2, "path" => [[0.30, 8.0]]}, 1100)
     assert later.x == 0.30
   end
+  test "restored equipment blocks movement, survives invalid replacement, and protects return" do
+    assert :ok = CompiledSurface.commission(candidate())
+    revision = CompiledSurface.id()
+    bounds = %{min_x: -3.5, max_x: -2.5, min_z: 7.5, max_z: 8.5}
+    assert :ok = CompiledSurface.restore_equipment(revision, [%{id: "terminal", bounds: bounds}])
+    refute CompiledSurface.valid?(-3.0, 8.0)
+    refute CompiledSurface.clear_step?(-2.1, 8.0, -2.25, 8.0)
+    assert CompiledSurface.clear_step?(-2.1, 8.0, -2.0, 8.0)
+
+    pose = %{room_id: "earth_surface", x: -2.1, z: 8.0, yaw: 0.0}
+    packet = %{"zone" => revision, "seq" => 1, "path" => [[-2.25, 8.0]],
+               "yaw" => 0.0, "pitch" => 0.0}
+    assert {:error, :compiled_collision_blocked} = CompiledSurface.accept_path(pose, packet, 1000)
+    assert {:error, _} = CompiledSurface.restore_equipment("wrong", [])
+    protected = %{min_x: -0.5, max_x: 0.5, min_z: 3.0, max_z: 4.0}
+    assert {:error, _} = CompiledSurface.restore_equipment(revision, [%{id: "blocked", bounds: protected}])
+    assert CompiledSurface.equipment_bounds() == %{"terminal" => bounds}
+    assert :ok = CompiledSurface.restore_equipment(revision, [])
+    assert CompiledSurface.valid?(-3.0, 8.0)
+  end
+
   test "movement credit waits are distinct from a genuine collision rejection" do
     assert :ok = CompiledSurface.commission(candidate())
     pose = %{room_id: "earth_surface", x: 0.0, z: 8.0, yaw: 0.0,

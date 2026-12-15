@@ -52,6 +52,30 @@ defmodule SpaceNova.World.EquipmentSettlementTest do
     assert quantity(ctx) == 1
   end
 
+  test "durable collision restores after clearing the compiled world", ctx do
+    proposal = %{x: 2.0, z: 8.0, yaw: 0.0}
+    assert {:ok, {:placed, placed}} = settle(ctx, proposal, "restore")
+    CompiledSurface.clear()
+    assert :ok = CompiledSurface.commission(flat_zone())
+    assert CompiledSurface.valid?(2.0, 8.0)
+    assert :ok = SpaceNova.World.EquipmentRestoration.restore()
+    assert Map.has_key?(CompiledSurface.equipment_bounds(), placed.id)
+    refute CompiledSurface.valid?(2.0, 8.0)
+    refute CompiledSurface.clear_step?(1.1, 8.0, 1.25, 8.0)
+    assert quantity(ctx) == 1
+    placed |> Ecto.Changeset.change(surface_revision: "wrong") |> Repo.update!()
+    assert {:error, {:equipment_surface_revision_mismatch, id}} =
+      SpaceNova.World.EquipmentRestoration.restore()
+    assert id == placed.id
+    refute CompiledSurface.valid?(2.0, 8.0)
+  end
+
+  test "arrival corridor cannot consume inventory", ctx do
+    proposal = %{x: 0.0, z: 5.5, yaw: 0.0}
+    assert {:error, :placement_blocked} = settle(ctx, proposal, "corridor")
+    assert quantity(ctx) == 2
+  end
+
   test "denied placement and changed asset identity cannot consume stock", ctx do
     proposal = %{x: 2.0, z: 8.0, yaw: 0.0}
     assert {:error, :placement_not_authorized} =

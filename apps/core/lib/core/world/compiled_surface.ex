@@ -4,7 +4,7 @@ defmodule Core.World.CompiledSurface do
   No legacy terrain or wall geometry is consulted while commissioned.
   Not a published zone, multi-level solver, or moving-door implementation.
   """
-  alias Core.World.CompiledLocalIndex
+  alias Core.World.{CompiledLocalIndex, EquipmentCollision}
   @key {__MODULE__, :active}
   @half 60.0
   @radius 0.30
@@ -16,7 +16,7 @@ defmodule Core.World.CompiledSurface do
 
   def commission(%{manifest: %{"region_id" => "sol:surface:earth:arrival_site",
                               "archive" => %{"sha256" => sha}}, collision: index}) do
-    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha}
+    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}}
     if valid?(candidate, 0.0, 8.0) and valid?(candidate, 0.0, 0.0) do
       :persistent_term.put(@key, candidate)
       :ok
@@ -25,6 +25,31 @@ defmodule Core.World.CompiledSurface do
     end
   end
   def commission(_), do: {:error, :invalid_compiled_surface}
+
+  @doc """
+  Install the complete restored equipment collision snapshot before map startup.
+  Failure leaves the previous immutable snapshot intact. Runtime placement
+  writers must later serialize commit and snapshot replacement in MapServer.
+  """
+  def restore_equipment(revision, rows) do
+    with %{id: ^revision} = candidate <- current(),
+         {:ok, equipment} <- EquipmentCollision.build(rows),
+         updated = Map.put(candidate, :equipment, equipment),
+         true <- valid?(updated, 0.0, 8.0) and valid?(updated, 0.0, 0.0) do
+      :persistent_term.put(@key, updated)
+      :ok
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :equipment_collision_revision_unavailable}
+    end
+  end
+
+  def equipment_bounds do
+    case current() do
+      nil -> %{}
+      candidate -> Map.get(candidate, :equipment, %{})
+    end
+  end
 
   def id, do: current().id
   def half, do: @half
@@ -66,7 +91,8 @@ defmodule Core.World.CompiledSurface do
   def valid?(x, z), do: valid?(current(), x, z)
   def valid?(candidate, x, z) do
     with {:ok, y} <- ground(candidate, x, z) do
-      clear_box?(candidate.index, x, z, x, z, y + 0.22, y + @height)
+      clear_box?(candidate.index, x, z, x, z, y + 0.22, y + @height) and
+        EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, x, z)
     else
       _ -> false
     end
@@ -77,7 +103,8 @@ defmodule Core.World.CompiledSurface do
     with {:ok, y} <- ground(candidate, x, z),
          {:ok, ny} <- ground(candidate, nx, nz),
          true <- abs(ny - y) <= 0.20 do
-      clear_box?(candidate.index, x, z, nx, nz, min(y, ny) + 0.22, max(y, ny) + @height)
+      clear_box?(candidate.index, x, z, nx, nz, min(y, ny) + 0.22, max(y, ny) + @height) and
+        EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, nx, nz)
     else
       _ -> false
     end

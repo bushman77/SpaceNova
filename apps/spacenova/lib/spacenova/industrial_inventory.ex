@@ -323,7 +323,7 @@ defmodule SpaceNova.IndustrialInventory do
              is_binary(entry_id) and is_binary(request_key) and
              byte_size(request_key) in 1..128 and is_map(proposal) and is_map(facts) do
     alias SpaceNova.World.{EquipmentAsset, PlacedEquipment}
-    alias Core.World.{CompiledSurface, EquipmentPlacement}
+    alias Core.World.{CompiledSurface, EquipmentPlacement, EquipmentCollision}
 
     Repo.transaction(fn ->
       lock_account!(user_id)
@@ -372,7 +372,9 @@ defmodule SpaceNova.IndustrialInventory do
             end
 
             region = facts.region_id
-            rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region)
+            limit = EquipmentCollision.limit()
+            rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region, limit: ^limit)
+            if length(rows) >= limit, do: Repo.rollback(:equipment_collision_capacity)
 
             # Never ignore previously placed objects when the terrain revision changes.
             if Enum.any?(rows, &(&1.surface_revision != facts.surface_revision)) do
@@ -385,7 +387,7 @@ defmodule SpaceNova.IndustrialInventory do
                   min_x: p.bounds["min_x"], max_x: p.bounds["max_x"],
                   min_z: p.bounds["min_z"], max_z: p.bounds["max_z"]
                 }
-              end) ++ facts.occupied_bounds
+              end) ++ facts.occupied_bounds ++ EquipmentCollision.protected_bounds()
 
             pose = unwrap!(EquipmentPlacement.validate(asset.manifest, proposal, facts[:pilot], existing, terrain))
 

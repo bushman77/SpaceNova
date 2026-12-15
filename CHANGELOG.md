@@ -1,3 +1,7 @@
+## 2026-12-15 — Persistent equipment collision restoration
+
+- Owner reported native ghost unit tests passed. Restore placed equipment's durable collision snapshot from PostgreSQL after Repo starts and before the compiled world supervisor starts. Compiled surface movement and pose validation use conservative radius-expanded equipment AABBs alongside static collision. Fail closed on invalid/mismatched revisions; no owner session required. Provisional 512-object ceiling and reserved arrival-to-return rectangle; apply both to survey and settlement. New Core and DB restoration regression tests not executed here. No live placement confirmation, client collision replication/rendering, publication or territory policy change.
+
 ## 2026-12-15 — Native inventory placement ghost
 
 - Owner verified both equipment settlement tests. Add authenticated owned-asset descriptor, native read-only content-addressed equipment GLB reader, personal inventory preview selection and translucent surface ghost with rotate, cancel and explicit server survey. Confirmation remains disabled; local candidate install is a development input only and does not satisfy published-content readiness. No default grants, land permissions, persistent collision restoration or production deployment. New client/Rust tests and manual in-game verification pending.
