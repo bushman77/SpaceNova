@@ -1,6 +1,6 @@
 # SpaceNova — Prologue revision: researching your way off Earth
 
-**Revision:** 0.3 · 2026-12-14 · **Design proposal. Nothing implemented.**
+**Revision:** 0.4 · 2026-12-14 · **Design proposal. Nothing implemented.**
 
 Owner decisions (2026-12-14, Brad):
 
@@ -121,20 +121,30 @@ in a ship they returned to service themselves.
 **Movement two — the run (existing).** The nine First Run beats continue, now
 beginning with a lift-off rather than an undock.
 
-The seam is nearly clean. Movement one ends in the state movement two assumes —
-a Helios courier with a working starter ship — and only existing step 1 needs
-touching. Its **trigger is preserved exactly** (flight control input with
-throttle and rotation); only its prose changes from undocking at the Earth dock
-to lifting off from the Gateway. Steps 2 through 9 are untouched, including the
-`data_chip` progress flag, Varga, Corsair-17, Mara Venn, Juno Rook and the hook
-into Chapter 1.
+> **Corrected in revision 0.4.** This document previously proposed prepending the
+> ground steps into the existing prologue. That was wrong.
+> [`MISSION_DESIGN.md`](MISSION_DESIGN.md) §2 records First Run's chapter
+> identifier `prologue`, step range 1–10 and reward `prologue:first_run` as
+> compatibility anchors that may not be renamed, and §5 records that
+> `story_progress_step_range` **requires step 1–10 for every row**. Prepending
+> seven steps would have made First Run a seventeen-step chapter, broken that
+> constraint, and renumbered every step existing progress points at.
 
-This distinction carries weight. Section 23 requires preserving existing
-prologue steps, chapter identifiers, objective identities, player progress,
-evidence and reward receipts; section 32 requires that an onboarding change not
-reset existing players, remove earned ships or invalidate campaign progress.
-Presented as a rewrite, implemented as new steps prepended to unchanged ones
-plus one prose edit, both hold. A pilot mid-campaign keeps every receipt.
+The ground movement is therefore **its own chapter**, `sol.groundside`, with
+seven steps that fit the existing 1–10 constraint unchanged. First Run is not
+touched at all: not its identifier, steps, reward receipt, dialogue or recovery
+rules. The only coupling is eligibility — `prologue` becomes available on
+Groundside's completion instead of at account creation, and its step 1 still
+begins with Ross offering the Mars consignment.
+
+That satisfies section 23's preservation of step and objective identities,
+progress, evidence and reward receipts, and section 32's rule that an onboarding
+change must not reset existing players, remove earned ships or invalidate
+campaign progress. A pilot mid-campaign keeps every receipt, and an existing
+pilot never visits Earth's surface to repeat content they have already passed in
+the fiction.
+
+The full chapter design is in [Groundside](01-sol/00-groundside.md).
 
 ## Proposed ground sequence
 

@@ -4,6 +4,7 @@ SOL is the first complete campaign. Alpha Centauri travel stays locked until a f
 
 | Chapter | Design | Status |
 | --- | --- | --- |
+| — Groundside | [Complete chapter draft](00-groundside.md) | **Draft for review; nothing implemented** |
 | 00 First Run | [Existing design](../../story-first-run.md) and [playthrough](../../story-first-run-playthrough.md) | Implemented; preserve |
 | 01 Leaked Routes | [Complete chapter design](01-leaked-routes.md) | M1 production-playtested; M2 native playtested; M3 candidate pending verification |
 | 02 Following the Money | [Complete chapter design](02-following-the-money.md) | Revision 0.3 approved; M1 implemented and direct-payment playtested in dev; M2/M3 pending |
