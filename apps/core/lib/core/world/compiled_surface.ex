@@ -16,7 +16,7 @@ defmodule Core.World.CompiledSurface do
 
   def commission(%{manifest: %{"region_id" => "sol:surface:earth:arrival_site",
                               "archive" => %{"sha256" => sha}}, collision: index}) do
-    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}}
+    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}, equipment_instances: []}
     if valid?(candidate, 0.0, 8.0) and valid?(candidate, 0.0, 0.0) do
       :persistent_term.put(@key, candidate)
       :ok
@@ -34,13 +34,24 @@ defmodule Core.World.CompiledSurface do
   def restore_equipment(revision, rows) do
     with %{id: ^revision} = candidate <- current(),
          {:ok, equipment} <- EquipmentCollision.build(rows),
-         updated = Map.put(candidate, :equipment, equipment),
+         updated = Map.merge(candidate, %{equipment: equipment, equipment_instances: Enum.sort_by(rows, & &1.id)}),
          true <- valid?(updated, 0.0, 8.0) and valid?(updated, 0.0, 0.0) do
       :persistent_term.put(@key, updated)
       :ok
     else
       {:error, _} = error -> error
       _ -> {:error, :equipment_collision_revision_unavailable}
+    end
+  end
+
+  @doc "Read the same immutable revision-scoped snapshot used by movement."
+  def equipment_snapshot(revision) do
+    case current() do
+      %{id: ^revision, equipment_instances: instances} ->
+        {:ok, %{surface_revision: revision, instances: instances,
+          protected_bounds: EquipmentCollision.protected_bounds()}}
+      _ ->
+        {:error, :equipment_collision_revision_unavailable}
     end
   end
 

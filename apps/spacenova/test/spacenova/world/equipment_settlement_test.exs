@@ -60,6 +60,15 @@ defmodule SpaceNova.World.EquipmentSettlementTest do
     assert CompiledSurface.valid?(2.0, 8.0)
     assert :ok = SpaceNova.World.EquipmentRestoration.restore()
     assert Map.has_key?(CompiledSurface.equipment_bounds(), placed.id)
+    assert {:ok, %{instances: [instance], surface_revision: revision}} =
+      CompiledSurface.equipment_snapshot(CompiledSurface.id())
+    assert revision == placed.surface_revision
+    assert instance.id == placed.id
+    assert instance.model_sha256 == placed.model_sha256
+    assert instance.x == placed.x
+    refute Map.has_key?(instance, :user_id)
+    refute Map.has_key?(instance, :source_entry_id)
+    assert {:error, _} = CompiledSurface.equipment_snapshot("wrong")
     refute CompiledSurface.valid?(2.0, 8.0)
     refute CompiledSurface.clear_step?(1.1, 8.0, 1.25, 8.0)
     assert quantity(ctx) == 1

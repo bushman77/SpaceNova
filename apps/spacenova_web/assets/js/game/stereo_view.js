@@ -1269,7 +1269,7 @@ export class StereoSpaceView {
       this.camera.position.set(this.stationViewPose.x, eyeY, this.stationViewPose.z)
       if (compiledId) {
         this.camera.position.y = this.stationViewPose.y+SURFACE_EYE_HEIGHT
-        client.groundHud?.setStatus(client.compiledPlayer?.failed?"Movement paused · reconnect":this.hangar.compiledStatus==="Compiled EQG verified"?"":this.hangar.compiledStatus)
+        client.groundHud?.setStatus(client.compiledPlayer?.failed?"Movement paused · reconnect":client.surfaceEquipment?.status()||(this.hangar.compiledStatus==="Compiled EQG verified"?"":this.hangar.compiledStatus))
         const label=client.root?.querySelector("#starbase-current-room")
         if(label && this.hangar.compiledStatus){
           const title="Current area: Continental Gateway · "+this.hangar.compiledStatus

@@ -651,6 +651,13 @@ defmodule SpaceNova.World do
 
   def surface_equipment_asset(_, _), do: {:error, :invalid_placement_request}
 
+  @doc "Read restored public equipment instances from the live surface revision."
+  def surface_equipment_snapshot(session_id) do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      Core.World.CompiledSurface.equipment_snapshot(facts.surface_revision)
+    end)
+  end
+
   @doc "Advisory survey from the authenticated live surface position."
   def surface_equipment_preview(session_id, %{
         "entry_id" => entry_id, "x" => x, "z" => z, "yaw" => yaw

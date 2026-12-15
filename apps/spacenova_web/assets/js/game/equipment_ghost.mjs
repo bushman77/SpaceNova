@@ -14,10 +14,17 @@ export async function readEquipmentAsset(descriptor, invoke=globalThis.__TAURI__
   const digest=descriptor.model_sha256,size=descriptor.model_bytes
   if(!/^[a-f0-9]{64}$/.test(digest)||!Number.isSafeInteger(size)||size<20||size>16*1024*1024)
     throw Error("Invalid equipment revision")
+  const bytes=await readEquipmentDigest(digest,invoke)
+  if(bytes.byteLength!==size)throw Error("Equipment size mismatch")
+  return bytes
+}
+
+export async function readEquipmentDigest(digest, invoke=globalThis.__TAURI__?.core?.invoke) {
+  if(typeof digest!=="string"||!/^[a-f0-9]{64}$/.test(digest))throw Error("Invalid equipment revision")
   if(typeof invoke!=="function")throw Error("Equipment assets require the installed desktop client")
   const raw=await invoke("equipment_asset_read",{digest})
   const bytes=raw instanceof ArrayBuffer?new Uint8Array(raw):raw instanceof Uint8Array?raw:Array.isArray(raw)?Uint8Array.from(raw):null
-  if(!bytes||bytes.byteLength!==size)throw Error("Equipment size mismatch")
+  if(!bytes||bytes.byteLength<20||bytes.byteLength>16*1024*1024)throw Error("Invalid equipment size")
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("")
   if(hash!==digest)throw Error("Equipment SHA-256 mismatch")
   return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
@@ -28,7 +35,7 @@ function request(channel,event,payload){
     .receive("ok",resolve).receive("error",r=>reject(Error(r?.reason||"Equipment unavailable")))
     .receive("timeout",()=>reject(Error("Equipment request timed out"))))
 }
-function dispose(object){
+export function disposeEquipmentModel(object){
   if(!object)return
   object.removeFromParent()
   const geometry=new Set(),materials=new Set(),textures=new Set()
@@ -63,7 +70,7 @@ export class EquipmentGhost {
   message(text){if(this.status)this.status.textContent=text}
   cancel(){
     this.generation++
-    dispose(this.active?.group)
+    disposeEquipmentModel(this.active?.group)
     this.active=null
     if(this.panel)this.panel.hidden=true
   }
@@ -84,7 +91,7 @@ export class EquipmentGhost {
       if(token!==this.generation||!same(ctx,this.context()))return
       const gltf=await new GLTFLoader().parseAsync(bytes,"")
       model=gltf.scene
-      if(token!==this.generation||!same(ctx,this.context())){dispose(model);return}
+      if(token!==this.generation||!same(ctx,this.context())){disposeEquipmentModel(model);return}
       const [w,h,d]=descriptor.collision.size_m
       if(![w,h,d].every(v=>Number.isFinite(v)&&v>=.05&&v<=30))throw Error("Invalid equipment collider")
       const bounds=new THREE.Box3().setFromObject(model),eps=.001
@@ -100,7 +107,7 @@ export class EquipmentGhost {
       this.rotate.disabled=false
       this.frame()
     }catch(error){
-      if(model&&!state.group)dispose(model)
+      if(model&&!state.group)disposeEquipmentModel(model)
       if(token!==this.generation)return
       this.message("Preview unavailable: "+(error?.message||String(error)))
     }
@@ -112,7 +119,7 @@ export class EquipmentGhost {
     if(!same(state.ctx,ctx)){this.cancel();return}
     if(!state.group)return
     const proposal=equipmentProposal(ctx.pose,state.rotation)
-    const pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world)
+    const pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
     const key=JSON.stringify(proposal)
     if(state.key!==key){state.key=key;state.checked=null}
     state.proposal=proposal;state.pose=pose

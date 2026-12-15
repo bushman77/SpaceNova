@@ -1,3 +1,7 @@
+## 2026-12-15 — Restored equipment client synchronization
+
+- Owner reported all four settlement/restoration tests passed. Replicate the revision-scoped restored instance snapshot through the authenticated surface channel. Native renderer loads digest-addressed GLBs once per unique model, instantiates durable transforms and applies the same radius-expanded equipment collision before enabling surface movement. Missing/invalid models pause movement; no server-side per-step database reads. Provisional 128 MiB compressed unique-model budget. No owner inventory details in the public snapshot. Entry/reconnect synchronization only; live confirmation and update broadcasts remain disabled. New JS and DB tests not run here.
+
 ## 2026-12-15 — Persistent equipment collision restoration
 
 - Owner reported native ghost unit tests passed. Restore placed equipment's durable collision snapshot from PostgreSQL after Repo starts and before the compiled world supervisor starts. Compiled surface movement and pose validation use conservative radius-expanded equipment AABBs alongside static collision. Fail closed on invalid/mismatched revisions; no owner session required. Provisional 512-object ceiling and reserved arrival-to-return rectangle; apply both to survey and settlement. New Core and DB restoration regression tests not executed here. No live placement confirmation, client collision replication/rendering, publication or territory policy change.

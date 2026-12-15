@@ -36,6 +36,7 @@ import {StereoSpaceView} from "./stereo_view.js"
 import {StoryHud} from "./story_hud.mjs"
 import {PilotInventoryPanel} from "./pilot_inventory_panel.mjs"
 import {EquipmentGhost} from "./equipment_ghost.mjs"
+import {SurfaceEquipmentInstances} from "./surface_equipment_instances.mjs"
 import {StoryRadio} from "./story_radio.mjs"
 import {HelmetControl} from "./helmet_control.mjs"
 import {SbsRelayWorldPublisher} from "./sbs_relay_world.mjs"
@@ -602,6 +603,7 @@ class SpaceClient {
       },
     }).start()
     this.root.querySelector("#nav-open")?.addEventListener("click", () => this.navComputer.open())
+    this.surfaceEquipment = new SurfaceEquipmentInstances()
     this.equipmentGhost = new EquipmentGhost({
       root: this.root,
       context: () => {
@@ -613,7 +615,7 @@ class SpaceClient {
             player.failed || !interior.localCollision || !interior.node ||
             this.displayMode === "2d" || this.navComputer?.isOpen ||
             this.surfaceNavigation?.atlas.isOpen || this.stationNpcDialogOpen) return null
-        return {id, interior, world: interior.localCollision, pose: player.pose, channel: this.channel}
+        return {id, interior, world: player.world, pose: player.pose, channel: this.channel}
       },
       focus: () => this.canvas.focus({preventScroll: true}),
     })
@@ -1211,6 +1213,8 @@ class SpaceClient {
   }
 
   joined(response) {
+    this.surfaceEquipment?.clear()
+    this.equipmentGhost?.cancel()
     this.compiledPlayer=null;this.compiledAxes=null
     // Join replies are not delivered to channel.on listeners.
     this.bandwidth.record("in", "world", "join_ack", response)
@@ -2379,10 +2383,12 @@ class SpaceClient {
     const pose=this.stationPosition,id=compiledSurfaceId(pose)
     const channel=this.channel,interior=this.stereoView?.hangar
     if(!id||!this.docked||channel?.state!=="joined"){
+      this.surfaceEquipment?.clear()
       this.compiledPlayer=null;this.compiledAxes=null;return
     }
-    const world=interior?.compiledSurfaceId===id?interior.localCollision:null
-    if(!world)return
+    const staticWorld=interior?.compiledSurfaceId===id?interior.localCollision:null
+    const world=this.surfaceEquipment?.sync(staticWorld?{id,interior,channel,world:staticWorld}:null)
+    if(!world){this.compiledPlayer=null;return}
     if(!this.compiledPlayer||this.compiledPlayer.id!==id||this.compiledPlayer.world!==world){
       try{this.compiledPlayer=new CompiledPlayer(pose,world,id)}
       catch(error){console.error("Local compiled spawn:",error);return}

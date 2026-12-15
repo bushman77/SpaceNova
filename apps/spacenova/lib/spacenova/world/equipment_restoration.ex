@@ -55,7 +55,12 @@ defmodule SpaceNova.World.EquipmentRestoration do
          abs((b.min_x + b.max_x) / 2 - row.x) <= 1.0e-6 and
          abs((b.min_z + b.max_z) / 2 - row.z) <= 1.0e-6 and
          digest?(row.model_sha256) and digest?(row.manifest_sha256) do
-      {:ok, %{id: row.id, bounds: b}}
+      {:ok, %{
+        id: row.id, bounds: b,
+        x: row.x, y: row.y, z: row.z, yaw: row.yaw,
+        asset_key: row.asset_key, asset_revision: row.asset_revision,
+        model_sha256: row.model_sha256, manifest_sha256: row.manifest_sha256
+      }}
     else
       {:error, {:invalid_persisted_equipment, row.id}}
     end
