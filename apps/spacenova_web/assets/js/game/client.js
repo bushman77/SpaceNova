@@ -35,6 +35,7 @@ import {PointerNavigation} from "./pointer_navigation.mjs"
 import {StereoSpaceView} from "./stereo_view.js"
 import {StoryHud} from "./story_hud.mjs"
 import {PilotInventoryPanel} from "./pilot_inventory_panel.mjs"
+import {EquipmentGhost} from "./equipment_ghost.mjs"
 import {StoryRadio} from "./story_radio.mjs"
 import {HelmetControl} from "./helmet_control.mjs"
 import {SbsRelayWorldPublisher} from "./sbs_relay_world.mjs"
@@ -601,10 +602,34 @@ class SpaceClient {
       },
     }).start()
     this.root.querySelector("#nav-open")?.addEventListener("click", () => this.navComputer.open())
+    this.equipmentGhost = new EquipmentGhost({
+      root: this.root,
+      context: () => {
+        const id = compiledSurfaceId(this.stationPosition)
+        const interior = this.stereoView?.hangar
+        const player = this.compiledPlayer
+        if (!id || !this.docked || this.channel?.state !== "joined" ||
+            interior?.compiledSurfaceId !== id || player?.id !== id ||
+            player.failed || !interior.localCollision || !interior.node ||
+            this.displayMode === "2d" || this.navComputer?.isOpen ||
+            this.surfaceNavigation?.atlas.isOpen || this.stationNpcDialogOpen) return null
+        return {id, interior, world: interior.localCollision, pose: player.pose, channel: this.channel}
+      },
+      focus: () => this.canvas.focus({preventScroll: true}),
+    })
     this.inventoryPanel = new PilotInventoryPanel({
       root: this.root.querySelector("#pilot-inventory-panel"),
       fetch: done => this.fetchPilotInventory(done),
+      onPreview: item => {
+        if (!this.equipmentGhost.available()) {
+          this.inventoryPanel.status("Equipment preview requires the loaded Earth surface.")
+          return
+        }
+        this.inventoryPanel.close()
+        this.equipmentGhost.start(item)
+      },
       onOpen: () => {
+        this.equipmentGhost.cancel()
         const manualFlight = this.channel?.state === "joined" &&
           !this.navComputer?.isOpen && !this.docked && !this.inSystemCruise()
         const axes = this.flightControls?.axes()
@@ -2838,6 +2863,7 @@ class SpaceClient {
     this.syncStationDialogueView()
     this.stationWalking?.frame(time)
     this.advanceCompiledPlayer(time,deltaSeconds)
+    this.equipmentGhost?.frame()
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)
       this.text("#ship-walk-room", cabinRoom(this.shipWalkPose.z))

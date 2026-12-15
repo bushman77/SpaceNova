@@ -26,14 +26,18 @@ fn root(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn verified_bytes(path: &Path, sha: &str) -> Result<Vec<u8>, String> {
+    verified_bytes_with_limit(path, sha, MAX_BYTES)
+}
+
+fn verified_bytes_with_limit(path: &Path, sha: &str, limit: u64) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path).map_err(|_| "Required world archive is not installed.".to_string())?;
-    if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_BYTES {
+    if !metadata.is_file() || metadata.len() == 0 || metadata.len() > limit {
         return Err("Invalid world archive size or file type.".into());
     }
     let mut bytes = Vec::with_capacity(metadata.len() as usize);
     fs::File::open(path).map_err(|e| e.to_string())?
-        .take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-    if bytes.len() as u64 != metadata.len() || bytes.len() as u64 > MAX_BYTES {
+        .take(limit + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    if bytes.len() as u64 != metadata.len() || bytes.len() as u64 > limit {
         return Err("World archive changed while reading.".into());
     }
     let actual: String = digest(&SHA256, &bytes).as_ref().iter().map(|b| format!("{b:02x}")).collect();
@@ -97,6 +101,21 @@ pub async fn world_asset_read(app: AppHandle, window: WebviewWindow, digest: Str
     crate::network::require_local(&window)?;
     let path = archive_path(&root(&app)?, &digest)?;
     let bytes = tauri::async_runtime::spawn_blocking(move || verified_bytes(&path, &digest))
+        .await.map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+// Read-only, digest-addressed equipment storage. No arbitrary paths, network,
+// write IPC or publication authority.
+#[tauri::command]
+pub async fn equipment_asset_read(app: AppHandle, window: WebviewWindow, digest: String) -> Result<tauri::ipc::Response, String> {
+    crate::network::require_local(&window)?;
+    if !valid_digest(&digest) {
+        return Err("Invalid equipment revision digest.".into());
+    }
+    let path = app.path().app_local_data_dir().map_err(|e| e.to_string())?
+        .join("equipment-assets").join(&digest).join("model.glb");
+    let bytes = tauri::async_runtime::spawn_blocking(move || verified_bytes_with_limit(&path, &digest, 16 * 1024 * 1024))
         .await.map_err(|e| e.to_string())??;
     Ok(tauri::ipc::Response::new(bytes))
 }

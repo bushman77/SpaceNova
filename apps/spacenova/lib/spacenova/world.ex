@@ -641,6 +641,16 @@ defmodule SpaceNova.World do
     end
   end
 
+  @doc "Read an owned equipment descriptor at the authenticated surface avatar."
+  def surface_equipment_asset(session_id, %{"entry_id" => entry_id})
+      when is_binary(entry_id) and byte_size(entry_id) <= 64 do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceEquipment.preview_asset(facts.user_id, entry_id, facts)
+    end)
+  end
+
+  def surface_equipment_asset(_, _), do: {:error, :invalid_placement_request}
+
   @doc "Advisory survey from the authenticated live surface position."
   def surface_equipment_preview(session_id, %{
         "entry_id" => entry_id, "x" => x, "z" => z, "yaw" => yaw

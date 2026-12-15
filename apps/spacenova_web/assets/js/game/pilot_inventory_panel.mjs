@@ -36,10 +36,11 @@ const row = label => {
 }
 
 export class PilotInventoryPanel {
-  constructor({root, fetch, onOpen} = {}) {
+  constructor({root, fetch, onOpen, onPreview} = {}) {
     this.root = root
     this.fetch = fetch
     this.onOpen = onOpen
+    this.onPreview = onPreview
     this.opened = false
     this.busy = false
     this.seq = 0
@@ -125,11 +126,22 @@ export class PilotInventoryPanel {
     items("#pilot-inventory-equipment", equipmentRows(view),
       item => item.name + " · x" + item.quantity, "No uninstalled equipment")
 
-    items("#pilot-inventory-personal", view.personal?.entries || [],
-      item => item.name + " · x" + item.quantity +
-        (item.slot ? " · equipped" : "") +
-        (item.previewable ? " · placeable candidate" : ""),
-      "Personal inventory is empty")
+    const personal = target("#pilot-inventory-personal")
+    if (personal) {
+      const rows = (view.personal?.entries || []).map(item => {
+        const li = row(item.name + " · x" + item.quantity + (item.slot ? " · equipped" : ""))
+        if (item.previewable && this.onPreview) {
+          const button = document.createElement("button")
+          button.type = "button"
+          button.className = "ml-2 rounded border border-cyan-500/50 px-2 py-1 text-cyan-200"
+          button.textContent = "Preview placement"
+          button.addEventListener("click", () => this.onPreview(item))
+          li.appendChild(button)
+        }
+        return li
+      })
+      personal.replaceChildren(...(rows.length ? rows : [row("Personal inventory is empty")]))
+    }
 
     const configs = target("#pilot-inventory-configs")
     if (configs) {

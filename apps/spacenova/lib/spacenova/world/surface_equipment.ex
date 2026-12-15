@@ -29,6 +29,31 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
+  @doc "Describe a locally installable, owned equipment revision; never send model bytes."
+  def preview_asset(user_id, entry_id, facts) do
+    with true <- facts[:user_id] == user_id and facts[:connected] == true and
+                   facts[:ground_supported] == true,
+         {:ok, personal} <- Inventory.personal_snapshot(user_id),
+         %{slot: nil, condition: condition} = entry when condition > 0 <-
+           Enum.find(personal.entries, &(&1.id == entry_id)),
+         {:ok, binding} <- configured_binding(entry.item_id),
+         {:ok, asset} <- EquipmentAsset.load(binding.root, binding.key, binding.revision),
+         :ok <- Inventory.verify_placement_digests(binding, asset) do
+      {:ok, %{
+        entry_id: entry.id, asset_key: asset.key, asset_revision: asset.revision,
+        model_sha256: asset.manifest["glb_sha256"],
+        model_bytes: asset.manifest["glb_bytes"],
+        manifest_sha256: asset.manifest_sha256,
+        surface_revision: facts.surface_revision,
+        collision: asset.manifest["collision"], interaction: asset.manifest["interaction"],
+        can_confirm: false
+      }}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :equipment_unavailable}
+    end
+  end
+
   def preview(user_id, entry_id, proposal, facts) do
     with true <- facts[:user_id] == user_id and facts[:connected] == true and
                    facts[:ground_supported] == true,

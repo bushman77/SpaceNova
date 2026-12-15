@@ -1,3 +1,7 @@
+## 2026-12-15 — Native inventory placement ghost
+
+- Owner verified both equipment settlement tests. Add authenticated owned-asset descriptor, native read-only content-addressed equipment GLB reader, personal inventory preview selection and translucent surface ghost with rotate, cancel and explicit server survey. Confirmation remains disabled; local candidate install is a development input only and does not satisfy published-content readiness. No default grants, land permissions, persistent collision restoration or production deployment. New client/Rust tests and manual in-game verification pending.
+
 ## 2026-12-15 — Authenticated personal inventory and equipment survey
 
 - Owner verified local textured equipment preview. Expose personal industrial holdings in the authenticated inventory panel. Add read-only placement survey using MapServer's real avatar pose and pinned model/manifest digests. Add settlement regression tests for consumption, replay, overlap and denial. No default item grant, public placement confirmation, native placement controls or launcher change. Dynamic collision restoration, protected-area policy and native asset readiness remain prerequisites. Tests not executed here.

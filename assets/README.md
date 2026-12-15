@@ -105,3 +105,28 @@ No server connection, actual inventory settlement, persisted objects,
 territorial boundaries or gameplay admission. The preview's advisory
 checks do not substitute for authoritative placement, and terrain sampling
 has the same limited flat-area assumptions as the server foundation.
+
+## Native inventory placement preview (development)
+
+The in-game personal inventory now offers **Preview placement** for an
+owned item with an explicitly configured binding. The server supplies
+the pinned descriptor, and the native client reads only
+`equipment-assets/<sha256>/model.glb` in its application-local data
+directory. Both native and JS readers verify the digest. This is not a
+download or installation API. For the current manually verified Linux
+development asset only, after checking its hash, a developer can stage it:
+
+```sh
+sha=0dff4a25701e56256de5189836bb931dc3d47546b543294a36e351b9822d5aec
+source=assets/equipment/territorial-claim/revisions/0001/equipment-bea685fa.glb
+printf '%s  %s\n' "$sha" "$source" | sha256sum -c - &&
+  install -D -m 644 "$source" "${XDG_DATA_HOME:-$HOME/.local/share}/game.sbs.space/equipment-assets/$sha/model.glb"
+```
+
+The new native binary, a configured inventory binding and genuinely
+owned item, and a loaded compiled Earth surface are required. The
+launcher still requires published-content readiness and is NOT unlocked
+by staging a candidate. The ghost follows the player's heading 2.5 m
+ahead; rotation is independent, the outline reflects local terrain
+checks, and Check placement asks the authoritative server for a survey.
+No placement is confirmed or item consumed by this interface.

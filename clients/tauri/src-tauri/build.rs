@@ -6,6 +6,7 @@ fn main() {
                 "gamepad_snapshot",
                 "world_asset_check",
                 "world_asset_read",
+                "equipment_asset_read",
                 "get_network_settings",
                 "save_network_settings",
                 "restart_client",
