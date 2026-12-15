@@ -1,3 +1,7 @@
+## 2026-12-15 — Standalone equipment candidate loader
+
+- Add `SpaceNova.World.EquipmentAsset.load/3` and a read-only `mix run --no-start scripts/check-equipment.exs` diagnostic for manually copied equipment exports. Game asset key and exported identity remain separate. Validate candidate metadata, size/hash, GLB structure and embedded resource references; report base-colour texture metadata. Local GLB/JSON files are ignored. See [asset layout](assets/README.md#local-equipment-candidates). No renderer hookup, publication, deployment, claim ownership or launcher change. Regression tests added; Elixir/Mix unavailable in authoring environment, tests and actual local export verification pending.
+
 ## 2026-12-14 — Groundside: the new first SOL chapter, drafted for review
 
 - Author [Groundside](docs/story/01-sol/00-groundside.md) (`sol.groundside`), the chapter played before First Run, following the MISSION_DESIGN section 11 template: three separately accepted assignments, nine objectives persisted as seven story steps, complete dialogue, evidence provenance, server-confirmed triggers with their owning components, durable effects and reward IDs, per-mission failure and recovery, compatibility rules, test cases and open decisions. **Draft for owner review; nothing implemented and no code written.**

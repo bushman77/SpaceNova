@@ -3,3 +3,6 @@
 /systems/**/revisions/*/collision.bin
 /systems/**/revisions/*/manifest.json
 /systems/**/revisions/*/*.tmp-*
+
+/equipment/**/revisions/*/*.glb
+/equipment/**/revisions/*/*.asset.json

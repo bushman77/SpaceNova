@@ -52,3 +52,34 @@ This is a planned contract, not an existing storage service or final catalog sch
 ## Retired placeholder artwork
 
 The original SVG game-object sprites and their unused graphics catalog are removed. Preserve interface and navigation graphics, existing character GLBs and the galaxy image. Replacement gameplay models should be authored in AI3D Studio and delivered through the planned verified content catalog. Existing procedural 3D geometry remains a separate migration task; this cleanup does not enable Play, publish assets or alter collision/gameplay.
+
+## Local equipment candidates
+
+Standalone equipment is independent of planet EQG archives. Keep each
+unpublished revision under `assets/equipment/<game-asset-key>/revisions/<revision>/`.
+Copy the exported GLB and its matching `.asset.json` together, preserving
+the exact exported basenames. The game key is a separate logical identity:
+`territorial-claim/revisions/0001/equipment-bea685fa.glb` can use source ID
+`equipment-bea685fa` without changing the manifest. Exactly one manifest
+is allowed per revision. These local candidate files are ignored by Git.
+
+From the umbrella root:
+```sh
+mix run --no-start scripts/check-equipment.exs assets territorial-claim 0001
+```
+
+`SpaceNova.World.EquipmentAsset.load/3` checks the export schema, source
+identity, byte count, SHA-256, GLB v2 container, self-contained resources,
+collision box and interaction point. It reports whether a UV-mapped
+base-colour texture is referenced in the GLB metadata. It does not fully
+decode geometry or textures, check the source design digest against an
+unavailable design, or certify artwork scale, licenses or world placement.
+The exported collision box is used as authored; the initial claim uses the
+1 m cube from the supplied manifest, not an inferred pedestal size.
+
+This is a read-only local candidate loader, not client asset distribution,
+a published catalog, a runtime entity or a land claim. No new admission
+path or game-specific exporter is introduced. Normal builds do not include
+these files. The next integration must bind a verified revision to a
+game-owned object definition and renderer, with server-owned placement
+and collision validation.
