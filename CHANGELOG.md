@@ -1,3 +1,7 @@
+## 2026-12-15 — Groundside starts from nothing (direction accepted)
+
+- Adopt tutorial-led hand gathering and self-crafted starter tools and wearables. Supersede the public locker handout. [First gathering and crafting slice](docs/GROUNDSIDE_FIRST_CRAFT.md) records provisional resources/recipe, server authority, recovery and acceptance checks. Prioritize this vertical slice before advanced production or ship recovery. Update public game-direction copy and mark older drafts superseded where inconsistent. Existing pilot state, First Run IDs, progress and receipts remain unchanged. Exact balance, final chapter steps, land and death rules remain open. Documentation/public copy only; no gameplay changes, deployment or tests run.
+
 ## 2026-12-15 — Character equipment and backpack
 
 - Add a Dune-inspired SpaceNova paper-doll panel alongside the personal backpack, with head, body/suit, hands, legs, feet, back, shield and power pack presentation slots. Unknown occupied server slots remain visible. Worn entries are shown only in equipment slots and remain part of authoritative personal storage; selectable details expose wearability and condition. Original schematic silhouette, not an actual player model. Slot labels are provisional UI design, not new game rules. No equipping, unequipping, stat effects, multi-slot suits, gear grants or character-model changes. Regression test added; native visual verification pending.
