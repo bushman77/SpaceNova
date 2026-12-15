@@ -1,5 +1,7 @@
 # SpaceNova — Prologue revision: researching your way off Earth
 
+> **December 15, 2026 — approved opening direction:** The pilot starts on Earth with an empty backpack, no tools or credits, and basic clothing. Hand gathering and personal crafting replace the locker-issued suit and cutter sequence below. The current first milestone is documented in [Groundside first craft](../GROUNDSIDE_FIRST_CRAFT.md). The detailed older objectives, dialogue and rewards below remain historical draft material, not the implementation contract. Existing First Run progress and receipts stay intact; no full tutorial or flight gate is implemented yet.
+
 **Revision:** 0.4 · 2026-12-14 · **Design proposal. Nothing implemented.**
 
 Owner decisions (2026-12-14, Brad):
