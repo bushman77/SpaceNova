@@ -304,6 +304,131 @@ defmodule SpaceNova.IndustrialInventory do
     end)
   end
 
+  @doc """
+  Internal placement settlement only. The owning world must supply a live,
+  serialized pilot snapshot, permission decision and server-approved item to
+  asset binding. Never call directly from a channel with client-supplied facts.
+  No default item definition, territorial entitlement or movement hook exists.
+  """
+  def place_equipment(user_id, inventory_id, entry_id, request_key, proposal, facts, binding)
+      when is_integer(user_id) and user_id > 0 and is_integer(inventory_id) and
+             is_binary(entry_id) and is_binary(request_key) and
+             byte_size(request_key) in 1..128 and is_map(proposal) and is_map(facts) do
+    alias SpaceNova.World.{EquipmentAsset, PlacedEquipment}
+    alias Core.World.{CompiledSurface, EquipmentPlacement}
+
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+
+      # Serialize all placement writers across pilots and server processes.
+      # A single global lock is deliberately conservative for this first slice.
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [6_031_251_401])
+
+      with {:ok, %{item_id: item_id, key: key, revision: revision, root: root}} <-
+             approved_placement_binding(binding),
+           {:ok, asset} <- EquipmentAsset.load(root, key, revision) do
+        case Repo.get_by(PlacedEquipment, user_id: user_id, request_key: request_key) do
+          %PlacedEquipment{} = placed ->
+            if placed.inventory_id == inventory_id and placed.source_entry_id == entry_id and
+                 placed.item_id == item_id and placed.asset_key == key and
+                 placed.asset_revision == revision and
+                 placed.model_sha256 == asset.manifest["glb_sha256"] and
+                 placed.manifest_sha256 == asset.manifest_sha256 and
+                 placed.x == proposal[:x] and placed.z == proposal[:z] and
+                 placed.yaw == proposal[:yaw] do
+              {:already_placed, placed}
+            else
+              Repo.rollback(:request_key_conflict)
+            end
+
+          nil ->
+            unless facts[:user_id] == user_id and facts[:connected] == true and
+                     facts[:ground_supported] == true and facts[:placement_allowed] == true and
+                     facts[:region_id] == "sol:surface:earth:arrival_site" and
+                     is_binary(facts[:surface_revision]) and is_list(facts[:occupied_bounds]) do
+              Repo.rollback(:placement_not_authorized)
+            end
+
+            terrain = unwrap!(CompiledSurface.equipment_candidate(facts.surface_revision))
+            storage = lock_storage!(user_id, inventory_id)
+            if storage.kind != "personal", do: Repo.rollback(:not_personal_inventory)
+            before = load(storage)
+            catalog = Catalog.all()
+            if Container.validate(before, catalog) != :ok, do: Repo.rollback(:invalid_inventory)
+
+            entry = Enum.find(before.entries, &(&1.id == entry_id))
+
+            unless match?(%Entry{item_id: ^item_id, slot: nil}, entry) and entry.condition > 0 do
+              Repo.rollback(:item_unavailable)
+            end
+
+            region = facts.region_id
+            rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region)
+
+            # Never ignore previously placed objects when the terrain revision changes.
+            if Enum.any?(rows, &(&1.surface_revision != facts.surface_revision)) do
+              Repo.rollback(:placement_revision_mismatch)
+            end
+
+            existing =
+              Enum.map(rows, fn p ->
+                %{
+                  min_x: p.bounds["min_x"], max_x: p.bounds["max_x"],
+                  min_z: p.bounds["min_z"], max_z: p.bounds["max_z"]
+                }
+              end) ++ facts.occupied_bounds
+
+            pose = unwrap!(EquipmentPlacement.validate(asset.manifest, proposal, facts[:pilot], existing, terrain))
+
+            if CompiledSurface.current() == nil or CompiledSurface.id() != facts.surface_revision,
+              do: Repo.rollback(:placement_revision_mismatch)
+
+            entries =
+              if entry.quantity == 1 do
+                Enum.reject(before.entries, &(&1.id == entry_id))
+              else
+                Enum.map(before.entries, fn e ->
+                  if e.id == entry_id, do: %{e | quantity: e.quantity - 1}, else: e
+                end)
+              end
+
+            persist!(storage, before, %{before | entries: entries})
+
+            placed = Repo.insert!(%PlacedEquipment{
+              user_id: user_id, inventory_id: inventory_id, source_entry_id: entry_id,
+              request_key: request_key, item_id: item_id, condition: entry.condition,
+              asset_key: key, asset_revision: revision, model_sha256: asset.manifest["glb_sha256"],
+              manifest_sha256: asset.manifest_sha256,
+              region_id: region, surface_revision: facts.surface_revision,
+              x: pose.x * 1.0, y: pose.y * 1.0, z: pose.z * 1.0, yaw: pose.yaw * 1.0,
+              bounds: Map.new(pose.bounds, fn {k, v} -> {Atom.to_string(k), v} end),
+              interaction: Map.new(pose.interaction, fn {k, v} -> {Atom.to_string(k), v} end)
+            })
+
+            {:placed, placed}
+        end
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  def place_equipment(_, _, _, _, _, _, _), do: {:error, :invalid_placement_request}
+
+  defp approved_placement_binding(%{item_id: item_id, key: key, revision: revision, root: root} = binding)
+       when is_binary(item_id) and is_binary(key) and is_binary(revision) and is_binary(root) do
+    # The binding must be explicitly configured on the server; no client or
+    # source manifest can declare an inventory item's gameplay identity.
+    configured = Application.get_env(:spacenova, :placeable_equipment, %{})
+
+    case {Map.get(configured, item_id), Catalog.fetch(item_id)} do
+      {^binding, {:ok, %{category: :equipment}}} -> {:ok, binding}
+      _ -> {:error, :equipment_not_commissioned}
+    end
+  end
+
+  defp approved_placement_binding(_), do: {:error, :equipment_not_commissioned}
+
   defp verify_machine!(%Core.Industry.Recipe{requirements: requirements},
          %Core.Industry.Anchor{} = anchor, facts) do
     unless requirements.manufacture.facility == anchor.kind and

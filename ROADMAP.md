@@ -1,3 +1,7 @@
+## 2026-12-15 — Player-placeable equipment foundation
+
+- First actual equipment export validated locally by the owner. Add conservative compiled-surface placement survey, durable placed equipment records and internal atomic inventory settlement with server-approved asset binding and replay protection. No default commission or live gameplay route, renderer, ownership claim or distribution change. Provisional geometry constraints and missing integration/tests documented in [Groundside infrastructure](docs/GROUNDSIDE_INFRASTRUCTURE.md). Pure geometry tests added, not executed; database migration and transaction verification pending.
+
 ## 2026-12-15 — Standalone equipment candidate loader
 
 - Add `SpaceNova.World.EquipmentAsset.load/3` and a read-only `mix run --no-start scripts/check-equipment.exs` diagnostic for manually copied equipment exports. Game asset key and exported identity remain separate. Validate candidate metadata, size/hash, GLB structure and embedded resource references; report base-colour texture metadata. Local GLB/JSON files are ignored. See [asset layout](assets/README.md#local-equipment-candidates). No renderer hookup, publication, deployment, claim ownership or launcher change. Regression tests added; Elixir/Mix unavailable in authoring environment, tests and actual local export verification pending.

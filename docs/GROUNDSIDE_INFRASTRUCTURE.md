@@ -81,3 +81,35 @@ walking support and reliable return access have not been verified. Do not make
 Groundside the mandatory login path until these, the server-to-client
 integration, the additive migrations, and end-to-end playthrough are verified.
 Tests authored but not executed locally. No release or deployment performed.
+
+## Player-placeable equipment — first server slice (2026-12-15)
+
+The actual territorial-claim/0001 local candidate passed validation on the
+owner's machine: 4,364,068 bytes, matching SHA-256 and referenced embedded
+base-colour texture. The original AI3D identity is preserved.
+
+Equipment is independent of EQG terrain and has a server-owned world instance.
+The first internal placement foundation includes a pure candidate survey,
+a placed_equipment persistence migration and IndustrialInventory.place_equipment/7.
+The owning world must supply serialized current pilot facts, occupied bounds and
+placement permission; clients must never supply them. A server-configured
+item-to-revision binding (:spacenova, :placeable_equipment) and valid inventory
+equipment definition are prerequisites; neither is populated by default.
+The transaction verifies the source files, serializes placement writers, checks
+the pilot's personal inventory, computes height and rotated conservative bounds,
+rejects overlap, and atomically consumes one item and inserts the instance with
+condition, owner, model and manifest digests. Duplicate request keys replay
+the original result or reject a changed request. No production item grant,
+mass, recipe, claim size or land permission policy has been decided.
+
+Candidate survey is deliberately limited to the commissioned flat Earth
+120 m footprint, 4 m placement reach, 0.25 m ground samples, 0.10 m maximum
+sampled relief and the existing index's 2 m vertical ceiling. The collision
+index does not resolve the lowest 0.22 m floor-contact band; the samples and
+conservative rotated AABB are not exact foundation or mesh certification.
+These provisional placement limits are for internal validation only.
+No live world callback, movement collision, instance broadcast, asset install,
+renderer/ghost, pickup, territory reservation or claim rights are enabled.
+Do not expose the settlement to gameplay until those prerequisites and the
+transaction/migration/replay/concurrency tests have been verified. Pure
+geometry tests are added; no local Mix or database execution was possible.

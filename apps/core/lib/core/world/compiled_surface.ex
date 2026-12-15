@@ -38,6 +38,31 @@ defmodule Core.World.CompiledSurface do
   end
   def ground(_, _, _), do: {:error, :unsupported_ground}
 
+  @doc """
+  Limited candidate survey using the existing commissioned flat collision index.
+  The index is clipped vertically at 2 m and the floor contact band is not
+  resolved. Taller objects are rejected. Not a full placement certification.
+  """
+  def equipment_candidate(revision) do
+    case current() do
+      %{id: ^revision, index: index} = candidate ->
+        {:ok,
+         %{
+           ground: fn x, z -> ground(candidate, x, z) end,
+           clear: fn b, {low, high} ->
+             high <= 2.0 and
+               CompiledLocalIndex.clear?(
+                 index, b.min_x, b.max_x, b.min_z, b.max_z,
+                 min(high, low + 0.22), high
+               )
+           end
+         }}
+
+      _ ->
+        {:error, :compiled_surface_unavailable}
+    end
+  end
+
   def valid?(x, z), do: valid?(current(), x, z)
   def valid?(candidate, x, z) do
     with {:ok, y} <- ground(candidate, x, z) do

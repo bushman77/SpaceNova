@@ -1,3 +1,7 @@
+## 2026-12-15 — Player-placeable equipment foundation
+
+- First actual equipment export validated locally by the owner. Add conservative compiled-surface placement survey, durable placed equipment records and internal atomic inventory settlement with server-approved asset binding and replay protection. No default commission or live gameplay route, renderer, ownership claim or distribution change. Provisional geometry constraints and missing integration/tests documented in [Groundside infrastructure](docs/GROUNDSIDE_INFRASTRUCTURE.md). Pure geometry tests added, not executed; database migration and transaction verification pending.
+
 ## 2026-12-15 — GLB equipment binary chunk correction
 
 - Correct the local candidate validator and fixtures to use the four-byte GLB BIN chunk type (`42 49 4E 00`), rather than three bytes. Document the test-environment diagnostic to avoid unrelated development HTTPS configuration. The user's real export passed manifest, byte count and hash checks before hitting the structural rejection. Regression check added; corrected real-asset verification remains pending.
