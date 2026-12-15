@@ -46,3 +46,38 @@ Unit tests accompany the definition/catalog layer. Run
 `mix test apps/core/test/core/inventory/catalog_test.exs` from the umbrella,
 then `mix precommit`. No local Elixir runtime was available during authoring,
 so test execution is not claimed.
+
+## 2026-12-14 — infrastructure implementation progress
+
+All changes are on main. No login, world-channel or existing ship inventory
+path is redirected. All new database migrations are additive.
+
+| Checklist | Implementation | Remaining |
+| --- | --- | --- |
+| Item definitions | Inventory catalog and capability integration | Commission actual content and values |
+| Storage | Normalized storage, stack instances, condition, capacity, slots, same-owner transfers, once-only source grants | Physical access, vehicle/base ownership, request deduplication for transfers, client UI, migration and concurrency tests |
+| Surface anchors | Canonical coordinates, commissioned revision, proximity, ground support, connection and power checks | Author and verify actual yard, seam, locker, refinery, bench, fabrication and return-route anchors |
+| Extraction | One active pulse requires equipped working tool, available deposit and carry capacity | Runtime scheduling, authoritative deposit state, depletion and grant in one transaction, animation and interaction |
+| Production | Recipe requirements, queue/cancel, atomic consumption/output and durable attribution | Approved recipes, machine storage bindings, verified access, actual active work, UI and practice events |
+| Research | Persistent ordered analysis, prototype and validation proof, facility and graph checks | World evidence provenance and production-to-trial hooks, actual content nodes, UI and trial recovery policy |
+| Groundside | Pure seven-active-step transition engine, step eight complete, explicit mission acceptance, orbital verification, legacy-cohort guard | Row-lock persistence, actual hull/berth settlement, verified event producers, story HUD and onboarding routing |
+| SOL narrative | Prior review accepted as direction | Probationary First Run dialogue, Supply Line revision, passage research and safe transit integration |
+
+The seven active Groundside steps are grouped by accomplishment. Completion is
+step eight, within the existing 1..10 database constraint. The engine ignores
+unverified or wrong-pilot events and accepts orbit confirmation only for the
+released hull. The cohort guard defaults to legacy entry; the absence of a
+prologue row alone must never move an existing pilot back to Earth.
+
+Production jobs do not reserve inputs at queue time: stock and capacity are
+revalidated at settlement, and cancellation leaves inputs untouched. This is
+a recoverable transaction model, not a decision about offline manufacturing
+or production timing. Research proofs are supplied by trusted owning
+components, not by clients; until these components exist, the trial API remains
+internal. No content catalog or commissioned site has been invented.
+
+**Activation blocker:** actual AI3D/compiled-zone interaction anchors, collision,
+walking support and reliable return access have not been verified. Do not make
+Groundside the mandatory login path until these, the server-to-client
+integration, the additive migrations, and end-to-end playthrough are verified.
+Tests authored but not executed locally. No release or deployment performed.
