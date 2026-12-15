@@ -1,3 +1,7 @@
+## 2026-12-15 — Earth-surface registration checkpoint
+
+- Atomically provision new pilots at Earth Arrival Site, using the existing server-validated passenger/berth checkpoint; reconnect preserves location and docked join closes the Atlas. Old isolated Sector 1-1 tests retain legacy entry. Explicit development-only helper relocates a logged-out pilot on the initial Earth voyage. This does not yet implement the stranded physical ship, disabled drive, survey/mining/research/fabrication tutorial, or launch progression lock; the orbital berth remains a transitional internal representation. Existing established accounts are not migrated. Added regression test; execution pending. Remove unused content manifest binding.
+
 ## 2026-12-15 — Native content patcher v1
 
 - Replace waiting placeholder/debug-only readiness with a real selected-server manifest and native downloader. Explicit operator content root, immutable digest URLs, bounded manifest, SHA-256 and size verification, atomic installation, cached revisions, byte progress. Local staging fixture supplies current Earth and terminal; no public content publication or VPS deployment. v1 supports one EQG plus equipment GLBs; only official HTTPS and loopback servers, no redirects, no custom SOCKS integration, no resume/delta compression or signed independent catalog. Native/Elixir regression tests and end-to-end download remain unverified.

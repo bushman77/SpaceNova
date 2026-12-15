@@ -8,6 +8,20 @@ defmodule SpaceNova.PilotLocationTest do
   alias SpaceNova.PilotLocation.Checkpoint
   alias SpaceNova.Repo
 
+  test "initial Earth surface checkpoint uses authoritative berth and never replaces a saved location" do
+    account = player_account_fixture()
+    {:ok, ship} = Fleet.get_active_ship(account.id)
+    assert {:ok, :earth_surface} = PilotLocation.provision_earth_start(account.id, ship.id)
+    assert {:error, :location_already_initialized} =
+             PilotLocation.provision_earth_start(account.id, ship.id)
+    {:ok, orbital} = OrbitalEntry.entry(nil, "earth", account.id, 0)
+    restored = PilotLocation.restore_entry(account.id, ship.id, orbital, 0)
+    assert restored.docked
+    assert restored.station_id == Core.World.EarthArrival.station_id()
+    assert restored.station_position == Core.World.EarthArrival.arrival()
+    assert Core.World.ForwardBaseDocking.inside_berth_envelope?(restored.position, "earth")
+  end
+
   defp idle_at(body) do
     {:ok, position} = Sol.game_position_km(body)
 

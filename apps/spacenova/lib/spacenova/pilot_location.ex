@@ -29,6 +29,49 @@ defmodule SpaceNova.PilotLocation do
   alias SpaceNova.PilotLocation.Checkpoint
   alias SpaceNova.Repo
 
+  @doc """
+  Initialize a new pilot on Earth using the validated passenger checkpoint.
+  The orbital berth is a temporary internal representation until physical
+  grounded ship recovery exists. Never replace an established checkpoint.
+  """
+  def provision_earth_start(player_id, ship_id) do
+    with {:ok, navigation} <- initial_earth_navigation(),
+         {:ok, report} <- earth_start_report(ship_id),
+         nil <- Repo.get_by(Checkpoint, player_id: player_id),
+         :ok <- save_passenger_pose(player_id, "sol:earth", navigation, report) do
+      {:ok, :earth_surface}
+    else
+      %Checkpoint{} -> {:error, :location_already_initialized}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc false
+  def earth_start_report(ship_id) do
+    with %{position: position} <- ForwardBaseDocking.launch_pose("earth"),
+         %{position: berth, attitude: heading} <- ForwardBaseDocking.berth_pose(position, "earth"),
+         pose <- Core.World.EarthArrival.arrival(),
+         true <- StationInterior.valid_pose?(pose, Core.World.EarthArrival.region_id()) do
+      {:ok, %{ship_instance_id: ship_id, position: berth, attitude: heading,
+              docked: true, station_id: Core.World.EarthArrival.station_id(), station_position: pose}}
+    else
+      _ -> {:error, :earth_start_unavailable}
+    end
+  end
+
+  defp initial_earth_navigation do
+    with {:ok, position} <- Core.Universe.Sol.game_position_km("earth") do
+      VoyageCheckpoint.load(%{
+        "version" => 1, "status" => "idle", "location_id" => "earth",
+        "origin_id" => "earth", "arrival_origin_id" => nil, "destination_id" => nil,
+        "voyage_number" => 0, "free_flight" => false, "position_km" => position,
+        "origin_position_km" => position, "destination_position_km" => nil,
+        "cruise_speed_km_s" => 0.0, "travel_distance_km" => 0.0,
+        "distance_travelled_km" => 0.0, "elapsed_ms" => 0, "duration_ms" => 0
+      })
+    end
+  end
+
   def load_navigation(player_id) when is_integer(player_id) and player_id > 0 do
     case Repo.get_by(Checkpoint, player_id: player_id) do
       nil -> nil

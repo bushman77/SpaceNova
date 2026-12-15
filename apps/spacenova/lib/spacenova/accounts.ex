@@ -18,6 +18,8 @@ defmodule SpaceNova.Accounts do
   alias SpaceNova.Titles
   alias Ecto.Multi
 
+  @legacy_test_earth_sector Application.compile_env(:spacenova, :legacy_test_earth_sector, false)
+
   def list_player_accounts, do: Repo.all(PlayerAccount)
 
   def get_player_account!(id), do: Repo.get!(PlayerAccount, id)
@@ -117,6 +119,13 @@ defmodule SpaceNova.Accounts do
     end)
     |> Multi.run(:player_titles, fn _repo, %{player_account: player_account} ->
       Titles.create_default_titles_for_account(player_account.id)
+    end)
+    |> Multi.run(:initial_location, fn _repo, %{player_account: account, player_ships: ship} ->
+      if @legacy_test_earth_sector do
+        {:ok, :legacy_test_sector}
+      else
+        SpaceNova.PilotLocation.provision_earth_start(account.id, ship.id)
+      end
     end)
     |> Repo.transaction()
     |> case do

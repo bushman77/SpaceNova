@@ -1,10 +1,31 @@
 # Load explicitly in a running local dev IEx server. No automatic grants,
-# production usage or changes to account position.
+# production usage. The explicit move_to_earth_start helper is opt-in.
 defmodule SpaceNova.DevEquipmentPlaytest do
   alias Core.Capability.Requirements
   alias Core.Inventory.{Catalog, ItemDefinition}
   alias SpaceNova.IndustrialInventory, as: Inventory
   alias SpaceNova.World.EquipmentAsset
+
+  # Existing local pilot created before surface-first registration. Logout
+  # before calling; refuse progressed voyages and never change ship/inventory.
+  def move_to_earth_start(username) when is_binary(username) do
+    unless Mix.env() == :dev and System.get_env("SPACENOVA_LOOPBACK_ONLY") == "1" and
+             System.get_env("SPACENOVA_LOCAL_PLAYTEST") == "1" do
+      raise "Explicit loopback-only development playtest required"
+    end
+    account = SpaceNova.Accounts.get_by_username(username) || raise("Local pilot account not found")
+    alias Core.World.SessionManager
+    alias Core.Universe.Navigation
+    with :error <- SessionManager.fetch_player(SessionManager, account.id),
+         {:ok, %{status: :idle, location_id: "earth", voyage_number: 0} = navigation} <-
+           Navigation.snapshot(Module.concat(SessionManager, Navigation), account.id),
+         {:ok, ship} <- SpaceNova.Fleet.get_active_ship(account.id),
+         {:ok, report} <- SpaceNova.PilotLocation.earth_start_report(ship.id) do
+      SpaceNova.PilotLocation.save_passenger_pose(account.id, "sol:earth", navigation, report)
+    else
+      _ -> {:error, :pilot_must_be_logged_out_at_initial_earth_voyage}
+    end
+  end
 
   def provision(username) when is_binary(username) do
     unless Mix.env() == :dev and System.get_env("SPACENOVA_LOOPBACK_ONLY") == "1" and

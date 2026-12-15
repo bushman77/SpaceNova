@@ -44,7 +44,7 @@ defmodule SpaceNovaWeb.GameContentController do
          {:ok, %{type: :regular, size: n}} when n > 0 and n <= 65_536 <- File.lstat(path),
          {:ok, bytes} <- File.read(path),
          true <- byte_size(bytes) == n,
-         {:ok, %{"schema" => @schema, "assets" => assets} = manifest} <- Jason.decode(bytes),
+         {:ok, %{"schema" => @schema, "assets" => assets}} <- Jason.decode(bytes),
          true <- valid_assets?(root, assets),
          [%{"sha256" => world}] <- Enum.filter(assets, &(&1["kind"] == "world")),
          true <- CompiledSurface.id() == "eqg:" <> world,
