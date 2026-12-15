@@ -1,0 +1,77 @@
+defmodule SpaceNova.World.SurfaceEquipment do
+  @moduledoc """
+  Existing personal holdings and advisory equipment placement survey.
+  No public settlement until protected areas, native asset readiness and
+  restored dynamic collision are implemented.
+  """
+  import Ecto.Query
+  alias Core.Inventory.Catalog
+  alias Core.World.{CompiledSurface, EquipmentPlacement}
+  alias SpaceNova.IndustrialInventory, as: Inventory
+  alias SpaceNova.Repo
+  alias SpaceNova.World.{EquipmentAsset, PlacedEquipment}
+
+  def inventory(user_id) do
+    with {:ok, personal} <- Inventory.personal_snapshot(user_id) do
+      entries = Enum.map(personal.entries, fn entry ->
+        name = case Catalog.fetch(entry.item_id) do
+          {:ok, definition} -> definition.name
+          :error -> entry.item_id
+        end
+        %{
+          id: entry.id, item_id: entry.item_id, name: name,
+          quantity: entry.quantity, condition: entry.condition, slot: entry.slot,
+          previewable: is_nil(entry.slot) and entry.condition > 0 and
+            match?({:ok, _}, binding(entry.item_id))
+        }
+      end)
+      {:ok, %{inventory_id: personal.inventory_id, entries: entries}}
+    end
+  end
+
+  def preview(user_id, entry_id, proposal, facts) do
+    with true <- facts[:user_id] == user_id and facts[:connected] == true and
+                   facts[:ground_supported] == true,
+         {:ok, personal} <- Inventory.personal_snapshot(user_id),
+         %{slot: nil, condition: condition} = entry when condition > 0 <-
+           Enum.find(personal.entries, &(&1.id == entry_id)),
+         {:ok, binding} <- binding(entry.item_id),
+         {:ok, asset} <- EquipmentAsset.load(binding.root, binding.key, binding.revision),
+         :ok <- Inventory.verify_placement_digests(binding, asset),
+         {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision),
+         {:ok, existing} <- region_bounds(facts.region_id, facts.surface_revision),
+         {:ok, pose} <- EquipmentPlacement.validate(
+           asset.manifest, proposal, facts.pilot, existing ++ facts.occupied_bounds, terrain
+         ) do
+      {:ok, %{
+        entry_id: entry.id, item_id: entry.item_id,
+        asset_key: asset.key, asset_revision: asset.revision,
+        model_sha256: asset.manifest["glb_sha256"],
+        manifest_sha256: asset.manifest_sha256,
+        collision: asset.manifest["collision"], pose: pose,
+        can_confirm: false, status: "survey_only"
+      }}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :equipment_unavailable}
+    end
+  end
+
+  defp binding(item_id) do
+    Application.get_env(:spacenova, :placeable_equipment, %{})
+    |> Map.get(item_id)
+    |> Inventory.approved_placement_binding()
+  end
+
+  defp region_bounds(region, revision) do
+    rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region)
+    if Enum.any?(rows, &(&1.surface_revision != revision)) do
+      {:error, :placement_revision_mismatch}
+    else
+      {:ok, Enum.map(rows, fn p ->
+        %{min_x: p.bounds["min_x"], max_x: p.bounds["max_x"],
+          min_z: p.bounds["min_z"], max_z: p.bounds["max_z"]}
+      end)}
+    end
+  end
+end

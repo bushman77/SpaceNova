@@ -1,3 +1,7 @@
+## 2026-12-15 — Authenticated personal inventory and equipment survey
+
+- Owner verified local textured equipment preview. Expose personal industrial holdings in the authenticated inventory panel. Add read-only placement survey using MapServer's real avatar pose and pinned model/manifest digests. Add settlement regression tests for consumption, replay, overlap and denial. No default item grant, public placement confirmation, native placement controls or launcher change. Dynamic collision restoration, protected-area policy and native asset readiness remain prerequisites. Tests not executed here.
+
 ## 2026-12-15 — Local equipment placement preview
 
 - Owner reported Core placement tests passed. Add an explicit loopback browser preview of the verified local EQG and equipment GLB using Three.js and existing EQG collision index. Temporary instances, rotation, collision envelope and interaction marker; provisional local reach/ground/overlap checks. The preview stages files in a temporary directory and does not modify assets or package them in normal builds. No inventory, server placement, claim rights, live collision or launcher change. JS regression tests added; browser and new tests not executed locally. See [local equipment preview](assets/README.md#local-equipment-placement-preview).

@@ -53,6 +53,14 @@ defmodule SpaceNova.IndustrialInventory do
     end
   end
 
+  @doc "Read existing personal inventory without granting or provisioning items."
+  def personal_snapshot(user_id) do
+    case Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") do
+      nil -> {:ok, %{inventory_id: nil, entries: []}}
+      storage -> {:ok, %{inventory_id: storage.id, entries: load(storage).entries}}
+    end
+  end
+
   @doc "Grant a stack exactly once for an authoritative source key."
   def grant(user_id, inventory_id, item_id, quantity, source_key, opts \\ [])
 
@@ -322,11 +330,12 @@ defmodule SpaceNova.IndustrialInventory do
 
       # Serialize all placement writers across pilots and server processes.
       # A single global lock is deliberately conservative for this first slice.
-      Repo.query!("SELECT pg_advisory_xact_lock($1)", [6_031_251_401])
+      Ecto.Adapters.SQL.query!(Repo, "SELECT pg_advisory_xact_lock($1::bigint)", [6_031_251_401])
 
       with {:ok, %{item_id: item_id, key: key, revision: revision, root: root}} <-
              approved_placement_binding(binding),
-           {:ok, asset} <- EquipmentAsset.load(root, key, revision) do
+           {:ok, asset} <- EquipmentAsset.load(root, key, revision),
+           :ok <- verify_placement_digests(binding, asset) do
         case Repo.get_by(PlacedEquipment, user_id: user_id, request_key: request_key) do
           %PlacedEquipment{} = placed ->
             if placed.inventory_id == inventory_id and placed.source_entry_id == entry_id and
@@ -415,7 +424,7 @@ defmodule SpaceNova.IndustrialInventory do
 
   def place_equipment(_, _, _, _, _, _, _), do: {:error, :invalid_placement_request}
 
-  defp approved_placement_binding(%{item_id: item_id, key: key, revision: revision, root: root} = binding)
+  def approved_placement_binding(%{item_id: item_id, key: key, revision: revision, root: root} = binding)
        when is_binary(item_id) and is_binary(key) and is_binary(revision) and is_binary(root) do
     # The binding must be explicitly configured on the server; no client or
     # source manifest can declare an inventory item's gameplay identity.
@@ -427,7 +436,15 @@ defmodule SpaceNova.IndustrialInventory do
     end
   end
 
-  defp approved_placement_binding(_), do: {:error, :equipment_not_commissioned}
+  def approved_placement_binding(_), do: {:error, :equipment_not_commissioned}
+
+  @doc false
+  def verify_placement_digests(binding, asset) do
+    if binding[:model_sha256] == asset.manifest["glb_sha256"] and
+         binding[:manifest_sha256] == asset.manifest_sha256,
+      do: :ok,
+      else: {:error, :equipment_revision_changed}
+  end
 
   defp verify_machine!(%Core.Industry.Recipe{requirements: requirements},
          %Core.Industry.Anchor{} = anchor, facts) do

@@ -302,6 +302,13 @@ defmodule SpaceNovaWeb.WorldChannel do
     end
   end
 
+  def handle_in("equipment_placement_preview", input, socket) do
+    case World.surface_equipment_preview(socket.assigns.world_session_id, input) do
+      {:ok, preview} -> {:reply, {:ok, preview}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
   def handle_in("station_outfitting_purchase", %{"item_id" => item_id}, socket)
       when is_binary(item_id) do
     case World.outfitting_purchase(socket.assigns.world_session_id, item_id) do

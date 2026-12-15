@@ -631,12 +631,30 @@ defmodule SpaceNova.World do
   """
   def pilot_inventory(session_id) do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
-      InventoryView.snapshot(session.player_id, active_configuration(session.player_id))
+      with {:ok, view} <- InventoryView.snapshot(session.player_id, active_configuration(session.player_id)),
+           {:ok, personal} <- SpaceNova.World.SurfaceEquipment.inventory(session.player_id) do
+        {:ok, Map.put(view, :personal, personal)}
+      end
     else
       :error -> {:error, :session_not_found}
       error -> error
     end
   end
+
+  @doc "Advisory survey from the authenticated live surface position."
+  def surface_equipment_preview(session_id, %{
+        "entry_id" => entry_id, "x" => x, "z" => z, "yaw" => yaw
+      })
+      when is_binary(entry_id) and byte_size(entry_id) <= 64 and
+             is_number(x) and is_number(z) and is_number(yaw) do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceEquipment.preview(
+        facts.user_id, entry_id, %{x: x, z: z, yaw: yaw}, facts
+      )
+    end)
+  end
+
+  def surface_equipment_preview(_, _), do: {:error, :invalid_placement_request}
 
   @doc "Pilot story state for the HUD (join payload and reconnects)."
   def story_snapshot(player_id) do

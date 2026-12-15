@@ -113,3 +113,7 @@ renderer/ghost, pickup, territory reservation or claim rights are enabled.
 Do not expose the settlement to gameplay until those prerequisites and the
 transaction/migration/replay/concurrency tests have been verified. Pure
 geometry tests are added; no local Mix or database execution was possible.
+
+## Authenticated equipment integration
+
+The `pilot_inventory` response now includes existing personal storage. The `equipment_placement_preview` channel accepts an owned entry ID and desired x/z/yaw, with authoritative pose, region and other pilot bounds supplied by MapServer. Survey returns `can_confirm: false`. Server-configured bindings must pin both `model_sha256` and `manifest_sha256`. No items are automatically provisioned. The internal settlement primitive is tested using a synthetic flat surface and equipment fixture. Run `MIX_ENV=test mix test test/spacenova/world/equipment_settlement_test.exs` from apps/spacenova. Public confirmation, placement controls, protected-area policy, persisted collision restoration and native asset delivery are not yet enabled.

@@ -125,6 +125,12 @@ export class PilotInventoryPanel {
     items("#pilot-inventory-equipment", equipmentRows(view),
       item => item.name + " · x" + item.quantity, "No uninstalled equipment")
 
+    items("#pilot-inventory-personal", view.personal?.entries || [],
+      item => item.name + " · x" + item.quantity +
+        (item.slot ? " · equipped" : "") +
+        (item.previewable ? " · placeable candidate" : ""),
+      "Personal inventory is empty")
+
     const configs = target("#pilot-inventory-configs")
     if (configs) {
       const elements = (view.configurations || []).map(config => {

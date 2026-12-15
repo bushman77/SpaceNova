@@ -100,6 +100,9 @@ defmodule Core.World.MapServer do
   def station_walk(registry, map_id, session_id, entity_id, input),
     do: call_map(registry, map_id, {:station_walk, session_id, entity_id, input})
 
+  def surface_equipment_preview(registry, map_id, session_id, entity_id, callback),
+    do: call_map(registry, map_id, {:surface_equipment_preview, session_id, entity_id, callback})
+
   def station_look(registry, map_id, session_id, entity_id, input),
     do: call_map(registry, map_id, {:station_look, session_id, entity_id, input})
 
@@ -607,6 +610,31 @@ defmodule Core.World.MapServer do
       true -> {:reply, {:error, :compiled_pose_required}, state}
       error -> {:reply, error, state}
     end
+  end
+
+  def handle_call({:surface_equipment_preview, session_id, entity_id, callback}, _from, state) do
+    result =
+      with {:ok, %{status: :alive} = ship} <- parked_station_ship(state, session_id, entity_id),
+           %{room_id: "earth_surface", x: x, z: z} = pose <- Map.get(state.station_avatars, entity_id),
+           %{id: revision} = surface <- Core.World.CompiledSurface.current(),
+           true <- Core.World.EarthArrival.surface?(ship.docked_station_id, pose),
+           true <- Core.World.CompiledSurface.valid?(surface, x, z) do
+        occupied =
+          for {id, %{x: ox, z: oz} = other} <- state.station_avatars,
+              id != entity_id,
+              Core.World.EarthArrival.surface?(berth_station_id(state, id), other) do
+            %{min_x: ox - 0.30, max_x: ox + 0.30, min_z: oz - 0.30, max_z: oz + 0.30}
+          end
+        callback.(%{
+          user_id: ship.player_id, connected: true, ground_supported: true,
+          region_id: Core.World.EarthArrival.region_id(), surface_revision: revision,
+          pilot: Map.take(pose, [:x, :z, :yaw]), occupied_bounds: occupied,
+          placement_allowed: false
+        })
+      else
+        _ -> {:error, :compiled_surface_unavailable}
+      end
+    {:reply, result, state}
   end
 
   def handle_call({:station_look, session_id, entity_id, input}, _from, state) do

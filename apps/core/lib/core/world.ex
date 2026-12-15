@@ -148,6 +148,16 @@ defmodule Core.World do
     end
   end
 
+  @doc "Read-only surface survey serialized against authoritative movement."
+  def surface_equipment_preview(session_id, callback, opts \\ []) when is_function(callback, 1) do
+    with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id) do
+      MapServer.surface_equipment_preview(
+        Keyword.get(opts, :registry, Core.World.Registry),
+        session.map_id, session.id, session.entity_id, callback
+      )
+    end
+  end
+
   def station_look(session_id, input, opts \\ []) do
     with {:ok, session} <-
            fetch_session(
