@@ -155,6 +155,169 @@ defmodule SpaceNova.IndustrialInventory do
     end)
   end
 
+  @doc """
+  Settle one previously queued production job atomically with its inputs and
+  outputs. Only trusted world code may supply physical facts. No job can
+  consume materials or grant output on a replay.
+  """
+  def settle_production(user_id, job_id, recipe, anchor, facts, opts \\ []) do
+    catalog = Keyword.get(opts, :catalog, Catalog.all())
+
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+
+      job =
+        Repo.one(
+          from j in SpaceNova.IndustrialInventory.ProductionJob,
+            where: j.user_id == ^user_id and j.id == ^job_id,
+            lock: "FOR UPDATE"
+        ) || Repo.rollback(:job_unavailable)
+
+      if job.recipe_id != recipe.id or job.facility_id != anchor.id or
+           job.recipe_revision != recipe_revision(recipe) do
+        Repo.rollback(:job_definition_changed)
+      end
+
+      case job.status do
+        "settled" ->
+          {:already_settled, job}
+
+        "queued" ->
+          verify_machine!(recipe, anchor, facts)
+
+          rows =
+            [job.input_id, job.output_id]
+            |> Enum.sort()
+            |> Map.new(fn id -> {id, lock_storage!(user_id, id)} end)
+
+          input = load(rows[job.input_id])
+          output = load(rows[job.output_id])
+          knowledge = SpaceNova.Research.knowledge(user_id)
+
+          holder =
+            Core.Capability.Holder.new(
+              technologies: knowledge.researched,
+              skills: knowledge.skills,
+              facilities: [anchor.kind]
+            )
+
+          case Core.Industry.Recipe.settle(recipe, input, output, holder, catalog, fn ->
+                 Ecto.UUID.generate()
+               end) do
+            {:ok, next_input, next_output} ->
+              persist!(rows[job.input_id], input, next_input)
+              persist!(rows[job.output_id], output, next_output)
+
+              previous_ids = MapSet.new(output.entries, & &1.id)
+
+              produced =
+                next_output.entries
+                |> Enum.reject(&MapSet.member?(previous_ids, &1.id))
+                |> Enum.map(&%{"id" => &1.id, "item_id" => &1.item_id, "quantity" => &1.quantity})
+
+              settled =
+                job
+                |> Ecto.Changeset.change(%{
+                  status: "settled",
+                  result: %{"produced" => produced},
+                  settled_at: DateTime.utc_now()
+                })
+                |> Repo.update!()
+
+              {:settled, settled}
+
+            {:error, reason} ->
+              Repo.rollback(reason)
+          end
+
+        _ ->
+          Repo.rollback(:job_not_queued)
+      end
+    end)
+  end
+
+  @doc """
+  Queue one batch with a stable server-generated request key. Queuing does not
+  reserve or consume inputs: cancellation is lossless; settlement rechecks
+  stock and current access. This is not a timed/offline crafting policy.
+  """
+  def queue_production(user_id, input_id, output_id, recipe, anchor, facts, request_key, opts \\ [])
+
+  def queue_production(user_id, input_id, output_id, recipe, anchor, facts, request_key, opts)
+      when is_integer(user_id) and user_id > 0 and is_integer(input_id) and
+             is_integer(output_id) and input_id != output_id and is_binary(request_key) and
+             byte_size(request_key) > 0 do
+    catalog = Keyword.get(opts, :catalog, Catalog.all())
+    alias SpaceNova.IndustrialInventory.ProductionJob
+
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+      if Core.Industry.Recipe.validate(recipe, catalog) != :ok, do: Repo.rollback(:invalid_recipe)
+      verify_machine!(recipe, anchor, facts)
+
+      Enum.each(Enum.sort([input_id, output_id]), &lock_storage!(user_id, &1))
+      revision = recipe_revision(recipe)
+
+      case Repo.get_by(ProductionJob, user_id: user_id, request_key: request_key) do
+        %ProductionJob{input_id: ^input_id, output_id: ^output_id,
+                       recipe_revision: ^revision} = job ->
+          if job.facility_id == anchor.id and job.recipe_id == recipe.id,
+            do: job,
+            else: Repo.rollback(:request_key_conflict)
+
+        %ProductionJob{} ->
+          Repo.rollback(:request_key_conflict)
+
+        nil ->
+          Repo.insert!(%ProductionJob{
+            user_id: user_id,
+            input_id: input_id,
+            output_id: output_id,
+            recipe_id: recipe.id,
+            recipe_revision: revision,
+            facility_id: anchor.id,
+            request_key: request_key,
+            status: "queued"
+          })
+      end
+    end)
+  end
+
+  def queue_production(_, _, _, _, _, _, _, _), do: {:error, :invalid_job}
+
+  def cancel_production(user_id, job_id) do
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+
+      job =
+        Repo.one(
+          from j in SpaceNova.IndustrialInventory.ProductionJob,
+            where: j.user_id == ^user_id and j.id == ^job_id,
+            lock: "FOR UPDATE"
+        ) || Repo.rollback(:job_unavailable)
+
+      case job.status do
+        "queued" -> job |> Ecto.Changeset.change(status: "cancelled") |> Repo.update!()
+        "cancelled" -> job
+        _ -> Repo.rollback(:job_already_settled)
+      end
+    end)
+  end
+
+  defp verify_machine!(%Core.Industry.Recipe{requirements: requirements},
+         %Core.Industry.Anchor{} = anchor, facts) do
+    unless requirements.manufacture.facility == anchor.kind and
+             Core.Industry.Anchor.usable?(anchor, facts),
+      do: Repo.rollback(:facility_unavailable)
+  end
+
+  defp verify_machine!(_, _, _), do: Repo.rollback(:facility_unavailable)
+
+  defp recipe_revision(recipe) do
+    :crypto.hash(:sha256, :erlang.term_to_binary(recipe, [:deterministic]))
+    |> Base.encode16(case: :lower)
+  end
+
   defp lock_account!(user_id) do
     case Repo.one(from a in PlayerAccount, where: a.id == ^user_id, lock: "FOR UPDATE") do
       nil -> Repo.rollback(:account_unavailable)
