@@ -39,6 +39,7 @@ fn main() {
             world_assets::world_asset_check,
             world_assets::world_asset_read,
             world_assets::equipment_asset_read,
+            world_assets::local_equipment_playtest_check,
             network::get_network_settings,
             network::save_network_settings,
             network::restart_client,

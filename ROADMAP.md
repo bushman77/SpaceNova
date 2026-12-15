@@ -1,3 +1,7 @@
+## 2026-12-15 — Explicit local equipment playtest
+
+- Add a debug-only native readiness attestation limited to the exact HTTP loopback development origin and explicit environment flag, with both known candidate digests verified. Public published-content readiness remains unchanged. Add an isolated Linux development client staging script and manual IEx-only local pilot fixture grant. Placeholder fixture mass/volume are not gameplay balance. No VPS deployment, public grant, live placement confirmation, territorial claim or publication. Requires local dev server, compiled Earth and a local pilot; new tests and native run unverified.
+
 ## 2026-12-15 — Restored equipment client synchronization
 
 - Owner reported all four settlement/restoration tests passed. Replicate the revision-scoped restored instance snapshot through the authenticated surface channel. Native renderer loads digest-addressed GLBs once per unique model, instantiates durable transforms and applies the same radius-expanded equipment collision before enabling surface movement. Missing/invalid models pause movement; no server-side per-step database reads. Provisional 128 MiB compressed unique-model budget. No owner inventory details in the public snapshot. Entry/reconnect synchronization only; live confirmation and update broadcasts remain disabled. New JS and DB tests not run here.

@@ -4,7 +4,7 @@ import {DEFAULT_SERVER_URL, serverOrigin, passwordResetUrl} from "./server_url.m
 import {nativePostJson, nativeErrorMessage} from "./native_transport.mjs"
 import {installGameplayBrowserGuard} from "./gameplay_browser_guard.mjs"
 import {rememberedLogin} from "./remembered_login.mjs"
-import {checkPublishedWorld,worldAssetError} from "./game/world_assets.mjs"
+import {checkGameContent,worldAssetError} from "./game/world_assets.mjs"
 
 const login = document.querySelector("#native-login")
 const form = document.querySelector("#native-login-form")
@@ -88,7 +88,7 @@ async function refreshToken() {
 }
 
 async function activateSession(session) {
-  await checkPublishedWorld()
+  await checkGameContent(origin)
   token = session.token
   document.querySelector("#native-password").value = ""
   game.dataset.socketToken = session.token
@@ -187,7 +187,7 @@ for (const equipment of document.querySelectorAll("[data-native-equipment]")) {
 
 void (async()=>{
   try{
-    await checkPublishedWorld()
+    await checkGameContent(origin)
     localWorldReady=true
     await resumeRememberedLogin()
   }catch(cause){

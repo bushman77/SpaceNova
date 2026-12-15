@@ -130,3 +130,21 @@ by staging a candidate. The ghost follows the player's heading 2.5 m
 ahead; rotation is independent, the outline reflects local terrain
 checks, and Check placement asks the authoritative server for a survey.
 No placement is confirmed or item consumed by this interface.
+
+## Explicit local equipment playtest
+
+For an intentional desktop-only development run, start a loopback-only local server from the repository root (CI=true suppresses the headset TLS listener; no production use):
+
+```sh
+CI=true SPACENOVA_LOOPBACK_ONLY=1 mix ecto.migrate
+CI=true SPACENOVA_LOOPBACK_ONLY=1 SPACENOVA_LOCAL_PLAYTEST=1 SPACENOVA_EQG_ASSETS="$PWD/assets" iex -S mix phx.server
+```
+
+In that IEx console, explicitly provision one preview fixture to an existing local pilot:
+
+```elixir
+Code.require_file("scripts/dev-equipment.exs")
+SpaceNova.DevEquipmentPlaytest.provision("your_local_username")
+```
+
+In another terminal at the repository root, run `bash scripts/dev-equipment-client.sh`. It verifies the two known candidate digests and stages copies under ignored `tmp/local-equipment-playtest`, not the release client data directory. Select the exact `http://127.0.0.1:4000` origin. A native debug build with the explicit flag will expose Local dev playtest only if both assets verify. The normal published gate still rejects release builds and remote origins. Login, reach Earth surface, open inventory and select Preview placement. Only survey is available; no live settlement. The fixture is explicit and persists in the local dev database, with its catalog binding installed in the running server. Use a separate local test pilot. No live player position is altered. New workflow not yet manually tested.

@@ -18,6 +18,18 @@ export async function checkRequiredWorld(invoke=globalThis.__TAURI__?.core?.invo
 export async function checkPublishedWorld(){
   throw Error("Waiting for published game assets. No publishing source is configured yet.")
 }
+// The ordinary published-content gate remains unchanged. Only the native
+// debug build can attest the explicit local-only playtest.
+export async function checkGameContent(origin,invoke=globalThis.__TAURI__?.core?.invoke){
+  try{
+    await checkPublishedWorld()
+    return "published"
+  }catch(error){
+    if(origin!=="http://127.0.0.1:4000"||typeof invoke!=="function")throw error
+    await invoke("local_equipment_playtest_check",{origin})
+    return "local_playtest"
+  }
+}
 export async function readInstalledWorld(id,invoke=globalThis.__TAURI__?.core?.invoke){
   const raw=await nativeInvoke(invoke)("world_asset_read",{digest:worldDigest(id)})
   let bytes

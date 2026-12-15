@@ -4,7 +4,7 @@ import {
 } from "./server_url.mjs"
 import {probeNativeServer} from "./server_probe.mjs"
 import {bindClientUpdate} from "./client_update.mjs"
-import {checkPublishedWorld,worldAssetError} from "./game/world_assets.mjs"
+import {checkGameContent,worldAssetError} from "./game/world_assets.mjs"
 
 bindClientUpdate(document.querySelector("#check-client-update"),
   document.querySelector("#client-update-status"), () => window.__TAURI__?.core?.invoke)
@@ -40,7 +40,7 @@ function selectServer(value) {
   return origin
 }
 function saveSelection(value) {
-  try { selectServer(value) }
+  try { selectServer(value); void refreshContent() }
   catch (cause) {
     error.textContent = cause.message || "Unable to save the server address."
     error.hidden = false
@@ -86,11 +86,12 @@ function waitingForContent(message){
 async function verifyLocalWorld(){
   waitingForContent("Checking game content availability…")
   try{
-    await checkPublishedWorld()
+    const mode=await checkGameContent(serverOrigin(input.value))
     contentReady=true
     download.hidden=true
     play.hidden=false
     play.disabled=false
+    play.querySelector("span").textContent=mode==="local_playtest"?"Local dev playtest":"Play"
     return true
   }catch(cause){
     waitingForContent(worldAssetError(cause))
@@ -98,10 +99,18 @@ async function verifyLocalWorld(){
   }
 }
 
-void (async()=>{
+let refreshPending=false
+async function refreshContent(){
+  if(checkingWorld){refreshPending=true;return}
   checkingWorld=true
-  try{await verifyLocalWorld()}finally{checkingWorld=false}
-})()
+  try{
+    do{
+      refreshPending=false
+      await verifyLocalWorld()
+    }while(refreshPending)
+  }finally{checkingWorld=false}
+}
+void refreshContent()
 
 // Do not launch until the published content gate has passed. No remote
 // catalog request, fake byte progress or manual file picker in this phase.

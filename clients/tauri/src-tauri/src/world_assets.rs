@@ -120,6 +120,26 @@ pub async fn equipment_asset_read(app: AppHandle, window: WebviewWindow, digest:
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+// Explicit developer-only readiness check. A released binary cannot enable
+// this path, even if the environment flag is set. Keep the published gate
+// independent, and never accept a remote server origin.
+#[tauri::command]
+pub async fn local_equipment_playtest_check(app: AppHandle, window: WebviewWindow, origin: String) -> Result<(), String> {
+    crate::network::require_local(&window)?;
+    if !cfg!(debug_assertions) || std::env::var("SPACENOVA_LOCAL_PLAYTEST").as_deref() != Ok("1")
+        || origin != "http://127.0.0.1:4000" {
+        return Err("Local equipment playtest is not enabled.".into());
+    }
+    let data = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let world = "a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae";
+        let equipment = "0dff4a25701e56256de5189836bb931dc3d47546b543294a36e351b9822d5aec";
+        verified_bytes(&archive_path(&data.join("world-assets"), world)?, world)?;
+        verified_bytes_with_limit(&data.join("equipment-assets").join(equipment).join("model.glb"), equipment, 16 * 1024 * 1024)?;
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

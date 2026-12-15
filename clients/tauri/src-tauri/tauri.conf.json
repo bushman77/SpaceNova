@@ -38,6 +38,7 @@
             "allow-world-asset-check",
             "allow-world-asset-read",
             "allow-equipment-asset-read",
+            "allow-local-equipment-playtest-check",
             "allow-get-network-settings",
             "allow-save-network-settings",
             "allow-restart-client",

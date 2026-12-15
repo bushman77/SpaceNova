@@ -7,6 +7,7 @@ fn main() {
                 "world_asset_check",
                 "world_asset_read",
                 "equipment_asset_read",
+                "local_equipment_playtest_check",
                 "get_network_settings",
                 "save_network_settings",
                 "restart_client",
