@@ -9,8 +9,6 @@ const surface = document.querySelector(".render-surface")
 let view = null
 let frame = null
 let mode = "atlas"
-let claimCleanup=null, generation=0
-const claimCanvas=document.querySelector("#preview-claim")
 
 const own = {
   id: "preview-pilot", kind: "player",
@@ -33,20 +31,18 @@ const fixture = {
 }
 
 function resize() {
-  if (!view || mode === "atlas" || mode === "claim") return
+  if (!view || mode === "atlas") return
   const {width, height} = surface.getBoundingClientRect()
   view.resize(width, height, window.devicePixelRatio || 1)
 }
 
 function renderFrame(time) {
-  if (mode === "atlas" || mode === "claim" || !view) return
+  if (mode === "atlas" || !view) return
   view.render(fixture, time)
   frame = requestAnimationFrame(renderFrame)
 }
 
 async function selectMode(next) {
-  const ticket=++generation
-  claimCleanup?.();claimCleanup=null
   if (frame !== null) cancelAnimationFrame(frame)
   frame = null
   mode = next
@@ -55,17 +51,7 @@ async function selectMode(next) {
     button.setAttribute("aria-pressed", String(button.dataset.renderMode === next))
   }
   svg.hidden = next !== "atlas"
-  canvas.hidden = next === "atlas" || next === "claim"
-  claimCanvas.hidden=next!=="claim"
-  if(next==="claim"){
-    try{
-      const {mountClaimPreview}=await import("./industrial-preview.mjs")
-      if(ticket!==generation)return
-      const cleanup=await mountClaimPreview(claimCanvas,()=>ticket===generation)
-      if(ticket===generation)claimCleanup=cleanup;else cleanup()
-    }catch(cause){if(ticket===generation){error.textContent=cause?.message||String(cause);error.hidden=false}}
-    return
-  }
+  canvas.hidden = next === "atlas"
   if (next === "atlas") {
     drawSolarAtlas(svg, {selectedId: "earth", focus: "system"})
     return
@@ -75,7 +61,6 @@ async function selectMode(next) {
       const {StereoSpaceView} = await import("./game/stereo_view.js")
       view = new StereoSpaceView(canvas)
     }
-    if(ticket!==generation)return
     view.setMode(next)
     resize()
     frame = requestAnimationFrame(renderFrame)

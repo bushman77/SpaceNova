@@ -1,7 +1,3 @@
-## Territorial Claim — local renderer integration
-
-- Add an opt-in offline native rendering check for the actual AI3D Territorial Claim GLB and preview manifest; verify digest, metadata and imported bounds. Normal packaging excludes workstation-only assets. No gameplay placement, ownership or launcher gate changes. See [local inspection](docs/TERRITORIAL_CLAIM_PREVIEW.md). Contract tests added; local rendering and build verification pending.
-
 ## 2026-12-14 — Groundside: the new first SOL chapter, drafted for review
 
 - Author [Groundside](docs/story/01-sol/00-groundside.md) (`sol.groundside`), the chapter played before First Run, following the MISSION_DESIGN section 11 template: three separately accepted assignments, nine objectives persisted as seven story steps, complete dialogue, evidence provenance, server-confirmed triggers with their owning components, durable effects and reward IDs, per-mission failure and recovery, compatibility rules, test cases and open decisions. **Draft for owner review; nothing implemented and no code written.**
