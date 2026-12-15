@@ -12,7 +12,7 @@ SpaceNova is an online multiplayer space adventure set in a living Solar System,
 
 The source identity migration to SpaceNova is complete on `main`. The renamed umbrella and native client passed local regression testing (1,751 tests across JavaScript, Python, Elixir and Rust). This is a source milestone, not a new production release.
 
-**The current development launcher intentionally displays Game content at 0%, waiting for published game assets.** Play remains hidden until a future publishing and download implementation has verified the required content. No publishing source is configured, no download is in progress, and no manual world-file picker is available. Account management, network settings and the offline render diagnostic remain available.
+**The development launcher now has a native content patcher v1.** Play remains hidden until the selected server's explicitly staged content catalog and required assets verify. Public content is not yet deployed; see [local content playtest](assets/README.md#content-patcher-v1-supersedes-local-copy-readiness-above). Account management, network settings and the offline render diagnostic remain available.
 
 The existing v0.4.0 production release is separate from this development state. No new release or VPS deployment resulted from the rename.
 
@@ -41,7 +41,7 @@ AI3D Studio authors and exports worlds. SpaceNova consumes compiled assets rathe
 
 Next, AI3D must prove publishing to a named Git LFS source, including immutable revisions, a catalog, checksums and independent retrieval verification. Only after that will SpaceNova gain real automatic content downloads and replace the progress bar with Play. GitHub Releases remain for signed application/server packages; content publication is a distinct planned workflow.
 
-No Git LFS publishing or launcher downloading is implemented by this repository at this milestone.
+Git LFS publication remains unimplemented. The v1 launcher downloads from an explicitly configured Phoenix content root; no production deployment has occurred.
 
 ## Local development
 
@@ -73,7 +73,7 @@ npm ci --prefix apps/spacenova_web/assets
 npm run --prefix clients/tauri dev
 ```
 
-Choose the local server in launcher connection settings. The launcher can be smoke-tested without a game-server connection; the published-content gate still prevents game entry. Do not bypass it by manually importing an archive. Development account emails can be inspected in the local `/dev/mailbox` when registration is enabled.
+Choose the local server in launcher connection settings. The launcher can be smoke-tested without a game-server connection; game entry requires the selected server's content catalog. Use the explicit local content staging workflow in assets/README.md. Development account emails can be inspected in the local `/dev/mailbox` when registration is enabled.
 
 ### Tests
 

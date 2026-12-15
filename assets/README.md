@@ -148,3 +148,14 @@ SpaceNova.DevEquipmentPlaytest.provision("your_local_username")
 ```
 
 In another terminal at the repository root, run `bash scripts/dev-equipment-client.sh`. It verifies the two known candidate digests and stages copies under ignored `tmp/local-equipment-playtest`, not the release client data directory. Select the exact `http://127.0.0.1:4000` origin. A native debug build with the explicit flag will expose Local dev playtest only if both assets verify. The normal published gate still rejects release builds and remote origins. Login, reach Earth surface, open inventory and select Preview placement. Only survey is available; no live settlement. The fixture is explicit and persists in the local dev database, with its catalog binding installed in the running server. Use a separate local test pilot. No live player position is altered. New workflow not yet manually tested.
+
+## Content patcher v1 (supersedes local copy readiness above)
+
+The launcher now requests `/game-content/v1/manifest.json` from the selected official HTTPS or loopback server. It downloads missing/corrupt immutable assets at `/game-content/v1/<kind>/<sha256>`, verifies exact size and SHA-256, installs under the existing native data directories and enables Play only after verification. Manifest schema `spacenova.content.v1` contains `assets` entries of `kind` (`world` or `equipment`), `sha256` and `bytes`. One commissioned world is required. The server requires an explicit operator-installed `SPACENOVA_CONTENT_ROOT` with `manifest.json` and `<kind>/<sha256>` files; it checks world identity and coverage of restored equipment. No arbitrary URLs or paths in catalog. HTTPS authenticates the server, not an independently signed manifest. No remote content has been published. For local testing only:
+
+```sh
+python3 scripts/stage-dev-content.py
+CI=true SPACENOVA_LOOPBACK_ONLY=1 SPACENOVA_LOCAL_PLAYTEST=1 SPACENOVA_EQG_ASSETS="$PWD/assets" SPACENOVA_CONTENT_ROOT="$PWD/tmp/dev-content" iex -S mix phx.server
+```
+
+Then run `bash scripts/dev-equipment-client.sh` in a separate terminal, select `http://127.0.0.1:4000`. The script no longer copies assets into native storage. Existing verified cache entries are reused. To observe cold downloads use a new XDG data directory or move aside the old isolated test cache, never the installed production cache. Git LFS publishing remains separate; operator must approve licenses before any remote release. v1 has no range resume, delta compression, custom SOCKS support or automatic catalog publishing. Regression and end-to-end validation pending.

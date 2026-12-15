@@ -86,12 +86,28 @@ function waitingForContent(message){
 async function verifyLocalWorld(){
   waitingForContent("Checking game content availability…")
   try{
-    const mode=await checkGameContent(serverOrigin(input.value))
+    const origin=serverOrigin(input.value)
+    const invoke=window.__TAURI__?.core?.invoke
+    let previous=0,last=performance.now()
+    const timer=setInterval(async()=>{
+      try{
+        const state=await invoke("content_patch_progress")
+        if(!checkingWorld||contentReady)return
+        const n=state.verified+state.received, t=performance.now()
+        const p=state.total?Math.min(100,Math.floor(n/state.total*100)):0
+        const speed=Math.max(0,state.received-previous)/Math.max(.001,(t-last)/1000)/1048576
+        previous=state.received;last=t
+        progress.value=p;percent.textContent=p+"%"
+        worldStatus.textContent=state.phase+" · "+(n/1048576).toFixed(1)+" / "+(state.total/1048576).toFixed(1)+" MiB"+(speed>0?" · "+speed.toFixed(1)+" MiB/s":"")
+      }catch{ /* final patch result reports errors */ }
+    },250)
+    try{await checkGameContent(origin)}finally{clearInterval(timer)}
+    if(serverOrigin(input.value)!==origin){refreshPending=true;return false}
     contentReady=true
     download.hidden=true
     play.hidden=false
     play.disabled=false
-    play.querySelector("span").textContent=mode==="local_playtest"?"Local dev playtest":"Play"
+    play.querySelector("span").textContent="Play"
     return true
   }catch(cause){
     waitingForContent(worldAssetError(cause))
@@ -112,8 +128,7 @@ async function refreshContent(){
 }
 void refreshContent()
 
-// Do not launch until the published content gate has passed. No remote
-// catalog request, fake byte progress or manual file picker in this phase.
+// Recheck selected content release before entering the game.
 form.addEventListener("submit", async event => {
   event.preventDefault()
   if(checkingWorld||!contentReady)return

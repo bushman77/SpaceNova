@@ -23,6 +23,11 @@ compiled_surface_root =
 
 config :spacenova, :compiled_surface_root, compiled_surface_root
 
+# Explicit operator-installed content release. Never expose candidate/source
+# directories by default. Tests set the root directly.
+config :spacenova_web, :game_content_root,
+  if(config_env() != :test, do: System.get_env("SPACENOVA_CONTENT_ROOT"), else: nil)
+
 # Experimental scripted campaign is opt-in on the development server only.
 config :spacenova,
        :scripted_quests_enabled,

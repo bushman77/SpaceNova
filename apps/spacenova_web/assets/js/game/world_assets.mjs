@@ -12,23 +12,13 @@ function nativeInvoke(invoke){
 export async function checkRequiredWorld(invoke=globalThis.__TAURI__?.core?.invoke){
   return nativeInvoke(invoke)("world_asset_check",{digest:worldDigest(REQUIRED_EARTH_ID)})
 }
-// Pre-publication readiness gate. A locally imported legacy archive is not a
-// published catalog. The next milestone will supply a real source and verify
-// its required revisions before this gate can resolve. No network calls yet.
-export async function checkPublishedWorld(){
-  throw Error("Waiting for published game assets. No publishing source is configured yet.")
+// Check the selected content server and install every required revision.
+export async function checkPublishedWorld(origin,invoke=globalThis.__TAURI__?.core?.invoke){
+  await nativeInvoke(invoke)("patch_game_content",{origin})
+  return "published"
 }
-// The ordinary published-content gate remains unchanged. Only the native
-// debug build can attest the explicit local-only playtest.
 export async function checkGameContent(origin,invoke=globalThis.__TAURI__?.core?.invoke){
-  try{
-    await checkPublishedWorld()
-    return "published"
-  }catch(error){
-    if(origin!=="http://127.0.0.1:4000"||typeof invoke!=="function")throw error
-    await invoke("local_equipment_playtest_check",{origin})
-    return "local_playtest"
-  }
+  return checkPublishedWorld(origin,invoke)
 }
 export async function readInstalledWorld(id,invoke=globalThis.__TAURI__?.core?.invoke){
   const raw=await nativeInvoke(invoke)("world_asset_read",{digest:worldDigest(id)})

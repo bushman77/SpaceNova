@@ -69,7 +69,7 @@ test("unpublished game content shows zero progress instead of Play or manual imp
   const launcher=readFileSync(new URL("../ui/launcher.mjs",import.meta.url),"utf8")
   const bootstrap=readFileSync(new URL("../ui/native_bootstrap.mjs",import.meta.url),"utf8")
   assert.match(launcher,/if\(checkingWorld\|\|!contentReady\)return/)
-  assert.match(launcher,/await checkGameContent\(serverOrigin\(input.value\)\)/)
+  assert.match(launcher,/await checkGameContent\(origin\)/)
   assert.match(launcher,/if\(!await verifyLocalWorld\(\)\)return\s+window\.location\.assign/)
   assert.doesNotMatch(launcher,/importRequiredWorld|world_asset_import/)
   assert.match(bootstrap,/async function activateSession\(session\) \{\s+await checkGameContent\(origin\)/)

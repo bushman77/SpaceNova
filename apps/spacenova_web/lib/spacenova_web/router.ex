@@ -19,6 +19,11 @@ defmodule SpaceNovaWeb.Router do
     plug :accepts, ["json"]
   end
 
+  scope "/game-content/v1", SpaceNovaWeb do
+    get "/manifest.json", GameContentController, :manifest
+    get "/:kind/:digest", GameContentController, :asset
+  end
+
   scope "/zone-assets", SpaceNovaWeb do
     get "/:digest/continental_gateway.eqg", CompiledZoneController, :show
   end

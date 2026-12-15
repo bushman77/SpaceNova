@@ -7,6 +7,7 @@ mod sbs_relay_probe;
 mod helmet_gateway;
 mod gamepad;
 mod world_assets;
+mod content_patch;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{Menu, MenuItem, Submenu};
@@ -39,7 +40,8 @@ fn main() {
             world_assets::world_asset_check,
             world_assets::world_asset_read,
             world_assets::equipment_asset_read,
-            world_assets::local_equipment_playtest_check,
+            content_patch::patch_game_content,
+            content_patch::content_patch_progress,
             network::get_network_settings,
             network::save_network_settings,
             network::restart_client,

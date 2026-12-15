@@ -1,3 +1,7 @@
+## 2026-12-15 — Native content patcher v1
+
+- Replace waiting placeholder/debug-only readiness with a real selected-server manifest and native downloader. Explicit operator content root, immutable digest URLs, bounded manifest, SHA-256 and size verification, atomic installation, cached revisions, byte progress. Local staging fixture supplies current Earth and terminal; no public content publication or VPS deployment. v1 supports one EQG plus equipment GLBs; only official HTTPS and loopback servers, no redirects, no custom SOCKS integration, no resume/delta compression or signed independent catalog. Native/Elixir regression tests and end-to-end download remain unverified.
+
 ## 2026-12-15 — Explicit local equipment playtest
 
 - Add a debug-only native readiness attestation limited to the exact HTTP loopback development origin and explicit environment flag, with both known candidate digests verified. Public published-content readiness remains unchanged. Add an isolated Linux development client staging script and manual IEx-only local pilot fixture grant. Placeholder fixture mass/volume are not gameplay balance. No VPS deployment, public grant, live placement confirmation, territorial claim or publication. Requires local dev server, compiled Earth and a local pilot; new tests and native run unverified.
