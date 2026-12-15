@@ -1,5 +1,13 @@
 # SpaceNova — Story & Tutorial Design: "First Run"
 
+> **Revision pending (2026-12-14):** the owner has decided the game should open
+> on Earth's surface, with the pilot researching the starter ship back into
+> service before reaching orbit. See
+> [prologue revision](story/PROLOGUE_EARTH_START.md) for the proposed ground
+> sequence and its consequences. The design below remains current and
+> implemented; steps 2 to 9 are unaffected by the proposal, and step 1 keeps its
+> trigger with only its prose changing from undocking to lift-off.
+
 Design draft, decisions as of 2026-11-21 (Brad). Editable working copy:
 https://claude.ai/artifact/KcvCtJ1QRxaoBAuAiAdRRW — keep this file in sync
 when the design changes. The prologue (steps 1 to 9, payout, failure rules, and scripted dialogue)
