@@ -1,6 +1,6 @@
 # Phase 01 — SOL
 
-SOL is the first complete campaign. Alpha Centauri travel stays locked until a future server-owned completion event, not merely completion of First Run.
+SOL is the first complete campaign. Alpha Centauri travel stays locked until a future server-owned completion event, not merely completion of First Run. The owner has directed (2026-12-14) that the phase begin on Earth's surface and that crossing be gated on researching passage transit within SOL; see [prologue revision](../PROLOGUE_EARTH_START.md) and [passage clearance](../PASSAGE_CLEARANCE.md). Both are proposals and neither changes a chapter identifier.
 
 | Chapter | Design | Status |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ SOL is the first complete campaign. Alpha Centauri travel stays locked until a f
 | 02 Following the Money | [Complete chapter design](02-following-the-money.md) | Revision 0.3 approved; M1 implemented and direct-payment playtested in dev; M2/M3 pending |
 | 03 Supply Line | [Detailed draft](03-supply-line.md) | Direction approved; Earth surface expansion drafted; details under review |
 | 04 Beyond the Frontier | Investigate outer SOL activity; hosts the single [unwinnable encounter](../CAMPAIGN.md#the-unwinnable-encounter-proposed) | Planned; one beat placed |
-| 05 The Gateway | Earn passage clearance | Planned |
+| 05 The Gateway | Earn passage clearance; [research-gated clearance proposal](../PASSAGE_CLEARANCE.md) | Planned |
 
 See [CAMPAIGN.md](../CAMPAIGN.md#5-sol-first-writing-and-implementation-milestone) for narrative context. Do not duplicate the implemented First Run document. Follow [MISSION_DESIGN.md](../MISSION_DESIGN.md) for the full chapter template and verification gates.
 
