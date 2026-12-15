@@ -21,11 +21,13 @@
         <button data-render-mode="atlas" aria-pressed="true">Solar Atlas</button>
         <button data-render-mode="3d" aria-pressed="false">3D Cockpit</button>
         <button data-render-mode="sbs" aria-pressed="false">Stereo SBS</button>
+        <button data-render-mode="claim" aria-pressed="false">Territorial Claim (local)</button>
       </div>
       <div class="render-surface">
         <svg id="preview-atlas" viewBox="0 0 1000 600"
           aria-label="Local Solar System chart" role="img"><g id="nav-solar-content"></g></svg>
         <canvas id="preview-cockpit" aria-label="Local Three.js cockpit" hidden></canvas>
+        <canvas id="preview-claim" aria-label="Local uncommissioned Territorial Claim inspection" hidden></canvas>
         <div id="render-error" role="alert" hidden></div>
       </div>
       <footer class="render-footer">

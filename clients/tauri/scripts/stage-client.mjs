@@ -6,6 +6,7 @@ import {fileURLToPath} from "node:url"
 import path from "node:path"
 import {convertGameMarkup, nativeGameDocument} from "./native-game-markup.mjs"
 import {stageSettlementPreview} from "./stage-settlement-preview.mjs"
+import {verifyClaimMetadata} from "../../../apps/spacenova_web/assets/js/game/industrial_claim_asset.mjs"
 
 export const clientRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 export const repoRoot = path.resolve(clientRoot, "../..")
@@ -40,6 +41,7 @@ export async function stageClient({
   includeNativeGame = true,
   previewPack = null,
   compiledDev = false,
+  industrialPreview = false,
 } = {}) {
   const uiSource = path.join(client, "ui")
   const gameSource = path.join(sourceRoot, "apps/spacenova_web/assets/js/game")
@@ -131,6 +133,17 @@ export async function stageClient({
     await writeFile(path.join(dir,"continental_gateway.eqg"),bytes)
     console.log("Local compiled zone staged: "+sha)
   }
+  if (industrialPreview) {
+    const source=path.join(sourceRoot,"tmp/industrial-preview")
+    const bytes=await readFile(path.join(source,"territorial-claim.glb"))
+    const manifest=JSON.parse(await readFile(path.join(source,"territorial-claim.json"),"utf8"))
+    verifyClaimMetadata(manifest,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))
+    if(createHash("sha256").update(bytes).digest("hex")!==manifest.glb_sha256)throw Error("Local claim preview digest mismatch")
+    const dir=path.join(destination,"industrial-preview");await mkdir(dir,{recursive:true})
+    await writeFile(path.join(dir,"territorial-claim.glb"),bytes)
+    await writeFile(path.join(dir,"territorial-claim.json"),JSON.stringify(manifest))
+    console.log("Local uncommissioned Territorial Claim staged for offline inspection")
+  }
   if (previewPack) {
     const result = await stageSettlementPreview({pack:previewPack,client,destination,
       collisionPath:path.join(sourceRoot,"tmp","ai3d_gateway.tsv")})
@@ -142,7 +155,8 @@ export async function stageClient({
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const previewPack = process.argv.includes('--dev') ? process.env.SPACENOVA_PREVIEW_PACK : null
   const compiledDev=process.argv.includes("--dev")&&process.env.SPACENOVA_EQG_DEV==="1"
-  stageClient({previewPack,compiledDev}).then(
+  const industrialPreview=process.env.SPACENOVA_INDUSTRIAL_PREVIEW==="1"
+  stageClient({previewPack,compiledDev,industrialPreview}).then(
     ({destination, modules}) =>
       console.log("SpaceNova: staged " + modules + " game modules and graphics in " + destination),
     error => { console.error(error); process.exitCode = 1 },
