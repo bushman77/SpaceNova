@@ -20,7 +20,7 @@ Preserve the existing campaign and quest contract while planning optional side q
 
 ## Development priority and unresolved decisions
 
-Complete spacecraft construction, optimization and validated runtime integration before expanding into other asset categories. The SunRacer remains the planned complimentary ship. Whether players start in space, on a planet or at a settlement, and when they receive the ship, is not decided. Exact skill advancement rules, research mechanisms, resource depletion, land claims, death, PvP, persistence and crafting/refining offline behavior require further design. No release dates are committed.
+New pilots begin on Earth's surface with ordinary clothing, no usable tools, no credits and an empty backpack. The tutorial teaches hand gathering, personal crafting, basic wearable fabrication and later construction. The first playable milestone is a hand-crafted tool; see [Groundside first craft](GROUNDSIDE_FIRST_CRAFT.md). The grounded complimentary airframe is recovered through research and fabrication before first flight. The earlier orbital-start and locker-equipment proposals are superseded. Preserve existing pilots and campaign progress. The exact ship release mechanics remain subject to review. Exact skill advancement rules, research mechanisms, resource depletion, land claims, death, PvP, persistence and crafting/refining offline behavior require further design. No release dates are committed.
 
 ## Player-facing communication
 
