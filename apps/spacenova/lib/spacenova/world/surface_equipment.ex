@@ -22,7 +22,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
           id: entry.id, item_id: entry.item_id, name: name,
           quantity: entry.quantity, condition: entry.condition, slot: entry.slot,
           previewable: is_nil(entry.slot) and entry.condition > 0 and
-            match?({:ok, _}, binding(entry.item_id))
+            match?({:ok, _}, configured_binding(entry.item_id))
         }
       end)
       {:ok, %{inventory_id: personal.inventory_id, entries: entries}}
@@ -35,7 +35,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
          {:ok, personal} <- Inventory.personal_snapshot(user_id),
          %{slot: nil, condition: condition} = entry when condition > 0 <-
            Enum.find(personal.entries, &(&1.id == entry_id)),
-         {:ok, binding} <- binding(entry.item_id),
+         {:ok, binding} <- configured_binding(entry.item_id),
          {:ok, asset} <- EquipmentAsset.load(binding.root, binding.key, binding.revision),
          :ok <- Inventory.verify_placement_digests(binding, asset),
          {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision),
@@ -57,7 +57,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
-  defp binding(item_id) do
+  defp configured_binding(item_id) do
     Application.get_env(:spacenova, :placeable_equipment, %{})
     |> Map.get(item_id)
     |> Inventory.approved_placement_binding()
