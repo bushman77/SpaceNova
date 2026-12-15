@@ -1,6 +1,6 @@
 # SpaceNova — Prologue revision: researching your way off Earth
 
-**Revision:** 0.2 · 2026-12-14 · **Design proposal. Nothing implemented.**
+**Revision:** 0.3 · 2026-12-14 · **Design proposal. Nothing implemented.**
 
 Owner decisions (2026-12-14, Brad):
 
@@ -59,6 +59,56 @@ leaves a pilot stalled rather than stranded with nothing.
 
 The alternative — the full chain from ore to airframe — is recorded as an option
 below with its cost stated.
+
+## What transfers from Dune: Awakening, and what does not
+
+The owner cites Dune: Awakening as the source of this idea. Section 1 of the
+game direction already frames it correctly — a useful gameplay reference for
+active mining, construction, equipment manufacturing and research progression,
+but never an asset source or a specification to copy. This section records what
+was checked, so a later reader does not have to re-derive it.
+
+**The structural fact that matters most: in Dune: Awakening, flight is not the
+tutorial payoff.** The ornithopter is a mid-progression milestone. Its research
+costs 300 Intel to unlock the branch plus 30 for the vehicle itself, and
+community guides put it at roughly 25 hours in for an efficient player. The
+early game hands you a *ground* vehicle — the sandbike — and keeps you grounded
+for a long time. Research itself is deliberately gated: the game holds the
+system back rather than opening it immediately.
+
+That asymmetry is the thing to understand before borrowing. Dune can afford a
+25-hour grounded ramp because Arrakis *is* the content — the ground is the game.
+SpaceNova's content is twenty-nine solar systems, and the ground is the on-ramp
+to them. The same gate in the same place would bury the campaign.
+
+So there are two honest readings of "research the ship before going to space":
+
+1. **Faithful to Dune's structure.** A long grounded early game, ship at many
+   hours in, the SOL campaign sitting behind all of it. This is a different
+   game from the one in `CAMPAIGN.md`, where chapters 1 through 5 are in space.
+2. **Faithful to Dune's mechanic, compressed.** Discovery yields a schematic,
+   research converts it to knowledge, fabrication converts knowledge into the
+   part, and the part is what gets you airborne — but as a prologue-length arc
+   rather than a 25-hour gate.
+
+This document proposes (2), and the compression should be a deliberate choice
+rather than an accident of borrowing.
+
+**Worth taking:** the discovery-to-schematic-to-fabrication loop, which is
+exactly what G3, G6 and G7 encode. Also Dune's character-creation choice between
+a locked and an unlocked research menu — a direct and well-tested answer to the
+existing "skippable for veterans" principle, letting an experienced player opt
+out of paced unlocks without skipping the content.
+
+**Worth reconsidering:** the prologue currently excludes ground vehicles, on the
+grounds that feeling the carry limit is what makes a rover meaningful. Dune
+orders it the other way and gives the ground vehicle early. The rover may belong
+at the end of the prologue or in Chapter 1 rather than much later.
+
+**Not to take:** base decay and offline destruction, which section 13 forbids
+introducing without explicit approval; PvP zoning, which is open in section 37;
+and the item-damage economics around buying used parts, which cuts against the
+repair model the capability work already established.
 
 ## The shape: rewrite the presentation, extend the data
 
