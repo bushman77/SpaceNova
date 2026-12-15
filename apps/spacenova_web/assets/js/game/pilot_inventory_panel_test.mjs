@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {PilotInventoryPanel, creditLabel, cargoRows, equipmentRows,
-  installedRows} from "./pilot_inventory_panel.mjs"
+  installedRows, inventoryCells, inventoryCondition} from "./pilot_inventory_panel.mjs"
 
 const source = name => readFileSync(new URL(name, import.meta.url), "utf8")
 
@@ -66,4 +66,22 @@ test("panel opens without docking, refreshes on demand and ignores closed replie
   assert.equal(panel.data, null)
   assert.equal(root.style.display, "none")
   assert.equal(panel.busy, false)
+})
+
+test("MMO inventory keeps distinct stacks and grows beyond the visual minimum", () => {
+  const a = {id:"a", quantity:1}, b = {id:"b", quantity:12}
+  assert.equal(inventoryCells([]).length, 30)
+  assert.deepEqual(inventoryCells([a,b,{id:"zero",quantity:0}]).slice(0,3), [a,b,null])
+  const full = Array.from({length:31}, (_,i)=>({id:String(i),quantity:1}))
+  assert.equal(inventoryCells(full).length,36)
+  assert.equal(inventoryCells(full)[30].id,"30")
+  assert.equal(inventoryCondition(10000),"100%")
+  assert.equal(inventoryCondition(8750),"87.5%")
+  assert.equal(inventoryCondition(null),null)
+  const markup = source("../../../lib/spacenova_web/controllers/game_html/show.html.heex")
+  for (const tab of ["personal","cargo","equipment","configs"]) {
+    assert.match(markup,new RegExp('data-inventory-tab="'+tab+'"'))
+    assert.match(markup,new RegExp('data-inventory-pane="'+tab+'"'))
+  }
+  assert.match(markup,/id="pilot-inventory-preview"/)
 })

@@ -1896,86 +1896,70 @@
     </div>
   </nav>
 
-  <%!-- Both Atlas and cockpit open the same authenticated read-only inventory.
-       It overlays the mode without rerouting, docking or changing propulsion. --%>
+  <%!-- Personal bag, ship cargo, loose gear and loadouts share the
+       authenticated read-only inventory view. No client-owned slot mutations. --%>
   <section
     id="pilot-inventory-panel"
     style="display: none"
     role="dialog"
     aria-modal="true"
     aria-labelledby="pilot-inventory-title"
-    class="pointer-events-auto absolute inset-0 z-[165] items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm"
+    class="pointer-events-auto absolute inset-0 z-[165] items-center justify-center bg-slate-950/30 p-3"
   >
-    <div class="max-h-[93vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-cyan-400/55 bg-slate-950/95 p-5 font-mono text-slate-100 shadow-2xl sm:p-7">
+    <div class="mmo-inventory-window max-h-[93vh] w-full overflow-y-auto font-mono text-slate-100">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p class="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">
-            SPACENOVA / PILOT CARGO & EQUIPMENT
-          </p>
-          <h2 id="pilot-inventory-title" class="mt-2 text-xl font-bold text-white">
-            Ship Inventory
-          </h2>
-          <p id="pilot-inventory-ship" class="mt-1 text-sm text-slate-400">
-            Synchronizing ship data…
-          </p>
+          <p class="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">SPACENOVA / INVENTORY</p>
+          <h2 id="pilot-inventory-title" class="mt-1 text-xl font-bold text-white">Inventory</h2>
+          <p id="pilot-inventory-ship" class="text-xs text-slate-400">Synchronizing ship data…</p>
         </div>
         <div class="flex gap-2">
-          <button id="pilot-inventory-refresh" type="button" class="nav-button text-xs">
-            Refresh
-          </button>
-          <button id="pilot-inventory-close" type="button" class="nav-button text-xs">
-            Close [I / Esc]
-          </button>
+          <button id="pilot-inventory-refresh" type="button" class="nav-button text-xs">Refresh</button>
+          <button id="pilot-inventory-close" type="button" class="nav-button text-xs">Close [I / Esc]</button>
         </div>
       </div>
-      <p
-        id="pilot-inventory-message"
-        role="status"
-        aria-live="polite"
-        class="mt-4 min-h-5 text-xs text-cyan-200"
-      >
-        Requesting inventory…
-      </p>
-      <div class="mt-4 grid gap-3 sm:grid-cols-3">
-        <div class="rounded-xl border border-slate-700/60 bg-slate-900/70 p-3">
-          <p class="text-xs text-slate-400">Credits</p>
-          <p id="pilot-inventory-credits" class="mt-1 text-lg font-bold text-amber-300">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-700/60 bg-slate-900/70 p-3">
-          <p class="text-xs text-slate-400">Cargo hold</p>
-          <p id="pilot-inventory-capacity" class="mt-1 text-lg font-bold text-emerald-300">—</p>
-        </div>
-        <div class="rounded-xl border border-slate-700/60 bg-slate-900/70 p-3">
-          <p class="text-xs text-slate-400">Active configuration</p>
-          <p id="pilot-inventory-active" class="mt-1 text-lg font-bold text-cyan-300">—</p>
-        </div>
+      <div class="mmo-inventory-tabs" role="group" aria-label="Inventory containers">
+        <button type="button" data-inventory-tab="personal" aria-pressed="true">Personal</button>
+        <button type="button" data-inventory-tab="cargo" aria-pressed="false">Ship cargo</button>
+        <button type="button" data-inventory-tab="equipment" aria-pressed="false">Ship gear</button>
+        <button type="button" data-inventory-tab="configs" aria-pressed="false">Loadouts</button>
       </div>
-      <div class="mt-5 grid gap-5 md:grid-cols-2">
-        <section aria-label="Cargo hold">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-300">Cargo hold</h3>
-          <ul id="pilot-inventory-cargo" class="mt-2 grid gap-2 text-xs"></ul>
-        </section>
-        <section aria-label="Uninstalled equipment">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-cyan-300">
-            Stored equipment
-          </h3>
-          <ul id="pilot-inventory-equipment" class="mt-2 grid gap-2 text-xs"></ul>
-        </section>
+      <p id="pilot-inventory-message" role="status" aria-live="polite" class="mt-2 min-h-5 text-xs text-cyan-200">Requesting inventory…</p>
+      <div class="mmo-inventory-body">
+        <div class="min-w-0">
+          <section data-inventory-pane="personal" aria-label="Personal inventory">
+            <ul id="pilot-inventory-personal" class="mmo-inventory-grid"></ul>
+          </section>
+          <section data-inventory-pane="cargo" aria-label="Ship cargo" hidden>
+            <p class="mb-2 text-xs text-slate-300">Cargo hold: <span id="pilot-inventory-capacity" class="text-emerald-300">—</span></p>
+            <ul id="pilot-inventory-cargo" class="mmo-inventory-grid"></ul>
+          </section>
+          <section data-inventory-pane="equipment" aria-label="Stored ship equipment" hidden>
+            <ul id="pilot-inventory-equipment" class="mmo-inventory-grid"></ul>
+          </section>
+          <section data-inventory-pane="configs" aria-label="Installed loadouts" hidden>
+            <p id="pilot-inventory-active" class="mb-2 text-sm text-cyan-300">—</p>
+            <div id="pilot-inventory-configs" class="grid gap-3 sm:grid-cols-2"></div>
+          </section>
+        </div>
+        <aside id="pilot-inventory-details" class="mmo-inventory-details" aria-label="Selected item">
+          <div id="pilot-inventory-item-glyph" class="mmo-inventory-detail-glyph" aria-hidden="true">◇</div>
+          <h3 id="pilot-inventory-item-name" class="mt-3 font-bold text-cyan-100">Select an item</h3>
+          <p id="pilot-inventory-item-category" class="mb-3 text-xs capitalize text-slate-400">Inspect your inventory</p>
+          <div class="grid gap-1 text-xs text-slate-200">
+            <p id="pilot-inventory-item-quantity"></p>
+            <p id="pilot-inventory-item-condition"></p>
+            <p id="pilot-inventory-item-mass"></p>
+            <p id="pilot-inventory-item-volume"></p>
+            <p id="pilot-inventory-item-slot"></p>
+          </div>
+          <button type="button" id="pilot-inventory-preview" class="nav-button mt-4 w-full text-xs" hidden>Preview placement</button>
+        </aside>
       </div>
-      <section aria-label="Personal inventory" class="mt-5">
-        <h3 class="text-sm font-bold uppercase tracking-wider text-cyan-300">Personal inventory</h3>
-        <ul id="pilot-inventory-personal" class="mt-2 grid gap-2 text-xs"></ul>
-      </section>
-      <section aria-label="Installed equipment" class="mt-5">
-        <h3 class="text-sm font-bold uppercase tracking-wider text-amber-300">
-          Installed loadouts
-        </h3>
-        <div id="pilot-inventory-configs" class="mt-2 grid gap-3 sm:grid-cols-2"></div>
-      </section>
-      <p class="mt-5 text-xs text-slate-400">
-        Read-only while flying. Equipment can be purchased and fitted at Ilya Quill's
-        Green Starbase outfitting counter.
-      </p>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-700/60 pt-3 text-xs">
+        <span id="pilot-inventory-stack-count" class="text-slate-400"></span>
+        <span class="text-slate-400">Credits <strong id="pilot-inventory-credits" class="ml-2 text-amber-300">—</strong></span>
+      </div>
     </div>
   </section>
 

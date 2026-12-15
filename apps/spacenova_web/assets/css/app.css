@@ -2386,3 +2386,37 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 .ground-controller-panel button{padding:8px 10px;background:#2c514e;border-radius:5px;color:white;width:100%;text-align:left;}
 .ground-controller-panel button:focus-visible{outline:2px solid #a7f3d0;}
 @media(max-width:760px){.ground-controller-panel{top:150px;}}
+
+/* Compact MMO inventory: empty cells are visual placeholders, not capacity. */
+.mmo-inventory-window {
+  max-width: 48rem;
+  padding: 1.15rem;
+  border: 1px solid rgb(103 232 249 / 0.45);
+  border-radius: 0.85rem;
+  background: rgb(3 9 22 / 0.97);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.55);
+}
+.mmo-inventory-tabs {display:flex; flex-wrap:wrap; gap:0.35rem; margin-top:1rem}
+.mmo-inventory-tabs button {
+  border:1px solid #334155; border-radius:.35rem; padding:.45rem .7rem;
+  color:#94a3b8; background:#101a2c; font-size:.75rem; cursor:pointer;
+}
+.mmo-inventory-tabs button[aria-pressed="true"] {
+  border-color:#67e8f9; background:#103347; color:#cffafe;
+}
+.mmo-inventory-body {display:grid; grid-template-columns:minmax(0,1fr) minmax(10rem,13rem); gap:.85rem;}
+.mmo-inventory-body:has(#pilot-inventory-details[hidden]) {grid-template-columns:minmax(0,1fr)}
+.mmo-inventory-grid {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.35rem; list-style:none; padding:0; margin:0}
+.mmo-inventory-cell {aspect-ratio:1; min-width:0; border:1px solid #283a50; border-radius:.3rem; overflow:hidden; background:#0b1526;}
+.mmo-inventory-empty {background:linear-gradient(145deg,#0a1221,#101a2b); border-color:#1e3047; box-shadow:inset 0 0 8px #030711;}
+.mmo-inventory-item {position:relative; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:.15rem; background:linear-gradient(145deg,#17364b,#0b182a); color:#a5f3fc; cursor:pointer; border:1px solid transparent;}
+.mmo-inventory-item:hover,.mmo-inventory-item[aria-pressed="true"] {border-color:#67e8f9; background:#14384a;}
+.mmo-inventory-item:focus-visible,.mmo-inventory-tabs button:focus-visible {outline:2px solid #67e8f9; outline-offset:-2px;}
+.mmo-inventory-glyph {font-size:clamp(1rem,2.5vw,1.9rem); line-height:1; margin-bottom:.2rem;}
+.mmo-inventory-name {font-size:.55rem; line-height:1.1; width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; color:#e2e8f0;}
+.mmo-inventory-count,.mmo-inventory-equipped {position:absolute; font-size:.65rem; font-weight:bold; text-shadow:0 1px 3px #000; color:#fde68a;}
+.mmo-inventory-count {right:.22rem; top:.12rem;}
+.mmo-inventory-equipped {left:.22rem; top:.12rem; color:#86efac;}
+.mmo-inventory-details {min-width:0; padding:.8rem; border:1px solid #283a50; border-radius:.45rem; background:#0b1526; overflow-wrap:anywhere;}
+.mmo-inventory-detail-glyph {display:grid; place-items:center; aspect-ratio:1; max-width:4.8rem; background:#102c3e; color:#a5f3fc; font-size:2.7rem; border:1px solid #325269; border-radius:.4rem;}
+@media(max-width:620px) {.mmo-inventory-body {grid-template-columns:minmax(0,1fr)} .mmo-inventory-details {min-height:0} .mmo-inventory-detail-glyph {display:none}}

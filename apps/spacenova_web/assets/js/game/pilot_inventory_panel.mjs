@@ -12,6 +12,20 @@ export const equipmentRows = inventory =>
   (inventory?.equipment || []).filter(item =>
     Number.isInteger(item.quantity) && item.quantity > 0)
 
+// Visual cells are not a storage limit: the server still enforces mass,
+ // volume, ownership and stack limits. Expand the grid for every real stack.
+export function inventoryCells(entries, columns = 6, minimum = 30) {
+  const items = (entries || []).filter(item => item && Number.isInteger(item.quantity) && item.quantity > 0)
+  const length = Math.max(minimum, Math.ceil(items.length / columns) * columns)
+  return Array.from({length}, (_, index) => items[index] || null)
+}
+
+export const inventoryCondition = value =>
+  Number.isInteger(value) && value >= 0 && value <= 10000 ? (value / 100).toFixed(value % 100 ? 1 : 0) + "%" : null
+
+const glyphs = {equipment:"▣", tool:"⚒", material:"◆", component:"⚙",
+  consumable:"✚", laser:"ϟ", generator:"◈", cargo:"▧"}
+const glyph = category => glyphs[category] || "◇"
 const prettyId = id => text(id).replaceAll("_", " ").toUpperCase()
 
 export function installedRows(config, catalog = [], ship = null) {
@@ -45,6 +59,15 @@ export class PilotInventoryPanel {
     this.busy = false
     this.seq = 0
     this.data = null
+    this.tab = "personal"
+    this.selectedId = null
+    for (const button of root?.querySelectorAll?.("[data-inventory-tab]") || []) {
+      button.addEventListener("click", () => this.selectTab(button.dataset.inventoryTab))
+    }
+    root?.querySelector("#pilot-inventory-preview")?.addEventListener("click", () => {
+      const item = this.entriesForTab().find(item => item.id === this.selectedId)
+      if (this.tab === "personal" && item?.previewable) this.onPreview?.(item)
+    })
     root?.querySelector("#pilot-inventory-close")?.addEventListener("click", () => this.close())
     root?.querySelector("#pilot-inventory-refresh")?.addEventListener("click",
       () => this.refresh())
@@ -54,6 +77,11 @@ export class PilotInventoryPanel {
     if (!this.root || this.opened) return
     this.previousFocus = typeof document !== "undefined" ? document.activeElement : null
     this.opened = true
+    this.tab = "personal"
+    this.selectedId = null
+    this.data = null
+    this.syncTabs()
+    this.clearContents()
     this.root.style.display = "flex"
     this.onOpen?.()
     this.root.querySelector("#pilot-inventory-close")?.focus({preventScroll: true})
@@ -99,6 +127,118 @@ export class PilotInventoryPanel {
     if (label) label.textContent = message
   }
 
+  selectTab(tab) {
+    if (!["personal", "cargo", "equipment", "configs"].includes(tab)) return
+    this.tab = tab
+    this.selectedId = null
+    this.syncTabs()
+    this.render()
+  }
+
+  syncTabs() {
+    for (const button of this.root?.querySelectorAll?.("[data-inventory-tab]") || []) {
+      button.setAttribute("aria-pressed", String(button.dataset.inventoryTab === this.tab))
+    }
+    for (const pane of this.root?.querySelectorAll?.("[data-inventory-pane]") || []) {
+      pane.hidden = pane.dataset.inventoryPane !== this.tab
+    }
+  }
+
+  clearContents() {
+    for (const id of ["personal", "cargo", "equipment", "configs"]) {
+      this.root?.querySelector("#pilot-inventory-" + id)?.replaceChildren()
+    }
+    this.renderDetails(null)
+  }
+
+  entriesForTab(tab = this.tab) {
+    if (!this.data) return []
+    if (tab === "personal") return (this.data.personal?.entries || []).filter(item => Number.isInteger(item.quantity) && item.quantity > 0)
+    if (tab === "cargo") return cargoRows(this.data).map(item => ({...item, category: "cargo"}))
+    if (tab === "equipment") {
+      const categories = new Map((this.data.catalog || []).map(item => [item.id, item.category]))
+      return equipmentRows(this.data).map(item => ({...item, category: item.category || categories.get(item.id) || "equipment"}))
+    }
+    return []
+  }
+
+  renderDetails(item) {
+    const details = this.root?.querySelector("#pilot-inventory-details")
+    if (!details) return
+    const write = (id, value) => {
+      const node = this.root.querySelector("#pilot-inventory-item-" + id)
+      if (node) node.textContent = value
+    }
+    write("glyph", item ? glyph(item.category) : "◇")
+    write("name", item ? item.name : "Select an item")
+    write("category", item ? text(item.category || "item").replaceAll("_", " ") : "Inspect your inventory")
+    write("quantity", item ? "Quantity: " + item.quantity : "")
+    const condition = inventoryCondition(item?.condition)
+    write("condition", condition ? "Condition: " + condition : "")
+    write("mass", item?.mass_g != null ? "Stack mass: " + (item.mass_g * item.quantity / 1000).toFixed(2) + " kg" :
+      item?.total_tonnes != null ? "Stack mass: " + item.total_tonnes + " t" : "")
+    write("volume", item?.volume_ml != null ? "Stack volume: " + (item.volume_ml * item.quantity / 1000).toFixed(2) + " L" : "")
+    write("slot", item?.slot ? "Equipped: " + text(item.slot).replaceAll("_", " ") : "")
+    const preview = this.root.querySelector("#pilot-inventory-preview")
+    if (preview) preview.hidden = !(this.tab === "personal" && item?.previewable && this.onPreview)
+  }
+
+  selectItem(item) {
+    this.selectedId = item?.id ?? null
+    for (const button of this.root?.querySelectorAll?.("[data-inventory-item]") || []) {
+      button.setAttribute("aria-pressed", String(button.dataset.inventoryItem === text(this.selectedId)))
+    }
+    this.renderDetails(item)
+  }
+
+  renderGrid(tab) {
+    const list = this.root.querySelector("#pilot-inventory-" + tab)
+    if (!list) return
+    const entries = this.entriesForTab(tab)
+    const cells = inventoryCells(entries).map(item => {
+      const li = document.createElement("li")
+      li.className = "mmo-inventory-cell"
+      if (!item) {
+        li.classList.add("mmo-inventory-empty")
+        li.setAttribute("aria-hidden", "true")
+        return li
+      }
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = "mmo-inventory-item"
+      button.dataset.inventoryItem = text(item.id)
+      button.setAttribute("aria-pressed", String(tab === this.tab && item.id === this.selectedId))
+      button.setAttribute("aria-label", item.name + ", quantity " + item.quantity)
+      button.title = item.name + " · x" + item.quantity
+      const icon = document.createElement("span")
+      icon.className = "mmo-inventory-glyph"
+      icon.setAttribute("aria-hidden", "true")
+      icon.textContent = glyph(item.category)
+      const count = document.createElement("span")
+      count.className = "mmo-inventory-count"
+      count.textContent = text(item.quantity)
+      const label = document.createElement("span")
+      label.className = "mmo-inventory-name"
+      label.textContent = item.name
+      button.append(icon, count, label)
+      if (item.slot) {
+        const equipped = document.createElement("span")
+        equipped.className = "mmo-inventory-equipped"
+        equipped.textContent = "E"
+        button.append(equipped)
+      }
+      button.addEventListener("click", () => this.selectItem(item))
+      li.append(button)
+      return li
+    })
+    list.replaceChildren(...cells)
+    if (tab === this.tab) {
+      const count = this.root.querySelector("#pilot-inventory-stack-count")
+      if (count) count.textContent = entries.length + (entries.length === 1 ? " stack" : " stacks")
+      this.selectItem(entries.find(item => item.id === this.selectedId) || null)
+    }
+  }
+
   render() {
     if (!this.data || !this.root) return
     const view = this.data
@@ -114,35 +254,11 @@ export class PilotInventoryPanel {
       (view.cargo?.capacity_tonnes || 0) + " t")
     write("#pilot-inventory-active", "Configuration " + view.active_configuration)
 
-    const items = (selector, entries, format, empty) => {
-      const list = target(selector)
-      if (!list) return
-      const rows = entries.map(entry => row(format(entry)))
-      list.replaceChildren(...(rows.length ? rows : [row(empty)]))
-    }
-    items("#pilot-inventory-cargo", cargoRows(view),
-      item => item.name + " · " + item.quantity + " units · " +
-        item.total_tonnes + " t", "Cargo hold is empty")
-    items("#pilot-inventory-equipment", equipmentRows(view),
-      item => item.name + " · x" + item.quantity, "No uninstalled equipment")
-
-    const personal = target("#pilot-inventory-personal")
-    if (personal) {
-      const rows = (view.personal?.entries || []).map(item => {
-        const li = row(item.name + " · x" + item.quantity + (item.slot ? " · equipped" : ""))
-        if (item.previewable && this.onPreview) {
-          const button = document.createElement("button")
-          button.type = "button"
-          button.className = "ml-2 rounded border border-cyan-500/50 px-2 py-1 text-cyan-200"
-          button.textContent = "Preview placement"
-          button.addEventListener("click", () => this.onPreview(item))
-          li.appendChild(button)
-        }
-        return li
-      })
-      personal.replaceChildren(...(rows.length ? rows : [row("Personal inventory is empty")]))
-    }
-
+    for (const tab of ["personal", "cargo", "equipment"]) this.renderGrid(tab)
+    const details = target("#pilot-inventory-details")
+    if (details) details.hidden = this.tab === "configs"
+    const count = target("#pilot-inventory-stack-count")
+    if (count && this.tab === "configs") count.textContent = ""
     const configs = target("#pilot-inventory-configs")
     if (configs) {
       const elements = (view.configurations || []).map(config => {

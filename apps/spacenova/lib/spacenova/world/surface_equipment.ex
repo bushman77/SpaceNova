@@ -14,12 +14,16 @@ defmodule SpaceNova.World.SurfaceEquipment do
   def inventory(user_id) do
     with {:ok, personal} <- Inventory.personal_snapshot(user_id) do
       entries = Enum.map(personal.entries, fn entry ->
-        name = case Catalog.fetch(entry.item_id) do
-          {:ok, definition} -> definition.name
-          :error -> entry.item_id
+        definition = case Catalog.fetch(entry.item_id) do
+          {:ok, definition} -> definition
+          :error -> nil
         end
         %{
-          id: entry.id, item_id: entry.item_id, name: name,
+          id: entry.id, item_id: entry.item_id,
+          name: if(definition, do: definition.name, else: entry.item_id),
+          category: if(definition, do: Atom.to_string(definition.category), else: nil),
+          mass_g: if(definition, do: definition.mass_g, else: nil),
+          volume_ml: if(definition, do: definition.volume_ml, else: nil),
           quantity: entry.quantity, condition: entry.condition, slot: entry.slot,
           previewable: is_nil(entry.slot) and entry.condition > 0 and
             match?({:ok, _}, configured_binding(entry.item_id))

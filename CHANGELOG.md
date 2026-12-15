@@ -1,3 +1,7 @@
+## 2026-12-15 — MMO inventory presentation
+
+- Personal inventory defaults to a six-column visual stack grid, expanding beyond 30 cells without introducing a slot capacity rule. Separate tabs for ship cargo, loose ship gear and installed loadouts. Select a stack for authoritative condition, quantity, category and available mass/volume; preserve the surface placement preview action. Category glyphs are placeholders until item icons are authored. No drag-and-drop, transfer, equip, destroy or settlement mutation introduced. Client and server regression execution pending.
+
 ## 2026-12-15 — Earth-surface registration checkpoint
 
 - Atomically provision new pilots at Earth Arrival Site, using the existing server-validated passenger/berth checkpoint; reconnect preserves location and docked join closes the Atlas. Old isolated Sector 1-1 tests retain legacy entry. Explicit development-only helper relocates a logged-out pilot on the initial Earth voyage. This does not yet implement the stranded physical ship, disabled drive, survey/mining/research/fabrication tutorial, or launch progression lock; the orbital berth remains a transitional internal representation. Existing established accounts are not migrated. Added regression test; execution pending. Remove unused content manifest binding.
