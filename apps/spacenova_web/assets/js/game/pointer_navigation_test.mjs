@@ -94,7 +94,7 @@ class FakeScheduler {
   }
 }
 
-const setup = ({ship = {x: 0, y: 0}, interceptPointerDown = () => false} = {}) => {
+const setup = ({ship = {x: 0, y: 0}, interceptPointerDown = () => false, active = () => true} = {}) => {
   const canvas = new FakeCanvas()
   const windowTarget = new FakeEventTarget()
   const documentTarget = new FakeEventTarget()
@@ -117,6 +117,7 @@ const setup = ({ship = {x: 0, y: 0}, interceptPointerDown = () => false} = {}) =
     shipPosition: () => shipPosition,
     sendDestination: destination => commands.push(destination),
     interceptPointerDown,
+    active,
   }).attach()
 
   return {
@@ -293,4 +294,15 @@ test("non-left and secondary pointers are ignored", () => {
 
   assert.deepEqual(commands, [{x: 100, y: 0}])
   assert.equal(canvas.hasPointerCapture(3), false)
+})
+
+test("groundside clicks do not prevent mouse-look or capture navigation",()=>{
+  let targeted=0
+  const {canvas,commands,scheduler}=setup({active:()=>false,interceptPointerDown:()=>{targeted++;return true}})
+  const down=canvas.dispatch("pointerdown",{clientX:120,clientY:80})
+  assert.equal(down.defaultPrevented,false)
+  assert.equal(canvas.hasPointerCapture(1),false)
+  scheduler.advance(500)
+  assert.equal(targeted,0)
+  assert.deepEqual(commands,[])
 })

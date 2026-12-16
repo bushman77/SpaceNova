@@ -54,3 +54,10 @@ Slots are server-validated against explicitly allowed per-item held slots. Old b
 - Three pure Node targeting tests and client JS syntax checks passed. ExUnit tests added for loose-versus-large resources and vertical aim; Mix and Three.js runtime dependencies unavailable here. Native visual verification, actual boulder terrain placement, SBS and headset control remain pending. No migration or habitat regeneration.
 
 The tool and reticle are regional Three.js scene objects rather than a desktop-only SVG. They follow the local walking yaw/pitch and smoothed eye height, hide during menus or when the slot is changed, and the beam targets the visible deposit volume while cutting. They are not remotely replicated player-held models. The headset's independent head rotation does not change the server's walking aim. The large boulder render bounds are an approximation, not a new authoritative solid obstacle.
+
+## 2026-12-16 — Continuous groundside cutter and mouse-look
+
+- Hold either mouse button (or controller RT/RB) with a selected, powered cutter to emit a visible beam even when no mineral is under the reticle. G retains hand gathering and can also activate the cutter. Turning, walking or sweeping the beam onto a deposit remains independent of the trigger; losing the target cancels only extraction progress, not the beam. Server-validated cutting still requires an aimed large deposit, and consumes pack energy only on completed settlement; air shots are visual in this iteration.
+- Disable ship pointer navigation while walking, preserve mouse-look during a held click, and allow bounded on-canvas motion while pointer lock is pending/unavailable. Mouse release, focus loss, menus, slot switching and stale controller samples stop the relevant trigger. Ship controls are unchanged.
+- 36 Node targeting, pointer navigation, walking and native controller tests passed; client syntax checks passed. Added a Three.js scene-level cutter interaction regression; Three.js and Mix are unavailable in this environment, so run the scene test and existing ExUnit suite locally. Native playtest remains necessary. No schema migration or habitat regeneration.
+

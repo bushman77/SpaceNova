@@ -88,3 +88,26 @@ test("analog movement merges with keyboard and releases only the gamepad", () =>
   controls.frame(200)
   assert.equal(looks.length,1)
 })
+
+test("held click does not block movement or aiming before and after pointer lock",()=>{
+  const handlers={}, docHandlers={}, canvasHandlers={}, moves=[], looks=[]
+  const canvas={addEventListener:(n,fn)=>canvasHandlers[n]=fn,requestPointerLock:()=>Promise.resolve()}
+  const doc={pointerLockElement:null,addEventListener:(n,fn)=>docHandlers[n]=fn}
+  const win={document:doc,performance:{now:()=>100},addEventListener:(n,fn)=>{(handlers[n]??=[]).push(fn)}}
+  const controls=new StationWalkingControls({active:()=>true,immediateLook:()=>true,canvas,win,
+    sendWalk:x=>moves.push(x),sendLook:x=>looks.push(x)}).start()
+  canvasHandlers.pointerdown({button:0,buttons:1,clientX:200,clientY:200})
+  controls.key({code:"KeyW",target:{}},true)
+  handlers.mousemove[0]({target:canvas,buttons:1,clientX:220,clientY:180})
+  assert.deepEqual(moves.at(-1),{forward:1,strafe:0,turn:0})
+  assert.deepEqual(looks.at(-1),{delta_yaw:.05,delta_pitch:.05})
+  doc.pointerLockElement=canvas;docHandlers.pointerlockchange()
+  handlers.mousemove[0]({target:canvas,buttons:1,movementX:40,movementY:20})
+  assert.deepEqual(looks.at(-1),{delta_yaw:.1,delta_pitch:-.05})
+  assert.equal(controls.held.has("KeyW"),true)
+  canvasHandlers.pointerdown({button:0,buttons:1})
+  controls.key({code:"KeyD",target:{}},true)
+  assert.deepEqual(moves.at(-1),{forward:1,strafe:1,turn:0})
+  controls.release()
+  assert.deepEqual(moves.at(-1),{forward:0,strafe:0,turn:0})
+})

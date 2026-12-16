@@ -621,7 +621,7 @@ class SpaceClient {
       }
     }, true)
     window.addEventListener("keyup", event => {
-      if(event.code==="KeyG")this.surfaceGathering.release()
+      if(event.code==="KeyG")this.surfaceGathering.release("keyboard")
     },true)
     window.addEventListener("blur",()=>this.surfaceGathering.release())
     document.addEventListener("visibilitychange",()=>{
@@ -698,6 +698,7 @@ class SpaceClient {
       destinationForPointer: () => null,
       shipPosition: () => this.entities.get(this.selfId)?.target,
       sendDestination: destination => this.sendDestination(destination),
+      active: () => !this.docked && !this.shipWalkPose,
       // In cockpit mode click selects targets; travel is plotted on the atlas.
       interceptPointerDown: pointer => {
         // While pointer-locked, the mouse coordinates are frozen: left-click
@@ -715,6 +716,29 @@ class SpaceClient {
       },
     }).attach()
     this.canvas.addEventListener("pointerdown", event => this.handleLaserPointerDown(event))
+    // Walking fire must not invoke ship target selection or capture the pointer
+    // as a drag. Mouse events also support overlapping left/right buttons.
+    this.canvas.addEventListener("mousedown", event => {
+      if (!this.canGatherSurface() || ![0,2].includes(event.button)) return
+      event.preventDefault()
+      this.surfaceGathering?.press(event.button === 0 ? "mouse-left" : "mouse-right")
+    })
+    window.addEventListener("mouseup", event => {
+      if (event.button === 0 || event.button === 2)
+        this.surfaceGathering?.release(event.button === 0 ? "mouse-left" : "mouse-right")
+    })
+    this.canvas.addEventListener("mouseleave", () => {
+      if (document.pointerLockElement !== this.canvas) {
+        this.surfaceGathering?.release("mouse-left")
+        this.surfaceGathering?.release("mouse-right")
+      }
+    })
+    document.addEventListener("pointerlockchange", () => {
+      if (document.pointerLockElement !== this.canvas) {
+        this.surfaceGathering?.release("mouse-left")
+        this.surfaceGathering?.release("mouse-right")
+      }
+    })
     this.canvas.addEventListener("contextmenu", event => {
       if (!this.navComputer?.isOpen) event.preventDefault()
     })
@@ -725,12 +749,16 @@ class SpaceClient {
       fire: done => this.fireReadyWeapon(done),
     })
     window.addEventListener("pointerup", event => {
+      if (event.button === 0 || event.button === 2)
+        this.surfaceGathering?.release(event.button === 0 ? "mouse-left" : "mouse-right")
       if (event.button === 2) {
         this.manualLaserPointerHeld = false
         this.spaceLaser.release()
       }
     })
     window.addEventListener("pointercancel", () => {
+      this.surfaceGathering?.release("mouse-left")
+      this.surfaceGathering?.release("mouse-right")
       this.manualLaserPointerHeld = false
       this.spaceLaser.release()
     })
@@ -1926,7 +1954,11 @@ class SpaceClient {
   }
 
   handleLaserPointerDown(event) {
-    if (this.shipWalkPose) return
+    if (this.docked || this.shipWalkPose) {
+      if (this.canGatherSurface() && [0,2].includes(event.button))
+        this.surfaceGathering?.press(event.button === 0 ? "mouse-left" : "mouse-right")
+      return
+    }
     const input = this.flightInputState()
     const active = input === "ready"
     const takeover = input === "cruise" && this.inSystemCruise()
@@ -2421,7 +2453,7 @@ class SpaceClient {
       !this.inventoryPanel?.opened && !this.stationNpcDialogOpen &&
       !this.outfittingPanel?.opened && !this.tradePanel?.opened &&
       !this.dispatchOfferOpen && !this.solarEncounter && !this.respawnPending &&
-      !this.equipmentGhost?.active)
+      !this.equipmentGhost?.active && !this.globalChat?.editing && !document.hidden)
   }
 
   advanceCompiledPlayer(time,dt) {
@@ -2921,6 +2953,7 @@ class SpaceClient {
       resourceInterior.compiledSurfaceId === resourcePlayer.id && this.channel?.state === "joined"
       ? {id:resourcePlayer.id,interior:resourceInterior,channel:this.channel} : null,
       resourcePlayer?.view(), this.canGatherSurface(), time)
+    this.surfaceGathering?.gamepadTrigger(this.canGatherSurface() && this.nativeFlightGamepad?.isWalkingFiring())
     this.equipmentGhost?.frame()
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)

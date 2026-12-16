@@ -31,3 +31,25 @@ export function aimedMineral(nodes,pose,reach=4){
   return target
 }
 export const sameDeposit=(a,b)=>Boolean(a&&b&&a.id===b.id&&a.generation===b.generation)
+
+// A held fire control is independent of target acquisition. Multiple input
+// sources may overlap; releasing one does not cancel another.
+export class CutterTrigger {
+  constructor(){this.sources=new Set()}
+  hold(source){this.sources.add(source)}
+  release(source){this.sources.delete(source)}
+  clear(){this.sources.clear()}
+  get held(){return this.sources.size>0}
+}
+export function miningTransition(current,target,firing){
+  if(current&&!firing)return "cancel"
+  if(current&&!sameDeposit(current,target))return target?"replace":"cancel"
+  if(!current&&firing&&target)return "start"
+  return current?"keep":"idle"
+}
+export function cutterBeamEnd(pose,hit,reach=4){
+  if(hit)return hit
+  if(!pose||![pose.x,pose.y,pose.z,pose.yaw,pose.pitch].every(Number.isFinite))return null
+  const direction=viewDirection(pose)
+  return {x:pose.x+direction.x*reach,y:pose.y+CUTTER_EYE_HEIGHT+direction.y*reach,z:pose.z+direction.z*reach}
+}

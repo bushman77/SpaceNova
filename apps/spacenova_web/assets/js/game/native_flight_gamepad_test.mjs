@@ -183,3 +183,35 @@ test("preferred horizontal axes never cross-couple turn and strafe",()=>{
   assert.deepEqual(stationGamepadInput({left_x:-1}),{forward:0,strafe:0,turn:-1,pitch:0})
   assert.deepEqual(stationGamepadInput({right_x:-1}),{forward:0,strafe:-1,turn:0,pitch:0})
 })
+
+test("walking cutter trigger remains independent of movement and dialogue",async()=>{
+  let time=0,focused=true,sample={connected:true,id:"0",rt:1},interactions=0
+  const moves=[]
+  const controls=new FlightControls({now:()=>time,active:()=>false,send:()=>{}})
+  const walking=new StationWalkingControls({active:()=>true,canvas:null,win:{},
+    sendWalk:x=>moves.push(x),sendLook:()=>{}})
+  const pad=new NativeFlightGamepad({controls,walking,read:()=>sample,now:()=>time,
+    focused:()=>focused,onInteract:()=>interactions++})
+  await pad.tick(time)
+  assert.equal(pad.isWalkingFiring(),false)
+  sample.rt=0
+  await pad.tick(time+=30)
+  sample={...sample,rt:1,left_y:1,right_x:.6}
+  await pad.tick(time+=30)
+  assert.equal(pad.isWalkingFiring(),true)
+  assert.equal(pad.isFiring(),false)
+  assert.equal(moves.at(-1).forward,1)
+  assert.ok(moves.at(-1).strafe>0)
+  sample.rt=0;sample.rb=true
+  await pad.tick(time+=30)
+  assert.equal(pad.isWalkingFiring(),true)
+  sample.rb=false;sample.r3=true
+  await pad.tick(time+=30)
+  assert.equal(pad.isWalkingFiring(),false)
+  assert.equal(interactions,1)
+  sample.r3=false;sample.rt=1
+  await pad.tick(time+=30)
+  assert.equal(pad.isWalkingFiring(),true)
+  focused=false;pad.tick(time+=30)
+  assert.equal(pad.isWalkingFiring(),false)
+})

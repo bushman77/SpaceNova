@@ -189,8 +189,13 @@ defmodule SpaceNova.World.SurfaceGathering do
       if elapsed >= duration do
         with {:ok, {status, _}} <- Inventory.mine_renewable(facts.user_id, node, generation,
                pack.id, DateTime.utc_now(), cooldown(node), slot, cutter_id) do
+          power = case Inventory.personal_snapshot(facts.user_id) do
+            {:ok, current} -> CutterPower.status(current.entries)
+            _ -> nil
+          end
           {:ok, {%{node_id: node_id, generation: generation, complete: true, progress: 1.0,
-            name: node.name, quantity: node.quantity, already_collected: status == :already_granted}, nil}}
+            name: node.name, quantity: node.quantity, already_collected: status == :already_granted,
+            power: power}, nil}}
         end
       else
         last_receipt = Map.get(Inventory.resource_receipts(facts.user_id), node_id)

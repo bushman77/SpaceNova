@@ -24,6 +24,7 @@ export class StationWalkingControls {
     this.gamepadAxes = {forward: 0, strafe: 0, turn: 0}
     this.gamepadPitch = 0
     this.lastGamepadLookAt = null
+    this.fallbackPoint = null
   }
 
   start() {
@@ -34,21 +35,43 @@ export class StationWalkingControls {
       if (this.win.document.hidden) this.release()
     })
     this.win.document?.addEventListener("pointerlockchange", () => {
+      this.fallbackPoint = null
       if (this.win.document.pointerLockElement !== this.canvas) {
         this.pendingLook = 0
         this.pendingPitch = 0
       }
     })
     this.canvas?.addEventListener("pointerdown", e => {
-      if (this.active() && e.button === 0 &&
-          this.win.document?.pointerLockElement !== this.canvas) {
-        this.canvas.requestPointerLock?.()
-      }
+      if (!this.active() || (e.button !== 0 && !(e.button === 2 && this.immediateLook()))) return
+      if (this.win.document?.pointerLockElement === this.canvas) return
+      // Some native webviews delay pointer lock until the held button is
+      // released. Track real on-canvas motion in the meantime, never a drag.
+      if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY))
+        this.fallbackPoint = {x:e.clientX,y:e.clientY}
+      try { this.canvas.requestPointerLock?.()?.catch?.(() => {}) } catch (_) {}
     })
+    this.canvas?.addEventListener("dragstart", e => {
+      if (this.active()) e.preventDefault()
+    })
+    this.canvas?.addEventListener("mouseleave", () => { this.fallbackPoint = null })
+    this.win.addEventListener("keydown", e => {
+      if (e.code === "Escape") {
+        this.fallbackPoint = null
+        this.pendingLook = this.pendingPitch = 0
+      }
+    }, true)
     this.win.addEventListener("mousemove", e => {
-      if (!this.active() || this.win.document?.pointerLockElement !== this.canvas) return
-      const dx = Number.isFinite(e.movementX) ? e.movementX : 0
-      const dy = Number.isFinite(e.movementY) ? e.movementY : 0
+      if (!this.active()) return
+      const locked = this.win.document?.pointerLockElement === this.canvas
+      let dx = Number.isFinite(e.movementX) ? e.movementX : 0
+      let dy = Number.isFinite(e.movementY) ? e.movementY : 0
+      if (!locked) {
+        if (!this.fallbackPoint || e.target !== this.canvas ||
+            !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return
+        dx = e.clientX - this.fallbackPoint.x
+        dy = e.clientY - this.fallbackPoint.y
+        this.fallbackPoint = {x:e.clientX,y:e.clientY}
+      }
       if (!dx && !dy) return
       const now = this.win.performance?.now?.() ?? performance.now()
       this.pendingLook += dx * 0.0025
@@ -124,10 +147,12 @@ export class StationWalkingControls {
     }
     this.pendingLook = 0
     this.pendingPitch = 0
+    this.fallbackPoint = null
   }
 
   frame(now) {
     if (!this.active()) {
+      this.fallbackPoint = null
       this.clearGamepadInput()
       return
     }

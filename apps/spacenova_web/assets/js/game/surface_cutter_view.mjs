@@ -65,7 +65,7 @@ export function createCutterView(){
   return {root,tool,sight,marks,arc,emitter,chargeBars}
 }
 
-export function updateCutterView(view,pose,{ready=false,charge=0,hit=null,cutting=false,progress=0}={}){
+export function updateCutterView(view,pose,{ready=false,charge=0,hit=null,firing=false,cutting=false,progress=0}={}){
   const {root,tool,sight,marks,arc,emitter,chargeBars}=view
   if(!pose||![pose.x,pose.y,pose.z,pose.yaw,pose.pitch].every(Number.isFinite)){
     root.visible=false;return null
@@ -79,10 +79,10 @@ export function updateCutterView(view,pose,{ready=false,charge=0,hit=null,cuttin
   sight.rotation.copy(tool.rotation)
   sight.position.copy(eye).addScaledVector(new THREE.Vector3(direction.x,direction.y,direction.z),depth)
   sight.scale.setScalar(depth/2.5)
-  marks.color.setHex(cutting?0xffc36a:hit&&ready?0x76f3d5:ready?0xd6e8ec:0xcc925f)
+  marks.color.setHex(firing?0xffc36a:hit&&ready?0x76f3d5:ready?0xd6e8ec:0xcc925f)
   arc.visible=cutting
   arc.geometry.setDrawRange(0,Math.max(1,1+Math.floor(48*Math.max(0,Math.min(1,progress)))))
-  emitter.emissiveIntensity=cutting ? 2.5 : ready ? .6 : 0
+  emitter.emissiveIntensity=firing ? 2.5 : ready ? .6 : 0
   chargeBars.forEach((bar,i)=>bar.material.color.setHex(charge>(i/5)?0x4ac6b5:0x263439))
   // Origin in the same regional coordinates as the deposit meshes.
   return new THREE.Vector3(0,0,-.291).applyQuaternion(tool.quaternion).add(tool.position)

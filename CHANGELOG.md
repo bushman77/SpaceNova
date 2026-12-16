@@ -1,3 +1,9 @@
+## 2026-12-16 — Continuous groundside cutter and mouse-look
+
+- Hold either mouse button (or controller RT/RB) with a selected, powered cutter to emit a visible beam even when no mineral is under the reticle. G retains hand gathering and can also activate the cutter. Turning, walking or sweeping the beam onto a deposit remains independent of the trigger; losing the target cancels only extraction progress, not the beam. Server-validated cutting still requires an aimed large deposit, and consumes pack energy only on completed settlement; air shots are visual in this iteration.
+- Disable ship pointer navigation while walking, preserve mouse-look during a held click, and allow bounded on-canvas motion while pointer lock is pending/unavailable. Mouse release, focus loss, menus, slot switching and stale controller samples stop the relevant trigger. Ship controls are unchanged.
+- 36 Node targeting, pointer navigation, walking and native controller tests passed; client syntax checks passed. Added a Three.js scene-level cutter interaction regression; Three.js and Mix are unavailable in this environment, so run the scene test and existing ExUnit suite locally. Native playtest remains necessary. No schema migration or habitat regeneration.
+
 ## 2026-12-16 — Visible cutter and mineral deposit scale
 
 - Distinguish small loose granite (one unit, hand-gathered, 120-second cooldown) from substantial granite and iron ore deposits (two units, cutter required). A deterministic quarter of remaining rocky-cell candidates become loose granite; new loose-stone IDs do not rewrite historical deposit receipts. Positions and existing archive/sidecar remain unchanged. Larger boulders are local provisional render meshes, not new solid world collision.

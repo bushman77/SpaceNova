@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {nearestResource,resourceVisualSeed} from "./surface_gathering.mjs"
+import * as THREE from "three"
+import {nearestResource,resourceVisualSeed,SurfaceGathering} from "./surface_gathering.mjs"
 import {readFileSync} from "node:fs"
 
 test("nearest node only within interaction reach", () => {
@@ -26,4 +27,38 @@ test("resource mesh variation is stable per identity and not uniform",()=>{
   assert.deepEqual(ids.map(resourceVisualSeed),values)
   assert.equal(new Set(values).size,ids.length)
   assert.ok(values.every(n=>n>=0&&n<1))
+})
+
+test("holding a cutter fires into empty space, tracks the moving aim and only mines a deposit",()=>{
+  const calls=[],prompt={style:{},textContent:""}
+  const channel={state:"joined",push(event,payload){
+    calls.push({event,payload})
+    return {receive(){return this}}
+  }}
+  const context={id:"zone",channel,interior:{node:new THREE.Group()}}
+  const gathering=new SurfaceGathering({querySelector:()=>prompt},()=>{})
+  const pose={x:0,y:0,z:0,yaw:0,pitch:0}
+  gathering.sync(context,pose,true,0)
+  const s=gathering.state
+  s.enabled=true
+  s.power={slots:{primary:{ready:true,item_id:"basic_cutter",name:"Basic Cutter"}},charge_j:60000,capacity_j:60000,cost_j:6000}
+  s.nodes=[{id:"ore",name:"Iron ore",x:0,y:0,z:-3,method:"cut",target_height:.7,target_radius:.6,generation:0,quantity:2}]
+  assert.equal(gathering.press("mouse-left"),true)
+  gathering.sync(context,pose,true,10)
+  assert.equal(s.effect.group.visible,true)
+  assert.equal(s.cut,null)
+  const initial=s.effect.ray.position.clone()
+  gathering.sync(context,{...pose,x:.3,yaw:.1},true,20)
+  assert.ok(initial.distanceTo(s.effect.ray.position)>0)
+  assert.equal(calls.filter(c=>c.event==="cut_surface_resource").length,0)
+  gathering.sync(context,{...pose,pitch:-.35},true,30)
+  assert.equal(s.cut.node.id,"ore")
+  assert.equal(calls.filter(c=>c.event==="cut_surface_resource").length,1)
+  gathering.sync(context,pose,true,40)
+  assert.equal(s.cut,null)
+  assert.equal(s.effect.group.visible,true)
+  assert.equal(calls.filter(c=>c.event==="cancel_surface_cut").length,1)
+  gathering.release("mouse-left")
+  assert.equal(s.effect,null)
+  gathering.clear()
 })

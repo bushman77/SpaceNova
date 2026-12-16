@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import {aimedMineral,depositHit,sameDeposit} from "./surface_cutter.mjs"
+import {aimedMineral,depositHit,sameDeposit,CutterTrigger,miningTransition,cutterBeamEnd} from "./surface_cutter.mjs"
 import {createCutterView,updateCutterView} from "./surface_cutter_view.mjs"
 
 export function nearestResource(nodes, pose, reach = 2) {
@@ -96,9 +96,10 @@ function cutterEffect() {
   group.add(ray,glow,impact)
   return {group,ray,glow,impact}
 }
-function moveCutter(effect,start,hit,time) {
-  if(!start||!hit)return
-  const end=new THREE.Vector3(hit.x,hit.y,hit.z)
+function moveCutter(effect,start,endpoint,impact,time) {
+  effect.group.visible=!!(start&&endpoint)
+  if(!start||!endpoint)return
+  const end=new THREE.Vector3(endpoint.x,endpoint.y,endpoint.z)
   const delta=end.clone().sub(start), length=delta.length()
   if(length<.001)return
   const direction=delta.normalize()
@@ -108,7 +109,10 @@ function moveCutter(effect,start,hit,time) {
     beam.quaternion.copy(rotation)
     beam.scale.y=length
   }
-  effect.impact.position.copy(end)
+  effect.impact.visible=impact
+  // Pull the flare slightly toward the nozzle so it remains visible on
+  // the irregular surface surrounding the inner server aim volume.
+  effect.impact.position.copy(end).addScaledVector(direction,-.15)
   effect.impact.scale.setScalar(.8+.2*Math.sin(time*.04))
 }
 function same(a,b) {return a && b && a.id === b.id && a.channel === b.channel && a.interior === b.interior}
@@ -119,6 +123,8 @@ export class SurfaceGathering {
     this.prompt = root.querySelector("#surface-gather-prompt")
     this.state = null
     this.activeSlot = "primary"
+    this.trigger = new CutterTrigger()
+    this.gamepadDown = false
   }
   selectSlot(slot) {
     if(!["primary","secondary"].includes(slot))return false
@@ -130,11 +136,19 @@ export class SurfaceGathering {
     return true
   }
   refreshEquipment(){
+    this.release()
     if(this.state){this.state.power=null;this.state.nextPoll=0}
   }
+  gamepadTrigger(held){
+    held=!!held
+    if(held===this.gamepadDown)return
+    this.gamepadDown=held
+    if(held)this.press("gamepad")
+    else this.release("gamepad")
+  }
   clear() {
+    this.release()
     if (this.state) {
-      this.release()
       for (const object of this.state.objects.values()) dispose(object)
       if(this.state.cutterView)dispose(this.state.cutterView.root)
     }
@@ -147,7 +161,7 @@ export class SurfaceGathering {
       this.clear()
       this.state = {context, nodes:[], objects:new Map(), enabled:false, busy:false,
         polling:false, nextPoll:0, nearest:null, reach:2, cutReach:4, power:null,
-        rechargeAvailable:false, cut:null, cutterView:null, message:"", until:0}
+        rechargeAvailable:false, cut:null, cutterView:null, effect:null, nextCutAt:0, message:"", until:0}
     }
     const s = this.state
     if (!s.polling && !s.busy && !s.cut && time >= s.nextPoll) this.poll(s,time)
@@ -157,7 +171,13 @@ export class SurfaceGathering {
     const active=s.power?.slots?.[this.activeSlot]
     const showCutter=interactive&&s.enabled&&active?.item_id==="basic_cutter"
     const hit=mineral?depositHit(mineral,pose,s.cutReach):null
-    if(s.cut&&(!showCutter||!sameDeposit(s.cut.node,mineral)))this.release()
+    if(!showCutter||!active.ready)this.release()
+    const firing=showCutter&&active.ready&&this.trigger.held
+    const action=miningTransition(s.cut?.node,mineral,firing)
+    if(action==="cancel"||action==="replace")this.stopCut(s,time)
+    if(firing&&mineral&&!s.cut&&time>=s.nextCutAt){
+      s.cut={node:mineral,slot:this.activeSlot,progress:0,nextTick:0,pending:false}
+    }
     let emitter=null
     if(showCutter){
       if(!s.cutterView){
@@ -166,11 +186,17 @@ export class SurfaceGathering {
       }
       emitter=updateCutterView(s.cutterView,pose,{ready:active.ready,
         charge:s.power?.capacity_j?s.power.charge_j/s.power.capacity_j:0,
-        hit,cutting:!!s.cut,progress:s.cut?.progress??0})
+        hit,firing,cutting:!!s.cut,progress:s.cut?.progress??0})
     }else if(s.cutterView)s.cutterView.root.visible=false
-    if(s.cut){
-      moveCutter(s.cut.effect,emitter,hit,time)
-      if(!s.cut.pending && time>=s.cut.nextTick)this.cutTick(s,time)
+    if(firing){
+      if(!s.effect){
+        s.effect=cutterEffect()
+        s.context.interior.node.add(s.effect.group)
+      }
+      moveCutter(s.effect,emitter,cutterBeamEnd(pose,hit,s.cutReach),!!hit,time)
+      if(s.cut&&!s.cut.pending&&time>=s.cut.nextTick)this.cutTick(s,time)
+    }else if(s.effect){
+      dispose(s.effect.group);s.effect=null
     }
     if (!this.prompt) return
     const message = interactive && s.message && time < s.until ? s.message : ""
@@ -180,14 +206,16 @@ export class SurfaceGathering {
     const power = s.power?.charge_j == null ? "" : " · Pack "+Math.floor(100*s.power.charge_j/s.power.capacity_j)+"%"
     const recharge = s.rechargeAvailable && s.power?.charge_j != null &&
       s.power.charge_j < s.power.capacity_j ? " · [R] Recharge pack" : ""
-    const label = !interactive ? "" : s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
-      message || ((s.nearest ? (s.busy ? "Gathering…" :
-        s.nearest.method==="cut" ? "[Hold G] Cut "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity+
+    const label = !interactive ? "" : message || (s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
+      firing ? "Cutter firing · Aim at a deposit"+power :
+      ((s.nearest ? (s.busy ? "Gathering…" :
+        s.nearest.method==="cut" ? "[Hold LMB / G / RT] Cut "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity+
           (active?.ready ? "" : " · "+(active?.reason==="cutter_required"?"Equip cutter in "+slotLabel:
           String(active?.reason||"cutter required").replaceAll("_"," "))) :
         "[G] Gather "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity) :
       s.enabled && s.nodes.length ? "Aim at a mineral deposit or approach a hand-gathered resource" :
-      s.enabled ? "No available resources nearby · explore suitable terrain" : "")+power+recharge+held)
+      s.enabled ? "No available resources nearby · explore suitable terrain" : "")+
+      (showCutter&&active.ready ? " · Hold LMB / RMB / RT to fire" : "")+power+recharge+held))
     if (this.prompt.textContent !== label) this.prompt.textContent = label
     this.prompt.style.display = label ? "block" : "none"
   }
@@ -224,31 +252,39 @@ export class SurfaceGathering {
       .receive("error",()=>{if(this.state===s)s.polling=false})
       .receive("timeout",()=>{if(this.state===s)s.polling=false})
   }
-  press() {
+  press(source="keyboard") {
+    if(this.trigger.sources.has(source))return true
     const s=this.state
-    if(!s?.nearest || s.busy || s.cut || !s.enabled)return false
-    if(s.nearest.method!=="cut")return this.gather()
+    if(!s?.enabled||s.busy)return false
+    if(source==="keyboard"&&s.nearest?.method==="hand")return this.gather()
     const selected=s.power?.slots?.[this.activeSlot]
     if(!selected?.ready){
+      if(source==="keyboard"&&s.nearest?.method!=="cut"&&selected?.item_id!=="basic_cutter")return false
       this.message(s,selected?.reason==="cutter_required"?
         "Equip cutter in "+(this.activeSlot==="primary"?"Primary":"Secondary"):
-        String(selected?.reason||"cutter required").replaceAll("_"," "))
+        String(selected?.reason||"cutter not ready").replaceAll("_"," "))
       s.nextPoll=0
       return true
     }
     s.message=""
-    const effect=cutterEffect()
-    s.context.interior.node.add(effect.group)
-    s.cut={node:s.nearest,slot:this.activeSlot,effect,progress:0,nextTick:0,pending:false}
+    this.trigger.hold(source)
     return true
   }
-  release() {
-    const s=this.state
+  stopCut(s,time=performance.now(),notify=true){
     if(!s?.cut)return
-    dispose(s.cut.effect.group)
     s.cut=null
+    s.nextCutAt=Math.max(s.nextCutAt,time+250)
     s.nextPoll=0
-    if(s.context.channel.state==="joined")s.context.channel.push("cancel_surface_cut",{},5000)
+    if(notify&&s.context.channel.state==="joined")s.context.channel.push("cancel_surface_cut",{},5000)
+  }
+  release(source=null) {
+    if(source===null)this.trigger.clear()
+    else this.trigger.release(source)
+    if(this.trigger.held)return
+    const s=this.state
+    if(!s)return
+    this.stopCut(s)
+    if(s.effect){dispose(s.effect.group);s.effect=null}
   }
   message(s,message) {
     if(this.state!==s)return
@@ -263,15 +299,24 @@ export class SurfaceGathering {
       .receive("ok",reply=>{
         if(this.state!==s)return
         if(reply?.node_id!==node.id||reply?.generation!==node.generation){
-          if(s.cut===cut){this.release();this.message(s,"Unexpected cutter reply")}
+          if(s.cut===cut){this.stopCut(s);s.nextCutAt=performance.now()+750;this.message(s,"Unexpected cutter reply")}
           return
         }
         if(reply.complete===true){
-          if(s.cut===cut)this.release()
-          const object=s.objects.get(node.id)
-          if(object)dispose(object)
-          s.objects.delete(node.id)
-          s.nodes=s.nodes.filter(n=>n.id!==node.id)
+          if(s.cut===cut)this.stopCut(s,performance.now(),false)
+          if(reply.power)s.power=reply.power
+          else if(s.power?.charge_j!=null&&!reply.already_collected){
+            const charge=Math.max(0,s.power.charge_j-(s.power.cost_j||6000))
+            const slots=Object.fromEntries(Object.entries(s.power.slots).map(([slot,status])=>
+              [slot,status.ready&&charge<(s.power.cost_j||6000)?{...status,ready:false,reason:"power_pack_depleted"}:status]))
+            s.power={...s.power,charge_j:charge,slots}
+          }
+          if(s.nodes.some(n=>sameDeposit(n,node))){
+            const object=s.objects.get(node.id)
+            if(object)dispose(object)
+            s.objects.delete(node.id)
+            s.nodes=s.nodes.filter(n=>!sameDeposit(n,node))
+          }
           s.nearest=null
           s.nextPoll=0
           this.message(s,reply.already_collected?"Resource already collected":"+"+reply.quantity+" "+reply.name+" · Backpack [I]")
@@ -283,10 +328,18 @@ export class SurfaceGathering {
         cut.progress=Math.max(0,Math.min(1,Number(reply.progress)||0))
       })
       .receive("error",reply=>{
-        if(this.state===s&&s.cut===cut){this.release();this.message(s,"Cannot cut: "+String(reply?.reason||"unavailable").replaceAll("_"," "))}
+        if(this.state===s&&s.cut===cut){
+          this.stopCut(s)
+          s.nextCutAt=performance.now()+750
+          const reason=String(reply?.reason||"unavailable")
+          if(["cutter_required","cutter_changed","power_pack_required","power_pack_changed","power_pack_depleted"].includes(reason)){
+            this.release();s.nextPoll=0
+          }
+          this.message(s,"Cannot cut: "+reason.replaceAll("_"," "))
+        }
       })
       .receive("timeout",()=>{
-        if(this.state===s&&s.cut===cut){this.release();this.message(s,"Cut timed out · retry")}
+        if(this.state===s&&s.cut===cut){this.stopCut(s);s.nextCutAt=performance.now()+750;this.message(s,"Cut timed out · retry")}
       })
   }
   recharge() {

@@ -17,6 +17,7 @@ export class PointerNavigation {
     shipPosition,
     sendDestination,
     interceptPointerDown = () => false,
+    active = () => true,
     windowTarget = globalThis.window,
     documentTarget = globalThis.document,
     now = () => performance.now(),
@@ -31,6 +32,7 @@ export class PointerNavigation {
     this.shipPosition = shipPosition
     this.sendDestination = sendDestination
     this.interceptPointerDown = interceptPointerDown
+    this.active = active
     this.windowTarget = windowTarget
     this.documentTarget = documentTarget
     this.now = now
@@ -86,7 +88,7 @@ export class PointerNavigation {
   }
 
   handlePointerDown(event) {
-    if (event.button !== 0 || this.pointerId !== null) return
+    if (!this.active() || event.button !== 0 || this.pointerId !== null) return
 
     const pointer = this.pointerFrom(event)
     event.preventDefault()

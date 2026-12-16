@@ -45,6 +45,7 @@ export class NativeFlightGamepad {
     this.id = null
     this.generation = 0
     this.fireHeld = false
+    this.walkingFireHeld = false
     this.lastSample = -Infinity
   }
 
@@ -62,12 +63,18 @@ export class NativeFlightGamepad {
       this.armed && this.fireHeld && this.now() - this.lastSample < 150
   }
 
+  isWalkingFiring() {
+    return this.mode === "walking" && this.currentMode() === "walking" &&
+      this.armed && this.walkingFireHeld && this.now() - this.lastSample < 150
+  }
+
   suspend() {
     this.generation++
     this.onSample(null)
     this.armed = false
     this.id = null
     this.fireHeld = false
+    this.walkingFireHeld = false
     this.lastSample = -Infinity
     this.controls.clearGamepadSteering({silent: !this.controls.active() || !this.flightEnabled()})
     this.walking?.clearGamepadInput()
@@ -101,7 +108,8 @@ export class NativeFlightGamepad {
       this.lastSample = this.now()
       this.onSample(sample)
       const input = mode === "dialogue" ? dialogueGamepadInput(sample) :
-        mode === "walking" ? {...stationGamepadInput(sample, this.walkingLayout()), interact: sample.r3 === true} :
+        mode === "walking" ? {...stationGamepadInput(sample, this.walkingLayout()), interact: sample.r3 === true,
+          fire: sample.rb === true || clamp(sample.rt,0,1) > .55} :
         flightGamepadInput(sample)
       // Require neutral input after mode changes, focus loss or hotplug. A held
       // R3 that opened dialogue must be released before any menu action.
@@ -116,6 +124,7 @@ export class NativeFlightGamepad {
       if (mode === "walking") {
         const pressed = input.interact && !this.interactHeld
         this.interactHeld = input.interact
+        this.walkingFireHeld = input.fire
         this.walking.setGamepadInput(input)
         if (pressed) this.onInteract()
         return
