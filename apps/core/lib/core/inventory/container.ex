@@ -55,6 +55,51 @@ defmodule Core.Inventory.Container do
     end
   end
 
+  @doc "Merge loose material stacks with identical condition, respecting stack limits."
+  def compact_materials(%__MODULE__{} = container, catalog) do
+    with :ok <- validate(container, catalog) do
+      entries = Enum.reduce(container.entries, [], fn entry, acc ->
+        case Catalog.fetch(entry.item_id, catalog) do
+          {:ok, %{category: :material, stack_limit: limit}} when is_nil(entry.slot) ->
+            {updated, left} = Enum.map_reduce(acc, entry.quantity, fn existing, left ->
+              if existing.item_id == entry.item_id and existing.condition == entry.condition and
+                   is_nil(existing.slot) do
+                moved = min(left, limit - existing.quantity)
+                {%{existing | quantity: existing.quantity + moved}, left - moved}
+              else
+                {existing, left}
+              end
+            end)
+            if left == 0, do: updated, else: updated ++ [%{entry | quantity: left}]
+          _ -> acc ++ [entry]
+        end
+      end)
+      {:ok, %{container | entries: entries}}
+    end
+  end
+
+  @doc "Consume loose usable materials without mutating the original container."
+  def consume_materials(%__MODULE__{} = container, quantities, catalog) when is_map(quantities) do
+    with :ok <- validate(container, catalog),
+         true <- Enum.all?(quantities, fn {id, count} ->
+           is_integer(count) and count > 0 and
+             match?({:ok, %{category: :material}}, Catalog.fetch(id, catalog))
+         end) do
+      {entries, remaining} = Enum.map_reduce(container.entries, quantities, fn entry, needs ->
+        amount = if is_nil(entry.slot) and entry.condition > 0,
+          do: min(entry.quantity, Map.get(needs, entry.item_id, 0)), else: 0
+        needs = if amount > 0, do: Map.update!(needs, entry.item_id, &(&1 - amount)), else: needs
+        {%{entry | quantity: entry.quantity - amount}, needs}
+      end)
+      if Enum.all?(remaining, fn {_, left} -> left == 0 end),
+        do: {:ok, %{container | entries: Enum.reject(entries, &(&1.quantity == 0))}},
+        else: {:error, :insufficient_materials}
+    else
+      false -> {:error, :invalid_materials}
+      error -> error
+    end
+  end
+
   def equip(%__MODULE__{} = container, entry_id, catalog) do
     with :ok <- validate(container, catalog),
          {:ok, entry} <- fetch(container, entry_id),

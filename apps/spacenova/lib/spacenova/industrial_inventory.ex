@@ -85,22 +85,82 @@ defmodule SpaceNova.IndustrialInventory do
           entry = %Entry{id: Ecto.UUID.generate(), item_id: item_id, quantity: quantity}
           before = load(storage)
           after_grant = unwrap!(Container.add(before, entry, catalog))
+          after_grant =
+            if storage.kind == "personal" do
+              unwrap!(Container.compact_materials(%{after_grant | entries: before.entries ++ [entry]}, catalog))
+            else
+              after_grant
+            end
+
           persist!(storage, before, after_grant)
+          # Historical receipt survives consumption or merging.
+          receipt_id =
+            if Enum.any?(after_grant.entries, &(&1.id == entry.id)) do
+              entry.id
+            else
+              Enum.find(after_grant.entries, &(&1.item_id == item_id and
+                &1.condition == entry.condition and is_nil(&1.slot))).id
+            end
 
           Repo.insert!(%Grant{
             user_id: user_id,
             source_key: source_key,
-            entry_id: entry.id,
+            entry_id: receipt_id,
             item_id: item_id,
             quantity: quantity
           })
 
-          {:granted, entry.id}
+          {:granted, receipt_id}
       end
     end)
   end
 
   def grant(_, _, _, _, _, _), do: {:error, :invalid_grant}
+
+  def compact_personal(user_id) do
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+      case Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") do
+        nil -> :compacted
+        storage ->
+          storage = lock_storage!(user_id, storage.id)
+          before = load(storage)
+          updated = unwrap!(Container.compact_materials(before, Catalog.all()))
+          persist!(storage, before, updated)
+          :compacted
+      end
+    end)
+  end
+
+  @doc "Settle one hand recipe and its replay receipt under the same account lock."
+  def craft_personal(user_id, recipe_id, request_key)
+      when is_integer(user_id) and is_binary(recipe_id) and is_binary(request_key) and
+           byte_size(request_key) in 1..64 do
+    catalog = Catalog.all()
+    source = "personal-craft-v1:" <> request_key
+
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+      case Repo.get_by(Grant, user_id: user_id, source_key: source) do
+        %Grant{item_id: ^recipe_id, quantity: 1} = receipt ->
+          {:already_crafted, receipt.entry_id}
+        %Grant{} -> Repo.rollback(:request_key_conflict)
+        nil ->
+          storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
+            Repo.rollback(:insufficient_materials)
+          storage = lock_storage!(user_id, storage.id)
+          before = load(storage)
+          id = Ecto.UUID.generate()
+          updated = unwrap!(Core.Inventory.PersonalCraft.craft(before, recipe_id, id, catalog))
+          persist!(storage, before, updated)
+          Repo.insert!(%Grant{user_id: user_id, source_key: source, entry_id: id,
+            item_id: recipe_id, quantity: 1})
+          {:crafted, id}
+      end
+    end)
+  end
+
+  def craft_personal(_, _, _), do: {:error, :invalid_craft_request}
 
   @doc "Move items between storage owned by the same pilot."
   def transfer(user_id, from_id, to_id, entry_id, quantity, opts \\ [])

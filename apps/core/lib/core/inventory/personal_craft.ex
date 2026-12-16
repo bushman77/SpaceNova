@@ -1,0 +1,66 @@
+defmodule Core.Inventory.PersonalCraft do
+  @moduledoc "Starter salvage recipes. No lab, research or power needed to assemble; effects are not yet implemented."
+  alias Core.Capability.{Requirements, Step}
+  alias Core.Inventory.{Catalog, Container, Entry, ItemDefinition}
+
+  @recipes [
+    {"basic_power_pack", "Basic Power Pack", :equipment, :power_pack, 1300, 700,
+     %{"scrap_metal" => 3, "copper_wire" => 2, "salvaged_energy_cell" => 2, "polymer_scrap" => 2}},
+    {"basic_cutter", "Basic Cutter", :tool, nil, 900, 600,
+     %{"scrap_metal" => 3, "plant_fibre" => 2, "polymer_scrap" => 1, "copper_wire" => 1}},
+    {"fibre_wraps", "Fibre Wraps", :equipment, :hands, 150, 300, %{"plant_fibre" => 4}},
+    {"improvised_boots", "Improvised Boots", :equipment, :feet, 180, 300,
+     %{"plant_fibre" => 2, "polymer_scrap" => 1}},
+    {"scrap_vest", "Scrap Vest", :equipment, :body, 1500, 700,
+     %{"scrap_metal" => 5, "plant_fibre" => 3}},
+    {"utility_sling", "Utility Sling", :equipment, :back, 250, 350,
+     %{"plant_fibre" => 3, "branch" => 1}}
+  ]
+
+  def items do
+    Enum.map(@recipes, fn {id, name, category, slot, mass, volume, materials} ->
+      %ItemDefinition{id: id, name: name, category: category, mass_g: mass, volume_ml: volume,
+        requirements: %Requirements{id: id, category: category, slot: slot,
+          manufacture: %Step{materials: materials}}}
+    end)
+  end
+
+  def recipes(catalog) do
+    Enum.flat_map(@recipes, fn {id, name, _, _, _, _, materials} ->
+      if available?(id, materials, catalog) do
+        inputs = materials |> Enum.sort() |> Enum.map(fn {key, quantity} ->
+          {:ok, item} = Catalog.fetch(key, catalog)
+          %{item_id: key, name: item.name, quantity: quantity}
+        end)
+        [%{id: id, name: name, inputs: inputs}]
+      else
+        []
+      end
+    end)
+  end
+
+  def craft(container, recipe_id, entry_id, catalog) do
+    case Enum.find(@recipes, fn {id, _, _, _, _, _, _} -> id == recipe_id end) do
+      {id, _, _, _, _, _, materials} ->
+        if available?(id, materials, catalog) do
+          with {:ok, remaining} <- Container.consume_materials(container, materials, catalog),
+               {:ok, produced} <- Container.add(remaining,
+                 %Entry{id: entry_id, item_id: id, quantity: 1}, catalog) do
+            Container.compact_materials(produced, catalog)
+          end
+        else
+          {:error, :recipe_unavailable}
+        end
+      nil -> {:error, :recipe_unavailable}
+    end
+  end
+
+  defp available?(id, materials, catalog) do
+    match?({:ok, %{stack_limit: 1, requirements: %Requirements{manufacture: %Step{
+      technologies: [], skills: skills, facility: nil, tools: [], materials: ^materials
+    }}}} when map_size(skills) == 0, Catalog.fetch(id, catalog)) and
+      Enum.all?(materials, fn {key, _} ->
+        match?({:ok, %{category: :material}}, Catalog.fetch(key, catalog))
+      end)
+  end
+end

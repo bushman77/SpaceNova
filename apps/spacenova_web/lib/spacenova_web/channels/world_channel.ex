@@ -302,6 +302,27 @@ defmodule SpaceNovaWeb.WorldChannel do
     end
   end
 
+  def handle_in("personal_craft", input, socket) do
+    case World.personal_craft(socket.assigns.world_session_id, input) do
+      {:ok, result} -> {:reply, {:ok, result}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
+  def handle_in("personal_compact", _input, socket) do
+    case World.personal_compact(socket.assigns.world_session_id) do
+      {:ok, result} -> {:reply, {:ok, result}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
+  def handle_in("personal_slot", input, socket) do
+    case World.personal_slot(socket.assigns.world_session_id, input) do
+      {:ok, result} -> {:reply, {:ok, result}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
   def handle_in("surface_resources", _input, socket) do
     case World.surface_resources(socket.assigns.world_session_id) do
       {:ok, snapshot} -> {:reply, {:ok, snapshot}, socket}

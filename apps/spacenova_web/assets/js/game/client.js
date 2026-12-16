@@ -634,6 +634,13 @@ class SpaceClient {
     this.inventoryPanel = new PilotInventoryPanel({
       root: this.root.querySelector("#pilot-inventory-panel"),
       fetch: done => this.fetchPilotInventory(done),
+      mutate: (event, payload, done) => {
+        if (this.channel?.state !== "joined") return done(false, {reason: "sector_link_unavailable"})
+        this.channel.push(event, payload, 5000)
+          .receive("ok", reply => done(true, reply))
+          .receive("error", reply => done(false, reply))
+          .receive("timeout", () => done(false, {reason: "timeout"}))
+      },
       onPreview: item => {
         if (!this.equipmentGhost.available()) {
           this.inventoryPanel.status("Equipment preview requires the loaded Earth surface.")

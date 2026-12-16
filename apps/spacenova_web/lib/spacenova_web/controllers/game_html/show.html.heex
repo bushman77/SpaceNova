@@ -1953,6 +1953,13 @@
             <section class="pilot-backpack" aria-label="Backpack">
               <h3>Backpack</h3>
               <ul id="pilot-inventory-personal" class="mmo-inventory-grid"></ul>
+              <section id="pilot-personal-crafting" class="mt-3" hidden>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <h3>Personal crafting</h3>
+                  <button type="button" id="pilot-inventory-compact" class="nav-button text-xs">Merge stacks</button>
+                </div>
+                <div id="pilot-craft-recipes" class="grid gap-2"></div>
+              </section>
             </section>
           </section>
           <section data-inventory-pane="cargo" aria-label="Ship cargo" hidden>
@@ -1978,6 +1985,7 @@
             <p id="pilot-inventory-item-volume"></p>
             <p id="pilot-inventory-item-slot"></p>
           </div>
+          <button type="button" id="pilot-inventory-slot-action" class="nav-button mt-3 w-full text-xs" hidden>Equip</button>
           <button type="button" id="pilot-inventory-preview" class="nav-button mt-4 w-full text-xs" hidden>Preview placement</button>
         </aside>
       </div>

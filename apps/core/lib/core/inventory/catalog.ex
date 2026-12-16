@@ -11,7 +11,7 @@ defmodule Core.Inventory.Catalog do
   alias Core.Inventory.ItemDefinition
 
   @spec all() :: [ItemDefinition.t()]
-  def all, do: Application.get_env(:core, :inventory_catalog, Core.Inventory.GroundsideMaterials.all())
+  def all, do: Application.get_env(:core, :inventory_catalog, Core.Inventory.GroundsideMaterials.all() ++ Core.Inventory.PersonalCraft.items())
 
   @spec fetch(term(), [ItemDefinition.t()]) :: {:ok, ItemDefinition.t()} | :error
   def fetch(id, definitions \\ all())

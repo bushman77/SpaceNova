@@ -78,9 +78,12 @@ const row = label => {
 }
 
 export class PilotInventoryPanel {
-  constructor({root, fetch, onOpen, onPreview} = {}) {
+  constructor({root, fetch, mutate, onOpen, onPreview} = {}) {
     this.root = root
     this.fetch = fetch
+    this.mutate = mutate
+    this.mutating = false
+    this.pendingCraft = new Map()
     this.onOpen = onOpen
     this.onPreview = onPreview
     this.opened = false
@@ -95,6 +98,13 @@ export class PilotInventoryPanel {
     root?.querySelector("#pilot-inventory-preview")?.addEventListener("click", () => {
       const item = this.entriesForTab().find(item => item.id === this.selectedId)
       if (this.tab === "personal" && item?.previewable) this.onPreview?.(item)
+    })
+    root?.querySelector("#pilot-inventory-compact")?.addEventListener("click", () => this.change("personal_compact", {}))
+    root?.querySelector("#pilot-inventory-slot-action")?.addEventListener("click", () => {
+      const item = this.entriesForTab().find(item => item.id === this.selectedId)
+      if (this.tab === "personal" && item?.wearable_slot) {
+        this.change("personal_slot", {entry_id: item.id, action: item.slot ? "unequip" : "equip"})
+      }
     })
     root?.querySelector("#pilot-inventory-close")?.addEventListener("click", () => this.close())
     root?.querySelector("#pilot-inventory-refresh")?.addEventListener("click",
@@ -129,7 +139,7 @@ export class PilotInventoryPanel {
   }
 
   refresh() {
-    if (!this.opened || this.busy || typeof this.fetch !== "function") return
+    if (!this.opened || this.busy || this.mutating || typeof this.fetch !== "function") return
     const seq = ++this.seq
     this.busy = true
     this.status("Reading authenticated cargo and equipment…")
@@ -142,12 +152,76 @@ export class PilotInventoryPanel {
       if (ok && reply && typeof reply === "object") {
         this.data = reply
         this.render()
-        this.status("Inventory synchronized · read-only")
+        this.status("Inventory synchronized")
       } else {
         this.status("Inventory unavailable: " +
           text(reply?.reason || "link error").replaceAll("_", " "))
       }
     })
+  }
+
+  change(event, payload) {
+    if (!this.opened || this.busy || this.mutating || !this.data?.personal?.crafting?.enabled ||
+        typeof this.mutate !== "function") return
+    this.mutating = true
+    this.renderCrafting()
+    this.status("Processing…")
+    this.mutate(event, payload, (ok, reply) => {
+      this.mutating = false
+      if (event === "personal_craft" && (ok || !["timeout", "sector_link_unavailable"].includes(reply?.reason))) {
+        this.pendingCraft.delete(payload.recipe_id)
+      }
+      if (!this.opened) return
+      if (ok) this.refresh()
+      else {
+        this.renderCrafting()
+        this.status("Action unavailable: " + text(reply?.reason || "link error").replaceAll("_", " "))
+      }
+    })
+  }
+
+  renderCrafting() {
+    const area = this.root?.querySelector("#pilot-personal-crafting")
+    if (!area) return
+    const crafting = this.data?.personal?.crafting
+    area.hidden = !crafting?.enabled
+    const list = this.root.querySelector("#pilot-craft-recipes")
+    const compact = this.root.querySelector("#pilot-inventory-compact")
+    if (compact) compact.disabled = this.mutating || this.busy
+    if (!list) return
+    if (!crafting?.enabled) return list.replaceChildren()
+    const held = new Map()
+    for (const item of personalBag(this.data.personal.entries)) {
+      if (item.condition > 0) held.set(item.item_id, (held.get(item.item_id) || 0) + item.quantity)
+    }
+    list.replaceChildren(...crafting.recipes.map(recipe => {
+      const card = document.createElement("div")
+      card.className = "rounded border border-slate-700 p-2 text-xs"
+      const name = document.createElement("strong")
+      name.textContent = recipe.name
+      const requirements = document.createElement("p")
+      requirements.className = "my-1 text-slate-300"
+      requirements.textContent = recipe.inputs.map(input =>
+        input.name + " " + (held.get(input.item_id) || 0) + "/" + input.quantity).join(" · ")
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = "nav-button text-xs"
+      button.textContent = this.pendingCraft.has(recipe.id) ? "Retry craft" : "Craft"
+      button.disabled = this.mutating || this.busy || (!this.pendingCraft.has(recipe.id) &&
+        !recipe.inputs.every(input => (held.get(input.item_id) || 0) >= input.quantity))
+      button.addEventListener("click", () => {
+        if (this.busy || this.mutating) return
+        let key = this.pendingCraft.get(recipe.id)
+        if (!key) {
+          key = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),
+            byte => byte.toString(16).padStart(2, "0")).join("")
+          this.pendingCraft.set(recipe.id, key)
+        }
+        this.change("personal_craft", {recipe_id: recipe.id, request_key: key})
+      })
+      card.append(name, requirements, button)
+      return card
+    }))
   }
 
   status(message) {
@@ -178,6 +252,7 @@ export class PilotInventoryPanel {
     }
     for (const side of ["left","right"]) this.root?.querySelector("#pilot-wearable-" + side)?.replaceChildren()
     this.renderDetails(null)
+    this.renderCrafting()
   }
 
   entriesForTab(tab = this.tab) {
@@ -211,6 +286,12 @@ export class PilotInventoryPanel {
       item?.wearable_slot ? "Wearable slot: " + text(item.wearable_slot).replaceAll("_", " ") : "")
     const preview = this.root.querySelector("#pilot-inventory-preview")
     if (preview) preview.hidden = !(this.tab === "personal" && item?.previewable && this.onPreview)
+    const slotAction = this.root.querySelector("#pilot-inventory-slot-action")
+    if (slotAction) {
+      slotAction.hidden = !(this.tab === "personal" && item?.wearable_slot && this.data?.personal?.crafting?.enabled)
+      slotAction.disabled = this.mutating || this.busy || item?.condition === 0
+      slotAction.textContent = item?.slot ? "Unequip" : "Equip"
+    }
   }
 
   selectItem(item) {
@@ -320,6 +401,7 @@ export class PilotInventoryPanel {
       (view.cargo?.capacity_tonnes || 0) + " t")
     write("#pilot-inventory-active", "Configuration " + view.active_configuration)
 
+    this.renderCrafting()
     this.renderWearables()
     for (const tab of ["personal", "cargo", "equipment"]) this.renderGrid(tab)
     const details = target("#pilot-inventory-details")

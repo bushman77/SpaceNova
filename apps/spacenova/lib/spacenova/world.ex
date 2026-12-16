@@ -633,7 +633,13 @@ defmodule SpaceNova.World do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
       with {:ok, view} <- InventoryView.snapshot(session.player_id, active_configuration(session.player_id)),
            {:ok, personal} <- SpaceNova.World.SurfaceEquipment.inventory(session.player_id) do
-        {:ok, Map.put(view, :personal, personal)}
+        enabled = SpaceNova.World.SurfaceGathering.enabled?() and
+          match?({:ok, true}, Simulation.surface_equipment_preview(session_id, fn facts ->
+            {:ok, SpaceNova.World.SurfaceGathering.crafting_available?(facts)}
+          end))
+        crafting = %{enabled: enabled, recipes: if(enabled,
+          do: Core.Inventory.PersonalCraft.recipes(Core.Inventory.Catalog.all()), else: [])}
+        {:ok, Map.put(view, :personal, Map.put(personal, :crafting, crafting))}
       end
     else
       :error -> {:error, :session_not_found}
@@ -672,6 +678,26 @@ defmodule SpaceNova.World do
   end
 
   def gather_surface_resource(_, _), do: {:error, :invalid_resource}
+
+  def personal_craft(session_id, %{"recipe_id" => id, "request_key" => key})
+      when is_binary(id) and byte_size(id) in 1..64 and is_binary(key) and byte_size(key) in 1..64 do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceGathering.craft(facts, id, key)
+    end)
+  end
+  def personal_craft(_, _), do: {:error, :invalid_craft_request}
+
+  def personal_compact(session_id) do
+    Simulation.surface_equipment_preview(session_id, &SpaceNova.World.SurfaceGathering.compact/1)
+  end
+
+  def personal_slot(session_id, %{"entry_id" => id, "action" => action})
+      when is_binary(id) and byte_size(id) <= 64 and action in ["equip", "unequip"] do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceGathering.change_slot(facts, id, action)
+    end)
+  end
+  def personal_slot(_, _), do: {:error, :invalid_slot_request}
 
   @doc "Read restored public equipment instances from the live surface revision."
   def surface_equipment_snapshot(session_id) do

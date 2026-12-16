@@ -42,6 +42,8 @@ defmodule SpaceNova.World.SurfaceGathering do
       match?(%{id: @revision}, CompiledSurface.current())
   end
 
+  def crafting_available?(facts), do: authorized?(facts)
+
   def source_key(node_id), do: "groundside-gather-v1:" <> node_id
 
   def in_reach?(%{x: x, z: z}, %{x: nx, z: nz})
@@ -94,6 +96,40 @@ defmodule SpaceNova.World.SurfaceGathering do
     end
   end
   def gather(_, _), do: {:error, :invalid_resource}
+
+  def craft(facts, recipe_id, request_key) do
+    if authorized?(facts) do
+      with {:ok, {status, id}} <- Inventory.craft_personal(facts.user_id, recipe_id, request_key) do
+        {:ok, %{entry_id: id, recipe_id: recipe_id, already_crafted: status == :already_crafted}}
+      end
+    else
+      {:error, :crafting_unavailable}
+    end
+  end
+
+  def compact(facts) do
+    if authorized?(facts) do
+      with {:ok, :compacted} <- Inventory.compact_personal(facts.user_id),
+        do: {:ok, %{compacted: true}}
+    else
+      {:error, :crafting_unavailable}
+    end
+  end
+
+  def change_slot(facts, entry_id, action) when action in ["equip", "unequip"] do
+    if authorized?(facts) do
+      with {:ok, %{inventory_id: id}} when is_integer(id) <- Inventory.personal_snapshot(facts.user_id),
+           {:ok, _} <- if(action == "equip", do: Inventory.equip(facts.user_id, id, entry_id),
+             else: Inventory.unequip(facts.user_id, id, entry_id)) do
+        {:ok, %{entry_id: entry_id}}
+      else
+        {:error, _} = error -> error
+        _ -> {:error, :item_unavailable}
+      end
+    else
+      {:error, :crafting_unavailable}
+    end
+  end
 
   defp personal_inventory(user_id) do
     case Inventory.personal_snapshot(user_id) do
