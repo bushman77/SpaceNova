@@ -357,6 +357,13 @@ defmodule SpaceNova.World do
     end
   end
 
+  @doc "Request a nearby map-owned door to open."
+  def station_open_door(session_id, facility_id)
+      when is_binary(facility_id) and byte_size(facility_id) in 1..256,
+    do: Simulation.station_open_door(session_id, facility_id)
+
+  def station_open_door(_, _), do: {:error, :invalid_door}
+
   @doc """
   Talk to a nearby station attendant; no client-supplied location.
 

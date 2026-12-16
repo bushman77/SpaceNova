@@ -2458,3 +2458,9 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
   .mmo-inventory-body:has([data-inventory-pane="personal"]:not([hidden])) .mmo-inventory-detail-glyph {display:none}
 }
 @media(max-width:620px) {.pilot-personal-layout {grid-template-columns:minmax(0,1fr)}}
+
+/* Groundside item artwork replaces generic inventory glyphs. */
+.mmo-inventory-glyph:has(img) {display:grid; place-items:center; width:72%; height:52%; min-height:0; margin-bottom:.12rem;}
+.mmo-inventory-glyph img, .mmo-inventory-detail-glyph img {width:100%; height:100%; object-fit:contain;}
+.mmo-inventory-detail-glyph img {padding:.25rem;}
+.pilot-wearable-slot-icon img {width:1.7rem; height:1.7rem; object-fit:contain; display:block;}

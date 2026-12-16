@@ -468,6 +468,16 @@ defmodule SpaceNovaWeb.WorldChannel do
       when event in ["station_trade_sell", "station_trade_buy"],
       do: {:reply, {:error, %{reason: "invalid_trade"}}, socket}
 
+  def handle_in("station_open_door", %{"facility_id" => facility_id}, socket) do
+    case World.station_open_door(socket.assigns.world_session_id, facility_id) do
+      {:ok, status} -> {:reply, {:ok, status}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
+  def handle_in("station_open_door", _payload, socket),
+    do: {:reply, {:error, %{reason: "invalid_door"}}, socket}
+
   # Scripted conversation context is server-owned and single use, just like
   # the legacy offer. The adapter rechecks the actual station and NPC.
   def handle_in("station_talk", %{"attendant_id" => id, "topic" => topic}, socket)

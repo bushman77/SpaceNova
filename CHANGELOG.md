@@ -1,3 +1,9 @@
+## 2026-12-16 — Groundside item artwork and E interaction
+
+- Add distinct original starter inventory icons, remove floating loose-resource markers, and use E for nearby interaction and targeted gathering. NPCs, doors and gathering use a single dispatch priority; R3 shares the interaction path. Server-owned legacy AI3D doors accept an in-range hold-open request; compiled EQG doors remain static pending dynamic metadata.
+- 71 locally available focused Node tests passed, including real Three.js scene regressions, plus client syntax checks. Added a server door range/hold/collision regression; Mix/Elixir unavailable here, so ExUnit and mix precommit are pending. Verify icon presentation, E/R3 target priority and authored entrance animation in native playtest. No migration is required.
+
+
 ## 2026-12-16 — Solid mineral deposits
 
 - Each server-issued, currently available large granite or iron-ore deposit now includes a 0.95 m horizontal collider radius. The client and MapServer use the same swept circle plus 0.30 m pilot body radius; walking and path compression cannot cross a spawned deposit, while clear tangential movement and escape from an overlapping respawn remain possible. Loose granite and other hand pickups remain passable.

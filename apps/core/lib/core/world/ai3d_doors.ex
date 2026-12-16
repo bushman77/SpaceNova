@@ -1,5 +1,5 @@
 defmodule Core.World.Ai3dDoors do
-  @moduledoc "Map-owned automatic entrance groups; no client movement or timing authority."
+  @moduledoc "Map-owned automatic and requested entrance groups; no client movement or timing authority."
 
   @radius 0.30
   @speed 3.6
@@ -11,7 +11,7 @@ defmodule Core.World.Ai3dDoors do
       # Distances are measured from the entire swept leaf envelope.
       trigger = max(5.0, @speed * door.seconds + 1.5)
       near = Enum.any?(poses, &near?(&1, door.bounds, trigger))
-      hold = if near, do: 1.0, else: max(0.0, previous.hold - dt)
+      hold = if near, do: max(1.0, previous.hold - dt), else: max(0.0, previous.hold - dt)
       delta = dt / door.seconds
       fraction =
         if near or hold > 0,
@@ -20,6 +20,19 @@ defmodule Core.World.Ai3dDoors do
 
       {id, %{fraction: fraction, hold: hold}}
     end)
+  end
+
+  @doc "Hold a real entrance open on nearby pilot interaction; all coordinates are map-owned."
+  def request_open(buildings, states, pose, facility_id) do
+    with %{door: door} when not is_nil(door) <-
+           Enum.find(buildings, &(Map.get(&1, :facility_id) == facility_id)),
+         true <- near?(pose, door.bounds, 2.5) do
+      previous = Map.get(states, door.id, %{fraction: 0.0, hold: 0.0})
+      {:ok, Map.put(states, door.id, %{previous | hold: max(previous.hold, door.seconds + 3.0)})}
+    else
+      false -> {:error, :door_out_of_reach}
+      _ -> {:error, :door_not_found}
+    end
   end
 
   def gates(buildings, states) do
@@ -61,6 +74,8 @@ defmodule Core.World.Ai3dDoors do
     dz = max(0.0, max(b.min_z-z, z-b.max_z))
     dx*dx + dz*dz <= distance*distance
   end
+
+  defp near?(_, _, _), do: false
 
   defp interval(origin, delta, low, high) do
     if delta == 0 do

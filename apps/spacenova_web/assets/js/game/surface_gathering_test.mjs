@@ -16,7 +16,7 @@ test("gather request contains node identity and observed generation", () => {
   const source = readFileSync(new URL("./surface_gathering.mjs",import.meta.url),"utf8")
   assert.match(source,/push\("gather_surface_resource",\{node_id:node.id,generation:node.generation\},5000\)/)
   const client = readFileSync(new URL("./client.js",import.meta.url),"utf8")
-  assert.match(client,/event.code !== "KeyG"/)
+  assert.match(client,/event.code !== "KeyE"/)
   assert.match(source,/push\("cut_surface_resource",\{node_id:node.id,generation:node.generation,slot:cut.slot\},5000\)/)
   assert.match(client,/surfaceGathering.release\(\)/)
 })
@@ -130,4 +130,27 @@ test("colliders follow fresh generations and disabled snapshots without rebuildi
   assert.deepEqual(gathering.collidersFor("zone"),[])
   assert.equal(context.interior.node.children.length,0)
   gathering.clear()
+})
+
+test("E and controller interaction require a target and keep the cutter trigger separate",()=>{
+  const gathering=new SurfaceGathering({querySelector:()=>null},null)
+  const state={enabled:true,nearest:null,busy:false}
+  gathering.state=state
+  let picked=0,cut=0
+  gathering.gather=()=>{picked++;return true}
+  gathering.press=source=>{assert.equal(source,"keyboard");cut++;return true}
+  assert.equal(gathering.interact(),false)
+  state.nearest={method:"hand"}
+  assert.equal(gathering.interact(),true)
+  assert.equal(gathering.interact("gamepad"),true)
+  state.nearest={method:"cut"}
+  assert.equal(gathering.interact("gamepad"),false)
+  assert.equal(gathering.interact(),true)
+  assert.equal(picked,2)
+  assert.equal(cut,1)
+})
+
+test("resource presentation has no floating cyan locator mesh",()=>{
+  const source=readFileSync(new URL("./surface_gathering.mjs",import.meta.url),"utf8")
+  assert.doesNotMatch(source,/group.add\((ring|beacon)\)/)
 })

@@ -53,15 +53,6 @@ function marker(node,art) {
     mesh.rotation.set(i*.35,variation*2*Math.PI,node.item_id === "branch" ? 1.4 : i*.16)
     group.add(mesh)
   }
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.43,.025,6,24),
-    new THREE.MeshBasicMaterial({color:0x71e4ef}))
-  ring.rotation.x = -Math.PI/2
-  ring.position.y = .045
-  group.add(ring)
-  const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(.085),
-    new THREE.MeshBasicMaterial({color:0x71e4ef}))
-  beacon.position.y = .8
-  group.add(beacon)
   return group
 }
 function dispose(group) {
@@ -180,10 +171,10 @@ export class SurfaceGathering {
     const label = !interactive ? "" : message || (s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
       firing ? "Cutter firing · Aim at a deposit"+power :
       ((s.nearest ? (s.busy ? "Gathering…" :
-        s.nearest.method==="cut" ? "[Hold LMB / G / RT] Cut "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity+
+        s.nearest.method==="cut" ? "[Hold LMB / E / RT] Cut "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity+
           (active?.ready ? "" : " · "+(active?.reason==="cutter_required"?"Equip cutter in "+slotLabel:
           String(active?.reason||"cutter required").replaceAll("_"," "))) :
-        "[G] Gather "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity) :
+        "[E] Gather "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity) :
       s.enabled && s.nodes.length ? "Aim at a mineral deposit or approach a hand-gathered resource" :
       s.enabled ? "No available resources nearby · explore suitable terrain" : "")+
       (showCutter&&active.ready ? " · Hold LMB / RMB / RT to fire" : "")+power+recharge+held))
@@ -234,6 +225,13 @@ export class SurfaceGathering {
       })
       .receive("error",()=>{if(this.state===s)s.polling=false})
       .receive("timeout",()=>{if(this.state===s)s.polling=false})
+  }
+  // E / controller interact requires an actual nearby target; fire inputs remain independent.
+  interact(source="keyboard") {
+    const s=this.state
+    if(!s?.enabled||!s.nearest||s.busy)return false
+    if(s.nearest.method==="hand")return this.gather()
+    return source==="keyboard"&&s.nearest.method==="cut" ? this.press(source) : false
   }
   press(source="keyboard") {
     if(this.trigger.sources.has(source))return true

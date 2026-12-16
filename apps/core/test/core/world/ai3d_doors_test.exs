@@ -22,4 +22,19 @@ defmodule Core.World.Ai3dDoorsTest do
     assert closed["terminal"].fraction == 0.0
     assert [%{door_fraction: 0.0}] = Ai3dDoors.public(buildings, closed)
   end
+  test "explicit interaction requires the nearby real entrance and holds without bypassing collision" do
+    bounds = %{min_x: -1.0, max_x: 1.0, min_z: 0.0, max_z: 0.3}
+    buildings = [%{facility_id: "terminal", door: %{id: "door", bounds: bounds, seconds: 1.0}}]
+    assert {:error, :door_out_of_reach} =
+             Ai3dDoors.request_open(buildings, %{}, %{x: 0.0, z: 8.0}, "terminal")
+    assert {:error, :door_not_found} =
+             Ai3dDoors.request_open(buildings, %{}, %{x: 0.0, z: 1.0}, "fake")
+    assert {:ok, requested} =
+             Ai3dDoors.request_open(buildings, %{}, %{x: 0.0, z: 1.0}, "terminal")
+    assert Ai3dDoors.gates(buildings, requested) == [bounds]
+    opened = Ai3dDoors.advance(buildings, requested, [], 1.0)
+    assert opened["door"].fraction == 1.0
+    assert opened["door"].hold == 3.0
+    assert Ai3dDoors.gates(buildings, opened) == []
+  end
 end

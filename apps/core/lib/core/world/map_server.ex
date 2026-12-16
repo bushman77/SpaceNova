@@ -107,6 +107,9 @@ defmodule Core.World.MapServer do
   def station_look(registry, map_id, session_id, entity_id, input),
     do: call_map(registry, map_id, {:station_look, session_id, entity_id, input})
 
+  def station_open_door(registry, map_id, session_id, entity_id, facility_id),
+    do: call_map(registry, map_id, {:station_open_door, session_id, entity_id, facility_id})
+
   def station_talk(registry, map_id, session_id, entity_id, attendant_id, topic),
     do: call_map(registry, map_id, {:station_talk, session_id, entity_id, attendant_id, topic})
 
@@ -664,6 +667,22 @@ defmodule Core.World.MapServer do
     else
       true -> {:reply, {:error, :compiled_pose_required}, state}
       error -> {:reply, error, state}
+    end
+  end
+
+  def handle_call({:station_open_door, session_id, entity_id, facility_id}, _from, state) do
+    with {:ok, %{status: :alive} = ship} <- parked_station_ship(state, session_id, entity_id),
+         pose when not is_nil(pose) <- Map.get(state.station_avatars, entity_id),
+         true <- Core.World.EarthArrival.surface?(ship.docked_station_id, pose),
+         false <- Core.World.CompiledSurface.active?(),
+         {:ok, doors} <-
+           Core.World.Ai3dDoors.request_open(
+             Core.World.SurfaceStructureLayout.current().buildings, state.ai3d_doors, pose, facility_id
+           ) do
+      {:reply, {:ok, %{facility_id: facility_id}}, %{state | ai3d_doors: doors}}
+    else
+      {:error, reason} -> {:reply, {:error, reason}, state}
+      _ -> {:reply, {:error, :door_unavailable}, state}
     end
   end
 

@@ -1,3 +1,4 @@
+import {renderInventoryIcon} from "./inventory_item_icons.mjs"
 // The server owns inventory and equipment state. Mutations request a slot
 // for an owned instance and render only the acknowledged inventory snapshot.
 const text = value => String(value ?? "")
@@ -289,7 +290,7 @@ export class PilotInventoryPanel {
       const node = this.root.querySelector("#pilot-inventory-item-" + id)
       if (node) node.textContent = value
     }
-    write("glyph", item ? glyph(item.category) : "◇")
+    renderInventoryIcon(this.root.querySelector("#pilot-inventory-item-glyph"), item, item ? glyph(item.category) : "◇")
     write("name", item ? item.name : "Select an item")
     write("category", item ? text(item.category || "item").replaceAll("_", " ") : "Inspect your inventory")
     write("quantity", item ? "Quantity: " + item.quantity : "")
@@ -357,7 +358,7 @@ export class PilotInventoryPanel {
       const icon = document.createElement("span")
       icon.className = "mmo-inventory-glyph"
       icon.setAttribute("aria-hidden", "true")
-      icon.textContent = glyph(item.category)
+      renderInventoryIcon(icon,item,glyph(item.category))
       const count = document.createElement("span")
       count.className = "mmo-inventory-count"
       count.textContent = text(item.quantity)
@@ -398,7 +399,7 @@ export class PilotInventoryPanel {
         const icon = document.createElement("span")
         icon.className = "pilot-wearable-slot-icon"
         icon.setAttribute("aria-hidden","true")
-        icon.textContent = slot.item ? glyph(slot.item.category) : slot.glyph
+        renderInventoryIcon(icon,slot.item,slot.item ? glyph(slot.item.category) : slot.glyph)
         const label = document.createElement("span")
         label.className = "pilot-wearable-slot-label"
         label.textContent = slot.label
@@ -426,7 +427,7 @@ export class PilotInventoryPanel {
       button.title=slot.label+" ["+slot.key+"]"+(slot.item?": "+slot.item.name:": empty")
       const icon=document.createElement("span")
       icon.className="pilot-wearable-slot-icon"
-      icon.textContent=slot.item?glyph(slot.item.category):slot.glyph
+      renderInventoryIcon(icon,slot.item,slot.item?glyph(slot.item.category):slot.glyph)
       const label=document.createElement("span")
       label.className="pilot-wearable-slot-label"
       label.textContent=slot.label+" ["+slot.key+"]"

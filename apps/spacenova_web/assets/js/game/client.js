@@ -1,3 +1,4 @@
+import {nearestGroundDoor,dispatchGroundInteraction} from "./ground_interaction.mjs"
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 import {compiledSurfaceId} from "./compiled_surface_state.mjs"
 import {CompiledPosePlayback} from "./compiled_surface_camera.mjs"
@@ -375,11 +376,7 @@ class SpaceClient {
         walking: this.stationWalking,
         walkingLayout:()=>this.groundHud?.walkingLayout||"left_turn",
         onSample:sample=>this.groundHud?.showStickSample(sample),
-        onInteract: () => {
-          if (!this.stationWalking.active() || !this.docked || this.stationNpcBusy) return
-          const npc = this.nearbyStationNpc()
-          if (npc) this.askStationNpc(npc.id, "greeting")
-        },
+        onInteract: () => this.interactGround("gamepad"),
         dialogue: new StationDialogueGamepad({
           active: () => this.docked && this.stationNpcDialogOpen &&
             !this.navComputer?.isOpen && !this.surfaceNavigation?.atlas.isOpen &&
@@ -609,19 +606,19 @@ class SpaceClient {
       if (this.inventoryPanel?.opened) this.inventoryPanel.refresh()
     })
     window.addEventListener("keydown", event => {
-      if ((event.code !== "KeyG" && event.code !== "KeyR" && event.code !== "Digit1" && event.code !== "Digit2") ||
+      if ((event.code !== "KeyR" && event.code !== "Digit1" && event.code !== "Digit2") ||
           event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
           gameplayTypingTarget(event.target) || !this.canGatherSurface()) return
       const handled=event.code==="Digit1" ? this.surfaceGathering.selectSlot("primary") :
         event.code==="Digit2" ? this.surfaceGathering.selectSlot("secondary") :
-        event.code==="KeyG" ? this.surfaceGathering.press() : this.surfaceGathering.recharge()
+        this.surfaceGathering.recharge()
       if (handled) {
         event.preventDefault()
         event.stopImmediatePropagation()
       }
     }, true)
     window.addEventListener("keyup", event => {
-      if(event.code==="KeyG")this.surfaceGathering.release("keyboard")
+      if(event.code==="KeyE")this.surfaceGathering.release("keyboard")
     },true)
     window.addEventListener("blur",()=>this.surfaceGathering.release())
     document.addEventListener("visibilitychange",()=>{
@@ -2492,15 +2489,41 @@ class SpaceClient {
       nearestStationAttendant(this.stationPosition, this.stationAttendants) : null
   }
 
+  nearbyGroundDoor() {
+    return this.docked ? nearestGroundDoor(this.stationPosition,this.surfaceStructureBoxes) : null
+  }
+
+  groundInteractionAvailable() {
+    return Boolean(this.docked && this.stationWalking?.active() &&
+      !this.stationNpcBusy && !this.equipmentGhost?.active &&
+      !this.solarEncounter && !this.respawnPending && !document.hidden)
+  }
+
+  interactGround(source="keyboard") {
+    if(!this.groundInteractionAvailable())return false
+    return dispatchGroundInteraction({
+      npc:this.nearbyStationNpc(),
+      door:this.nearbyGroundDoor(),
+      talk:npc=>this.askStationNpc(npc.id,"greeting"),
+      openDoor:door=>this.channel.push("station_open_door",{facility_id:door.facility_id},5000)
+        .receive("error",reply=>this.setCombatMessage("Door: "+String(reply?.reason||"unavailable").replaceAll("_"," ")))
+        .receive("timeout",()=>this.setCombatMessage("Door: no response")),
+      gather:()=>this.canGatherSurface()&&this.surfaceGathering.interact(source),
+    })
+  }
+
   updateStationNpcPrompt() {
     const prompt = this.root.querySelector("#station-npc-prompt")
     if (!prompt) return
-    const npc = !this.stationNpcDialogOpen && !this.navComputer?.isOpen &&
-      this.channel?.state === "joined" && this.nearbyStationNpc()
-    prompt.style.display = npc ? "block" : "none"
-    if (npc) {
-      const label = this.root.querySelector("#station-npc-prompt-name")
-      if (label) label.textContent = npc.name + " · " + npc.role
+    const available=this.groundInteractionAvailable()
+    const npc=available&&this.nearbyStationNpc()
+    const door=available&&!npc&&this.nearbyGroundDoor()
+    prompt.style.display = npc||door ? "block" : "none"
+    if(npc||door){
+      const verb=this.root.querySelector("#station-interaction-verb")
+      const label=this.root.querySelector("#station-npc-prompt-name")
+      if(verb)verb.textContent=npc?"to speak with":"to open"
+      if(label)label.textContent=npc?npc.name+" · "+npc.role:"door"
     }
   }
 
@@ -2528,14 +2551,11 @@ class SpaceClient {
       }
       return
     }
-    if (event.code !== "KeyE" || event.repeat || !this.docked ||
-        this.navComputer?.isOpen || this.surfaceNavigation?.atlas.isOpen || this.channel?.state !== "joined" ||
-        event.target?.closest?.("input,textarea,select,button,[contenteditable='true']")) return
-    const npc = this.nearbyStationNpc()
-    if (!npc) return
+    if (event.code !== "KeyE" || event.ctrlKey || event.altKey || event.metaKey ||
+        gameplayTypingTarget(event.target) || !this.groundInteractionAvailable()) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    this.askStationNpc(npc.id, "greeting")
+    if(!event.repeat)this.interactGround("keyboard")
   }
 
   askStationNpc(id, topic) {
