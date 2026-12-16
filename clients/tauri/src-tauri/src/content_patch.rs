@@ -1,6 +1,6 @@
-//! Native content patcher. No paths/URLs supplied by catalog or webview.
-//! TLS authenticates the official origin; SHA-256 authenticates the bytes
-//! against that origin's manifest. Application updates remain separately signed.
+//! Native content patcher. Game-server origin and content origin are independent.
+//! Release tag and manifest SHA-256 are pinned by the client; no catalog or
+//! webview-supplied download URLs. Application updates remain separately signed.
 use ring::digest::{Context, SHA256};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -13,6 +13,9 @@ use std::{
 };
 use tauri::{AppHandle, Manager, WebviewWindow};
 
+const RELEASE_BASE: &str = "https://github.com/bushman77/SpaceNova-assets/releases/download/content-v0.1.0";
+const MANIFEST_SHA256: &str = "b3b5dabf52bc00e64340369bfb16e0661cd62a118241d5b06386c529c446b9ce";
+const REQUIRED_WORLD_SHA256: &str = "a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae";
 const MANIFEST_CAP: usize = 65536;
 const TOTAL_CAP: u64 = 2 * 1024 * 1024 * 1024;
 static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -82,33 +85,53 @@ fn verified(path: &Path, a: &Asset) -> bool {
     crate::world_assets::verified_bytes_with_limit(path, &a.sha256, cap(&a.kind))
         .map(|b| b.len() as u64 == a.bytes).unwrap_or(false)
 }
+fn release_redirect_allowed(url: &reqwest::Url) -> bool {
+    url.scheme() == "https" && url.port_or_known_default() == Some(443)
+        && url.username().is_empty() && url.password().is_none()
+        && matches!(url.host_str(), Some("release-assets.githubusercontent.com" | "objects.githubusercontent.com" | "github-releases.githubusercontent.com"))
+}
+fn asset_url(a: &Asset) -> String {
+    let extension = if a.kind == "world" { "eqg" } else { "glb" };
+    format!("{RELEASE_BASE}/{}-{}.{extension}", a.kind, a.sha256)
+}
+fn decode_pinned_manifest(bytes: &[u8]) -> Result<Manifest, String> {
+    let actual: String = ring::digest::digest(&SHA256, bytes).as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    if actual != MANIFEST_SHA256 { return Err("Published manifest SHA-256 differs from the pinned release.".into()); }
+    let m: Manifest = serde_json::from_slice(bytes).map_err(|_| "Invalid content manifest JSON.")?;
+    validate(&m)?;
+    if !m.assets.iter().any(|a| a.kind == "world" && a.sha256 == REQUIRED_WORLD_SHA256) {
+        return Err("Published release does not contain the required Earth revision.".into());
+    }
+    Ok(m)
+}
 async fn response(client: &reqwest::Client, url: String) -> Result<reqwest::Response, String> {
-    let response = client.get(url).send().await.map_err(|e| format!("Content server unavailable: {e}"))?;
+    // Avoid including signed CDN query strings in diagnostics.
+    let response = client.get(url).send().await.map_err(|e| format!("GitHub content unavailable: {}", e.without_url()))?;
     if !response.status().is_success() {
         return Err(format!("Content server returned HTTP {}.", response.status().as_u16()));
     }
     Ok(response)
 }
-async fn manifest(client: &reqwest::Client, origin: &str) -> Result<Manifest, String> {
-    let mut r = response(client, format!("{origin}/game-content/v1/manifest.json")).await?;
+async fn manifest(client: &reqwest::Client) -> Result<Manifest, String> {
+    let mut r = response(client, format!("{RELEASE_BASE}/manifest.json")).await?;
     let mut bytes = Vec::new();
-    while let Some(chunk) = r.chunk().await.map_err(|e| e.to_string())? {
+    while let Some(chunk) = r.chunk().await.map_err(|e| e.without_url().to_string())? {
         if bytes.len().saturating_add(chunk.len()) > MANIFEST_CAP { return Err("Content manifest too large.".into()); }
         bytes.extend_from_slice(&chunk);
     }
-    serde_json::from_slice(&bytes).map_err(|_| "Invalid content manifest JSON.".into())
+    decode_pinned_manifest(&bytes)
 }
-async fn download(client: &reqwest::Client, origin: &str, path: &Path, a: &Asset,
+async fn download(client: &reqwest::Client, path: &Path, a: &Asset,
                   total: u64, done: u64) -> Result<(), String> {
     let dir = path.parent().ok_or("Invalid content directory.")?;
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let temp = Temp(dir.join(format!(".patch-{}-{}", std::process::id(), NEXT_TEMP.fetch_add(1, Ordering::Relaxed))));
     let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temp.0).map_err(|e| e.to_string())?;
-    let mut r = response(client, format!("{origin}/game-content/v1/{}/{}", a.kind, a.sha256)).await?;
+    let mut r = response(client, asset_url(a)).await?;
     if r.content_length().is_some_and(|n| n != a.bytes) { return Err("Content length mismatch.".into()); }
     let mut hash = Context::new(&SHA256);
     let mut received = 0u64;
-    while let Some(chunk) = r.chunk().await.map_err(|e| e.to_string())? {
+    while let Some(chunk) = r.chunk().await.map_err(|e| e.without_url().to_string())? {
         received = received.checked_add(chunk.len() as u64).ok_or("Content size overflow.")?;
         if received > a.bytes { return Err("Content exceeds manifest size.".into()); }
         hash.update(&chunk);
@@ -143,11 +166,18 @@ pub async fn patch_game_content(app: AppHandle, window: WebviewWindow, origin: S
     }
     let _guard = ActiveGuard;
     update(0, 0, 0, "Checking manifest");
-    let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(300));
-    if origin.starts_with("http://") { builder = builder.no_proxy(); }
-    let client = builder.build().map_err(|e| e.to_string())?;
-    let m = manifest(&client, &origin).await?;
+    // GitHub release downloads redirect to signed HTTPS CDN URLs. Permit only
+    // the explicit asset hosts, bound the chain, and never forward credentials.
+    // System proxy settings apply even when the selected game server is local.
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 || !release_redirect_allowed(attempt.url()) {
+                attempt.error("Unexpected GitHub content redirect")
+            } else { attempt.follow() }
+        }))
+        .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(300))
+        .build().map_err(|e| e.to_string())?;
+    let m = manifest(&client).await?;
     let total = validate(&m)?;
     let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     let mut done = 0;
@@ -155,7 +185,7 @@ pub async fn patch_game_content(app: AppHandle, window: WebviewWindow, origin: S
         update(total, done, 0, "Verifying installed content");
         let path = target(&root, a);
         if !verified(&path, a) {
-            download(&client, &origin, &path, a, total, done).await?;
+            download(&client, &path, a, total, done).await?;
             if !verified(&path, a) { return Err("Installed content failed verification.".into()); }
         }
         done += a.bytes;
@@ -168,6 +198,21 @@ pub async fn patch_game_content(app: AppHandle, window: WebviewWindow, origin: S
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pinned_release_urls_and_redirect_policy() {
+        let world = Asset {kind:"world".into(),sha256:REQUIRED_WORLD_SHA256.into(),bytes:14426399};
+        assert_eq!(asset_url(&world),format!("{RELEASE_BASE}/world-{REQUIRED_WORLD_SHA256}.eqg"));
+        let equipment = Asset {kind:"equipment".into(),sha256:"b".repeat(64),bytes:42};
+        assert_eq!(asset_url(&equipment),format!("{RELEASE_BASE}/equipment-{}.glb", "b".repeat(64)));
+        for url in ["https://release-assets.githubusercontent.com/path?signature=x", "https://objects.githubusercontent.com/path", "https://github-releases.githubusercontent.com/path"] {
+            assert!(release_redirect_allowed(&reqwest::Url::parse(url).unwrap()));
+        }
+        for url in ["http://release-assets.githubusercontent.com/path", "https://release-assets.githubusercontent.com.evil.test/path", "https://release-assets.githubusercontent.com:444/path", "https://user@objects.githubusercontent.com/path", "https://github.com/another/repository", "https://spacenova.info/path", "http://127.0.0.1:4000/path"] {
+            assert!(!release_redirect_allowed(&reqwest::Url::parse(url).unwrap()), "{url}");
+        }
+        assert!(decode_pinned_manifest(b"{}").is_err());
+        assert!(valid_digest(MANIFEST_SHA256));
+    }
     #[test]
     fn catalog_rejects_paths_unknown_types_duplicates_and_missing_world() {
         let world = || Asset {kind:"world".into(),sha256:"a".repeat(64),bytes:42};

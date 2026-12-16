@@ -12,7 +12,7 @@ function nativeInvoke(invoke){
 export async function checkRequiredWorld(invoke=globalThis.__TAURI__?.core?.invoke){
   return nativeInvoke(invoke)("world_asset_check",{digest:worldDigest(REQUIRED_EARTH_ID)})
 }
-// Check the selected content server and install every required revision.
+// The selected game origin is validated natively; content is downloaded from the pinned GitHub release independently.
 export async function checkPublishedWorld(origin,invoke=globalThis.__TAURI__?.core?.invoke){
   await nativeInvoke(invoke)("patch_game_content",{origin})
   return "published"

@@ -159,3 +159,15 @@ CI=true SPACENOVA_LOOPBACK_ONLY=1 SPACENOVA_LOCAL_PLAYTEST=1 SPACENOVA_EQG_ASSET
 ```
 
 Then run `bash scripts/dev-equipment-client.sh` in a separate terminal, select `http://127.0.0.1:4000`. The script no longer copies assets into native storage. Existing verified cache entries are reused. To observe cold downloads use a new XDG data directory or move aside the old isolated test cache, never the installed production cache. Git LFS publishing remains separate; operator must approve licenses before any remote release. v1 has no range resume, delta compression, custom SOCKS support or automatic catalog publishing. Regression and end-to-end validation pending.
+
+## Direct GitHub release distribution (supersedes Phoenix content patcher transport)
+
+AI3D published `bushman77/SpaceNova-assets` release `content-v0.1.0` with the commissioned Earth EQG and territorial claim GLB. The desktop patcher now downloads the manifest and digest-named release attachments from GitHub directly. It pins the release tag and manifest SHA-256 `b3b5dabf52bc00e64340369bfb16e0661cd62a118241d5b06386c529c446b9ce`, allows only bounded HTTPS redirects to known GitHub release asset hosts, and keeps the existing native digest-addressed cache and verification gate. Both loopback and official server selections use this same release. Phoenix's existing content endpoints remain for compatibility with older clients, but the new launcher does not call them. Server-side collision and authoritative game state remain separate. No custom SOCKS proxy integration in this increment; system proxy behavior applies. Manifest retrieval must succeed even when all assets are cached. The pinned release must be coordinated with commissioned server revisions; dynamic per-server catalog negotiation is not implemented.
+
+Local groundside playtest, with the existing commissioned server-side candidate:
+
+```sh
+CI=true SPACENOVA_LOOPBACK_ONLY=1 SPACENOVA_LOCAL_PLAYTEST=1 SPACENOVA_EQG_ASSETS="$PWD/assets" mix phx.server
+```
+
+In a second terminal, run `bash scripts/dev-equipment-client.sh` for an isolated native cache and choose the loopback server. No `SPACENOVA_CONTENT_ROOT` or local staging helper is required. Live download, login and gathering acceptance are pending. Do not deploy or publish new client binaries until regression and live testing pass.

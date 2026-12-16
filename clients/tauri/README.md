@@ -6,9 +6,7 @@ Tauri 2 / Rust desktop launcher with a locally bundled JavaScript and Three.js g
 
 The default server is `https://spacenova.info`. The launcher has connection settings, account creation/recovery, application update checking and an offline render diagnostic.
 
-During the pre-publication milestone, **Game content stays at 0%**, with a waiting-for-published-assets message in place of Play. No publishing source or real catalog downloader is configured. Manual EQG import has been removed, and direct game-page activation is also gated. A previously installed archive cannot satisfy the published-content gate. This is intended behavior, not a network or launch failure.
-
-When the future publishing pipeline is implemented, the launcher will resolve and verify the required content, display actual transfer progress and expose Play only when ready. Application updates and game-content updates are separate mechanisms.
+The native content patcher uses the public AI3D-published [content-v0.1.0 release](https://github.com/bushman77/SpaceNova-assets/releases/tag/content-v0.1.0), independently of the selected Phoenix game server. The release tag and manifest SHA-256 are compiled into the client. The launcher retrieves the manifest over HTTPS, validates its pinned digest, downloads missing/corrupt assets directly from GitHub's release CDN, verifies size and SHA-256, and enables Play only after all required files verify. Existing valid content is reused. Manifest availability is currently required on each readiness check. No manual import or verification bypass. Application updates and content updates remain separate; changing the pinned content release requires a coordinated client update. Live end-to-end client testing is pending.
 
 ## Local runtime and server boundary
 
@@ -39,7 +37,13 @@ npm ci --prefix clients/tauri
 npm run --prefix clients/tauri dev
 ```
 
-The `predev` npm hook generates and stages the frontend automatically; Tauri then starts without a separate web development server. To test against a local Phoenix instance, run `mix setup` and `SPACENOVA_LOOPBACK_ONLY=1 mix phx.server` in a separate terminal, then select **Use local server / port 4000** in connection settings. The current content gate still prevents gameplay entry.
+The `predev` npm hook generates and stages the frontend automatically; Tauri then starts without a separate web development server. For the local groundside playtest, use the already configured development database and commissioned server assets. In a separate terminal from the repository root run:
+
+```bash
+CI=true SPACENOVA_LOOPBACK_ONLY=1 SPACENOVA_LOCAL_PLAYTEST=1 SPACENOVA_EQG_ASSETS="$PWD/assets" mix phx.server
+```
+
+Then launch with `CI=true npm run --prefix clients/tauri dev` and select **Use local server / port 4000**. No local content-serving directory is required; the same public release is downloaded for local and official game origins. CI=true skips the local headset TLS requirement, so this is desktop-only. Server collision data remains locally commissioned. The game renderer still requires the exact server-announced asset digests. If a server uses another world or equipment revision, update the coordinated content release before gameplay; the launcher does not currently negotiate server-specific catalogs.
 
 ### Regression tests
 
