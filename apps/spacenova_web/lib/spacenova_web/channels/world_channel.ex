@@ -302,6 +302,20 @@ defmodule SpaceNovaWeb.WorldChannel do
     end
   end
 
+  def handle_in("surface_resources", _input, socket) do
+    case World.surface_resources(socket.assigns.world_session_id) do
+      {:ok, snapshot} -> {:reply, {:ok, snapshot}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
+  def handle_in("gather_surface_resource", input, socket) do
+    case World.gather_surface_resource(socket.assigns.world_session_id, input) do
+      {:ok, result} -> {:reply, {:ok, result}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
   def handle_in("surface_equipment_snapshot", _input, socket) do
     case World.surface_equipment_snapshot(socket.assigns.world_session_id) do
       {:ok, snapshot} -> {:reply, {:ok, snapshot}, socket}

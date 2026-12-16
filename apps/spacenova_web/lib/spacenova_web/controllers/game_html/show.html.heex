@@ -1898,6 +1898,10 @@
 
   <%!-- Personal bag, ship cargo, loose gear and loadouts share the
        authenticated read-only inventory view. No client-owned slot mutations. --%>
+  <p id="surface-gather-prompt" role="status" aria-live="polite" style="display: none"
+    class="pointer-events-none absolute bottom-32 left-1/2 z-[60] max-w-[90vw] -translate-x-1/2 rounded-lg border border-cyan-400/50 bg-slate-950/90 px-4 py-2 text-center font-mono text-xs text-cyan-100 shadow-lg">
+  </p>
+
   <section
     id="pilot-inventory-panel"
     style="display: none"

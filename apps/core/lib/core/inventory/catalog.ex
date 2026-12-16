@@ -3,15 +3,15 @@ defmodule Core.Inventory.Catalog do
   Personal and industrial item definitions, separate from the legacy ship
   equipment catalog. No player holdings are stored here.
 
-  The default remains empty until content identifiers and balance are
-  approved. Supply definitions through :core, :inventory_catalog. Call
+  The default includes provisional Groundside materials so persisted
+  local playtest stacks remain recognizable after restart. Supply definitions through :core, :inventory_catalog. Call
   validate/1 before commissioning a configured catalog.
   """
 
   alias Core.Inventory.ItemDefinition
 
   @spec all() :: [ItemDefinition.t()]
-  def all, do: Application.get_env(:core, :inventory_catalog, [])
+  def all, do: Application.get_env(:core, :inventory_catalog, Core.Inventory.GroundsideMaterials.all())
 
   @spec fetch(term(), [ItemDefinition.t()]) :: {:ok, ItemDefinition.t()} | :error
   def fetch(id, definitions \\ all())

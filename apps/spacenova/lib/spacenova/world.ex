@@ -651,6 +651,28 @@ defmodule SpaceNova.World do
 
   def surface_equipment_asset(_, _), do: {:error, :invalid_placement_request}
 
+  @doc "Read local-playtest resource nodes from the authenticated surface."
+  def surface_resources(session_id) do
+    if SpaceNova.World.SurfaceGathering.enabled?() do
+      Simulation.surface_equipment_preview(session_id, &SpaceNova.World.SurfaceGathering.snapshot/1)
+    else
+      {:ok, %{enabled: false, nodes: []}}
+    end
+  end
+
+  def gather_surface_resource(session_id, %{"node_id" => node_id})
+      when is_binary(node_id) and byte_size(node_id) in 1..64 do
+    if SpaceNova.World.SurfaceGathering.enabled?() do
+      Simulation.surface_equipment_preview(session_id, fn facts ->
+        SpaceNova.World.SurfaceGathering.gather(facts, node_id)
+      end)
+    else
+      {:error, :gathering_disabled}
+    end
+  end
+
+  def gather_surface_resource(_, _), do: {:error, :invalid_resource}
+
   @doc "Read restored public equipment instances from the live surface revision."
   def surface_equipment_snapshot(session_id) do
     Simulation.surface_equipment_preview(session_id, fn facts ->

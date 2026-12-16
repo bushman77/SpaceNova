@@ -23,6 +23,11 @@ compiled_surface_root =
 
 config :spacenova, :compiled_surface_root, compiled_surface_root
 
+# Local-only gathering prototype; never enable in production releases.
+config :spacenova, :groundside_gathering_enabled,
+  config_env() == :dev and System.get_env("SPACENOVA_LOOPBACK_ONLY") == "1" and
+    System.get_env("SPACENOVA_LOCAL_PLAYTEST") == "1"
+
 # Explicit operator-installed content release. Never expose candidate/source
 # directories by default. Tests set the root directly.
 config :spacenova_web, :game_content_root,

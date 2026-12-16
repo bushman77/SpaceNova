@@ -37,6 +37,7 @@ import {StoryHud} from "./story_hud.mjs"
 import {PilotInventoryPanel} from "./pilot_inventory_panel.mjs"
 import {EquipmentGhost} from "./equipment_ghost.mjs"
 import {SurfaceEquipmentInstances} from "./surface_equipment_instances.mjs"
+import {SurfaceGathering} from "./surface_gathering.mjs"
 import {StoryRadio} from "./story_radio.mjs"
 import {HelmetControl} from "./helmet_control.mjs"
 import {SbsRelayWorldPublisher} from "./sbs_relay_world.mjs"
@@ -604,6 +605,17 @@ class SpaceClient {
     }).start()
     this.root.querySelector("#nav-open")?.addEventListener("click", () => this.navComputer.open())
     this.surfaceEquipment = new SurfaceEquipmentInstances()
+    this.surfaceGathering = new SurfaceGathering(this.root, () => {
+      if (this.inventoryPanel?.opened) this.inventoryPanel.refresh()
+    })
+    window.addEventListener("keydown", event => {
+      if (event.code !== "KeyG" || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+          gameplayTypingTarget(event.target) || !this.canGatherSurface()) return
+      if (this.surfaceGathering.gather()) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+    }, true)
     this.equipmentGhost = new EquipmentGhost({
       root: this.root,
       context: () => {
@@ -1213,6 +1225,7 @@ class SpaceClient {
   }
 
   joined(response) {
+    this.surfaceGathering?.clear()
     this.surfaceEquipment?.clear()
     this.equipmentGhost?.cancel()
     this.compiledPlayer=null;this.compiledAxes=null
@@ -2379,16 +2392,27 @@ class SpaceClient {
     this.updateStationNpcPrompt()
   }
 
+  canGatherSurface() {
+    return Boolean(this.docked && this.channel?.state === "joined" &&
+      this.compiledPlayer && !this.compiledPlayer.failed && this.displayMode !== "2d" &&
+      !this.navComputer?.isOpen && !this.surfaceNavigation?.atlas.isOpen &&
+      !this.inventoryPanel?.opened && !this.stationNpcDialogOpen &&
+      !this.outfittingPanel?.opened && !this.tradePanel?.opened &&
+      !this.dispatchOfferOpen && !this.solarEncounter && !this.respawnPending &&
+      !this.equipmentGhost?.active)
+  }
+
   advanceCompiledPlayer(time,dt) {
     const pose=this.stationPosition,id=compiledSurfaceId(pose)
     const channel=this.channel,interior=this.stereoView?.hangar
     if(!id||!this.docked||channel?.state!=="joined"){
+      this.surfaceGathering?.clear()
       this.surfaceEquipment?.clear()
       this.compiledPlayer=null;this.compiledAxes=null;return
     }
     const staticWorld=interior?.compiledSurfaceId===id?interior.localCollision:null
     const world=this.surfaceEquipment?.sync(staticWorld?{id,interior,channel,world:staticWorld}:null)
-    if(!world){this.compiledPlayer=null;return}
+    if(!world){this.surfaceGathering?.clear();this.compiledPlayer=null;return}
     if(!this.compiledPlayer||this.compiledPlayer.id!==id||this.compiledPlayer.world!==world){
       try{this.compiledPlayer=new CompiledPlayer(pose,world,id)}
       catch(error){console.error("Local compiled spawn:",error);return}
@@ -2869,6 +2893,12 @@ class SpaceClient {
     this.syncStationDialogueView()
     this.stationWalking?.frame(time)
     this.advanceCompiledPlayer(time,deltaSeconds)
+    const resourcePlayer = this.compiledPlayer
+    const resourceInterior = this.stereoView?.hangar
+    this.surfaceGathering?.sync(resourcePlayer && !resourcePlayer.failed && resourceInterior?.node &&
+      resourceInterior.compiledSurfaceId === resourcePlayer.id && this.channel?.state === "joined"
+      ? {id:resourcePlayer.id,interior:resourceInterior,channel:this.channel} : null,
+      resourcePlayer?.pose, this.canGatherSurface(), time)
     this.equipmentGhost?.frame()
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)
