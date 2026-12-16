@@ -72,10 +72,10 @@ export class SurfaceGathering {
       this.state = s
       context.channel.push("surface_resources",{},5000)
         .receive("ok",reply => {
-          if (this.state !== s || !reply?.enabled || reply.surface_revision !== context.id || !Array.isArray(reply.nodes) || reply.nodes.length > 64) return
+          if (this.state !== s || context.interior.disposed || !reply?.enabled || reply.surface_revision !== context.id || !Array.isArray(reply.nodes) || reply.nodes.length > 64) return
           s.enabled = true
           s.reach = Number.isFinite(reply.reach) ? Math.min(2,reply.reach) : 2
-          s.nodes = reply.nodes.filter(n => typeof n.id === "string" && typeof n.name === "string" &&
+          s.nodes = reply.nodes.filter(n => n && typeof n.id === "string" && typeof n.name === "string" &&
             [n.x,n.y,n.z].every(Number.isFinite) && Number.isInteger(n.quantity) && n.quantity > 0)
           for (const node of s.nodes) {
             const object = marker(node)
@@ -91,7 +91,7 @@ export class SurfaceGathering {
     const label = message || (s.nearest ? (s.busy ? "Gathering…" : "[G] Gather "+s.nearest.name+" · "+s.nearest.quantity) :
       interactive && s.enabled && s.nodes.length ? "Find a cyan-marked resource node · G to gather" :
       interactive && s.enabled ? "Local resource nodes collected or unavailable" : "")
-    this.prompt.textContent = label
+    if (this.prompt.textContent !== label) this.prompt.textContent = label
     this.prompt.style.display = label ? "block" : "none"
   }
   gather() {
