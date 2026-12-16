@@ -1,3 +1,10 @@
+## 2026-12-16 — Bootstrap polymer crafting
+
+- Add a stackable Basic Polymer material (100 g, 80 mL, limit 100) and an ungated personal crafting recipe: one polymer scrap plus one plant fibre produces one Basic Polymer. This is a provisional hand-reworking recipe for reclaimed polymer, not industrial synthesis; it requires no equipment, external facility, charge or research and avoids a first-power-pack dependency loop.
+- The Basic Power Pack requires two Basic Polymer, three scrap metal, two copper wire and two salvaged energy cells. Raw polymer scrap cannot substitute. Existing constructed packs, cutter and improvised boots recipes, resource spawns and charge settlement are unchanged.
+- Material craft outputs preserve compatible existing stack identities and record the surviving ID in the existing atomic craft receipt. Add a distinct original inventory icon. No schema migration or zone regeneration.
+- 71 locally available Node tests passed; added core and persisted craft/replay tests for the complete polymer-to-pack chain. Mix/Elixir is unavailable in this environment, so the ExUnit regressions and mix precommit remain unrun. Native inventory crafting still requires manual verification.
+
 ## 2026-12-16 — Groundside item artwork and E interaction
 
 - Add distinct original starter inventory icons, remove floating loose-resource markers, and use E for nearby interaction and targeted gathering. NPCs, doors and gathering use a single dispatch priority; R3 shares the interaction path. Server-owned legacy AI3D doors accept an in-range hold-open request; compiled EQG doors remain static pending dynamic metadata.

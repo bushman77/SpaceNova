@@ -230,9 +230,20 @@ defmodule SpaceNova.IndustrialInventory do
           id = Ecto.UUID.generate()
           updated = unwrap!(Core.Inventory.PersonalCraft.craft(before, recipe_id, id, catalog))
           persist!(storage, before, updated)
-          Repo.insert!(%Grant{user_id: user_id, source_key: source, entry_id: id,
+          # Material craft outputs can merge into an existing stack. Record
+          # the actual surviving stack ID, not the discarded candidate UUID.
+          receipt_id =
+            if Enum.any?(updated.entries, &(&1.id == id)) do
+              id
+            else
+              old_quantities = Map.new(before.entries, &{&1.id, &1.quantity})
+              Enum.find(updated.entries, &(&1.item_id == recipe_id and is_nil(&1.slot) and
+                &1.condition == 10_000 and &1.quantity > Map.get(old_quantities, &1.id, 0))).id
+            end
+
+          Repo.insert!(%Grant{user_id: user_id, source_key: source, entry_id: receipt_id,
             item_id: recipe_id, quantity: 1})
-          {:crafted, id}
+          {:crafted, receipt_id}
       end
     end)
   end

@@ -15,12 +15,36 @@ defmodule Core.Inventory.PersonalCraftTest do
 
   test "craft consumes split inputs and returns one individual power pack" do
     original = bag([e("a", "scrap_metal", 1), e("b", "scrap_metal", 2),
-      e("c", "copper_wire", 2), e("d", "salvaged_energy_cell", 2), e("e", "polymer_scrap", 2)])
-    assert {:ok, result} = PersonalCraft.craft(original, "basic_power_pack", "pack", Catalog.all())
+      e("c", "copper_wire", 2), e("d", "salvaged_energy_cell", 2), e("e", "polymer_scrap", 2),
+      e("f", "plant_fibre", 2)])
+    assert {:error, :insufficient_materials} =
+             PersonalCraft.craft(original, "basic_power_pack", "pack", Catalog.all())
+    assert {:ok, first} = PersonalCraft.craft(original, "basic_polymer", "poly-1", Catalog.all())
+    assert {:ok, second} = PersonalCraft.craft(first, "basic_polymer", "poly-2", Catalog.all())
+    assert [%Entry{id: "poly-1", quantity: 2}] =
+             Enum.filter(second.entries, &(&1.item_id == "basic_polymer"))
+    refute Enum.any?(second.entries, &(&1.item_id in ["plant_fibre", "polymer_scrap"]))
+    assert {:ok, result} = PersonalCraft.craft(second, "basic_power_pack", "pack", Catalog.all())
     assert [%Entry{id: "pack", item_id: "basic_power_pack", quantity: 1}] = result.entries
     assert {:ok, equipped} = Container.equip(result, "pack", Catalog.all())
     assert [%Entry{slot: "power_pack"}] = equipped.entries
     assert {:error, :insufficient_materials} = PersonalCraft.craft(result, "basic_power_pack", "another", Catalog.all())
     assert {:error, :recipe_unavailable} = PersonalCraft.craft(original, "arbitrary_item", "bad", Catalog.all())
+  end
+  test "basic polymer is a stackable material with an ungated personal recipe" do
+    catalog = Catalog.all()
+    assert {:ok, %{category: :material, stack_limit: 100}} =
+             Catalog.fetch("basic_polymer", catalog)
+
+    recipes = PersonalCraft.recipes(catalog)
+    polymer = Enum.find(recipes, &(&1.id == "basic_polymer"))
+    assert Map.new(polymer.inputs, &{&1.item_id, &1.quantity}) ==
+             %{"plant_fibre" => 1, "polymer_scrap" => 1}
+    pack = Enum.find(recipes, &(&1.id == "basic_power_pack"))
+    assert Map.new(pack.inputs, &{&1.item_id, &1.quantity}) ==
+             %{"basic_polymer" => 2, "scrap_metal" => 3, "copper_wire" => 2,
+               "salvaged_energy_cell" => 2}
+    assert {:error, :insufficient_materials} =
+             PersonalCraft.craft(bag([e("a", "polymer_scrap", 1)]), "basic_polymer", "p", catalog)
   end
 end

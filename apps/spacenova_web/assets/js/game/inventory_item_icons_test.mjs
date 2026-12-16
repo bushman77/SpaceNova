@@ -1,8 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {inventoryIcon,renderInventoryIcon} from "./inventory_item_icons.mjs"
-test("all fourteen starter items use unique original artwork",()=>{
-  const ids=["branch","granite","iron_ore","plant_fibre","copper_wire","salvaged_energy_cell","scrap_metal","polymer_scrap","basic_power_pack","basic_cutter","fibre_wraps","improvised_boots","scrap_vest","utility_sling"]
+test("all fifteen starter items use unique original artwork",()=>{
+  const ids=["branch","granite","iron_ore","plant_fibre","copper_wire","salvaged_energy_cell","scrap_metal","polymer_scrap","basic_polymer","basic_power_pack","basic_cutter","fibre_wraps","improvised_boots","scrap_vest","utility_sling"]
   const urls=ids.map(id=>inventoryIcon({id:"instance",item_id:id}))
   assert.equal(new Set(urls).size,ids.length)
   for(const url of urls)assert.match(url,/^data:image\/svg\+xml,/)
