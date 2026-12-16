@@ -2,6 +2,7 @@ import * as THREE from "three"
 import {aimedMineral,depositHit,sameDeposit,CutterTrigger,miningTransition,cutterBeamEnd} from "./surface_cutter.mjs"
 import {createCutterView,updateCutterView} from "./surface_cutter_view.mjs"
 import {resourceColliders} from "./resource_collision.mjs"
+import {isSalvage,createSalvageArt,createSalvageMesh} from "./surface_salvage_art.mjs"
 import {createMiningArt,createMineralMesh,mineralImpact,createMiningBeam,updateMiningBeam,
   createMineralBreakup,updateMineralBreakup} from "./surface_mining_visuals.mjs"
 
@@ -16,9 +17,7 @@ export function nearestResource(nodes, pose, reach = 2) {
 }
 
 const palette = {
-  plant_fibre: 0x729f42, scrap_metal: 0xa27655, granite: 0x89939c, iron_ore: 0x9b5a42,
-  polymer_scrap: 0x6b8f9e, branch: 0x87603c, copper_wire: 0xc67a37,
-  salvaged_energy_cell: 0x39c5dd,
+  plant_fibre: 0x729f42, granite: 0x89939c, iron_ore: 0x9b5a42, branch: 0x87603c,
 }
 
 // Stable per-node variation: respawns/reconnects keep the same orientation.
@@ -28,7 +27,7 @@ export function resourceVisualSeed(id) {
   return (seed >>> 0) / 4294967296
 }
 
-function marker(node,art) {
+function marker(node,art,salvageArt) {
   const group = new THREE.Group()
   group.position.set(node.x, node.y, node.z)
   group.rotation.y = resourceVisualSeed(node.id) * 2 * Math.PI
@@ -36,6 +35,10 @@ function marker(node,art) {
     const main=createMineralMesh(node,art)
     group.userData.mineralMesh=main
     group.add(main)
+    return group
+  }
+  if(isSalvage(node.item_id)){
+    group.add(createSalvageMesh(node,salvageArt))
     return group
   }
   const material = new THREE.MeshStandardMaterial({color: palette[node.item_id] ?? 0x9fb4ba, roughness: .8})
@@ -107,6 +110,7 @@ export class SurfaceGathering {
       if(this.state.cutterView)dispose(this.state.cutterView.root)
       for(const burst of this.state.bursts)dispose(burst.group)
       this.state.art?.dispose()
+      this.state.salvageArt?.dispose()
     }
     this.state = null
     if (this.prompt) this.prompt.style.display = "none"
@@ -117,7 +121,7 @@ export class SurfaceGathering {
       this.clear()
       this.state = {context, nodes:[], colliders:[], objects:new Map(), enabled:false, busy:false,
         polling:false, nextPoll:0, nearest:null, reach:2, cutReach:4, power:null,
-        rechargeAvailable:false, cut:null, cutterView:null, effect:null, art:null, bursts:[], nextCutAt:0, message:"", until:0}
+        rechargeAvailable:false, cut:null, cutterView:null, effect:null, art:null, salvageArt:null, bursts:[], nextCutAt:0, message:"", until:0}
     }
     const s = this.state
     s.bursts=s.bursts.filter(burst=>{
@@ -215,7 +219,8 @@ export class SurfaceGathering {
         for(const node of nodes){
           if(!s.objects.has(node.id)){
             if(node.shape==="deposit")s.art??=createMiningArt()
-            const object=marker(node,s.art)
+            if(isSalvage(node.item_id))s.salvageArt??=createSalvageArt()
+            const object=marker(node,s.art,s.salvageArt)
             s.objects.set(node.id,object)
             s.context.interior.node.add(object)
           }

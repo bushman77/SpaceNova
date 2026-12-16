@@ -90,3 +90,10 @@ The tool and reticle are regional Three.js scene objects rather than a desktop-o
 - Material craft outputs preserve compatible existing stack identities and record the surviving ID in the existing atomic craft receipt. Add a distinct original inventory icon. No schema migration or zone regeneration.
 - 71 locally available Node tests passed; added core and persisted craft/replay tests for the complete polymer-to-pack chain. Mix/Elixir is unavailable in this environment, so the ExUnit regressions and mix precommit remain unrun. Native inventory crafting still requires manual verification.
 
+
+## 2026-12-16 — Recognizable groundside salvage
+
+- Replace generic colored pickup blocks with original deterministic Three.js models: rusted and torn steel plate, angle bracket and hollow pipe; broken non-emissive molded polymer casings with mounting holes, stiffening ribs and scuff marks; bundled copper cable with exposed strands; weathered cylindrical salvaged energy cells with terminal collars, terminals and identification bands.
+- Three small tileable shared procedural weathering textures are owned by the loaded surface and disposed on surface clear. Each pickup owns and releases its meshes/materials on collection or removal. Shapes are locally ground-anchored, vary by stable node identity and remain passable hand pickups. No change to positions, quantities, reach, cooldown, inventory, crafting, power, collision or zone archives.
+- 74 locally available Node tests passed, including new deterministic geometry, bounded complexity, material lifetime and collection removal regressions. Inspected an offline Blender preview exported from the actual procedural model geometry; native groundside appearance, lighting, performance and gathering still require playtest. No Elixir changes or migration; Mix is unavailable in this environment.
+

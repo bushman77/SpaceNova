@@ -154,3 +154,33 @@ test("resource presentation has no floating cyan locator mesh",()=>{
   const source=readFileSync(new URL("./surface_gathering.mjs",import.meta.url),"utf8")
   assert.doesNotMatch(source,/group.add\((ring|beacon)\)/)
 })
+
+test("salvage collection removes meshes and their local resources, retaining shared textures until zone clear",()=>{
+  const calls=[]
+  const channel={state:"joined",push(event,payload){
+    const req={event,payload,handlers:{}};calls.push(req)
+    return {receive(kind,fn){req.handlers[kind]=fn;return this}}
+  }}
+  const context={id:"zone",channel,interior:{node:new THREE.Group()}}
+  const gathering=new SurfaceGathering({querySelector:()=>null},null)
+  const pose={x:0,y:0,z:0,yaw:0,pitch:0}
+  const node={id:"salvage",name:"Polymer scrap",item_id:"polymer_scrap",method:"hand",x:0,y:0,z:1,generation:0,quantity:2}
+  gathering.sync(context,pose,true,0)
+  calls[0].handlers.ok({enabled:true,surface_revision:"zone",nodes:[node]})
+  const state=gathering.state,object=state.objects.get(node.id)
+  assert.equal(object.children[0].userData.salvageKind,"polymer_scrap")
+  let disposedGeometry=0,disposedTexture=0
+  object.traverse(o=>o.geometry?.addEventListener("dispose",()=>disposedGeometry++))
+  state.salvageArt.polymer.addEventListener("dispose",()=>disposedTexture++)
+  gathering.sync(context,pose,true,1)
+  assert.equal(gathering.interact(),true)
+  const request=calls.find(c=>c.event==="gather_surface_resource")
+  assert.deepEqual(request.payload,{node_id:node.id,generation:node.generation})
+  request.handlers.ok({node_id:node.id,generation:node.generation,name:node.name,quantity:2})
+  assert.equal(object.parent,null)
+  assert.equal(state.objects.size,0)
+  assert.ok(disposedGeometry>0)
+  assert.equal(disposedTexture,0)
+  gathering.clear()
+  assert.equal(disposedTexture,1)
+})
