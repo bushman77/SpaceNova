@@ -79,3 +79,24 @@ test("exterior support follows verified slopes beyond sixty metres",()=>{
   assert.ok(Math.abs(world.step(80,0,80.15,0)-8.015)<1e-8)
   assert.equal(world.ground(121,0),null)
 })
+
+test("regional collision supports distant slopes and blocks real obstacles",()=>{
+  const positions=new Float32Array([
+    3960,500,-20,4040,508,-20,3960,500,20,
+    4040,508,20,3960,500,20,4040,508,-20,
+    4002,500,-10,4002,512,10,4002,500,10
+  ])
+  const world=createLocalCollision({positions,indices:new Uint32Array([0,1,2,3,4,5,6,7,8]),
+    triangleFlags:new Uint32Array([65536,65536,65536])})
+  assert.equal(world.ground(4000,0),504)
+  assert.ok(Math.abs(world.step(4000,0,4000.15,0)-504.015)<1e-8)
+  assert.equal(world.step(4001.6,0,4001.75,0),null)
+  assert.equal(world.ground(2000,0),null)
+  assert.equal(world.ground(8001,0),null)
+})
+test("fine and coarse collision agree at the former movement boundary",()=>{
+  const positions=new Float32Array([240,0,-10,280,4,-10,240,0,10,280,4,10,240,0,10,280,4,-10])
+  const world=createLocalCollision({positions,indices:new Uint32Array([0,1,2,3,4,5]),triangleFlags:new Uint32Array([65536,65536])})
+  assert.ok(Math.abs(world.step(255.95,0,256.1,0)-1.61)<1e-8)
+  assert.ok(Math.abs(world.step(256.25,0,256.4,0)-1.64)<1e-8)
+})

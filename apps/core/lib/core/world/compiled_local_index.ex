@@ -1,13 +1,16 @@
 defmodule Core.World.CompiledLocalIndex do
   @moduledoc """
-  Commission-time acceleration of SNC1 for a bounded exterior region.
+  Hybrid exterior collision: retain the fine settlement index, and query
+  immutable SNC1 64 m cells directly throughout the wider region.
   Uses the same triangle support and swept AABB rules as the desktop.
   """
   @cell 4
   @extent 256.30
-  @vertical_limit 256.0
+  @vertical_limit 10_000.0
 
-  def build(index) do
+  def build(index), do: %{near: build_near(index), source: index}
+
+  defp build_near(index) do
     a = max(0, floor(-@extent / index.cell) - index.min_x)
     b = min(index.nx - 1, floor(@extent / index.cell) - index.min_x)
     c = max(0, floor(-@extent / index.cell) - index.min_z)
@@ -35,11 +38,10 @@ defmodule Core.World.CompiledLocalIndex do
     collect(rest, MapSet.put(set, triangle))
   end
 
-  defp insert(
+  defp triangle(
          <<ax::little-float-32, ay::little-float-32, az::little-float-32,
            bx::little-float-32, by::little-float-32, bz::little-float-32,
-           cx::little-float-32, cy::little-float-32, cz::little-float-32>>,
-         cells
+           cx::little-float-32, cy::little-float-32, cz::little-float-32>>
        ) do
     x0 = min(ax, min(bx, cx))
     x1 = max(ax, max(bx, cx))
@@ -47,23 +49,25 @@ defmodule Core.World.CompiledLocalIndex do
     z1 = max(az, max(bz, cz))
     y0 = min(ay, min(by, cy))
     y1 = max(ay, max(by, cy))
+    ux = bx - ax
+    uy = by - ay
+    uz = bz - az
+    vx = cx - ax
+    vy = cy - ay
+    vz = cz - az
+    det = ux * vz - uz * vx
+    nx = uy * vz - uz * vy
+    nz = ux * vy - uy * vx
+    support = abs(det) > 1.0e-8 and nx * nx + nz * nz <= 0.64 * det * det
+    {x0, x1, z0, z1, y0, y1, ax, ay, az, ux, uy, uz, vx, vy, vz, det, support}
+  end
 
+  defp insert(raw, cells) do
+    {x0, x1, z0, z1, y0, y1, _, _, _, _, _, _, _, _, _, _, _} = tri = triangle(raw)
     if x1 < -@extent or x0 > @extent or z1 < -@extent or z0 > @extent or
          y1 < -@vertical_limit or y0 > @vertical_limit + 2.0 do
       cells
     else
-      ux = bx - ax
-      uy = by - ay
-      uz = bz - az
-      vx = cx - ax
-      vy = cy - ay
-      vz = cz - az
-      det = ux * vz - uz * vx
-      nx = uy * vz - uz * vy
-      nz = ux * vy - uy * vx
-      support = abs(det) > 1.0e-8 and nx * nx + nz * nz <= 0.64 * det * det
-      tri = {x0, x1, z0, z1, y0, y1, ax, ay, az, ux, uy, uz, vx, vy, vz, det, support}
-
       Enum.reduce(floor(max(-@extent, z0) / @cell)..floor(min(@extent, z1) / @cell), cells, fn z, acc ->
         Enum.reduce(floor(max(-@extent, x0) / @cell)..floor(min(@extent, x1) / @cell), acc, fn x, grid ->
           Map.update(grid, {x, z}, [tri], &[tri | &1])
@@ -72,11 +76,38 @@ defmodule Core.World.CompiledLocalIndex do
     end
   end
 
-  defp insert(_, _), do: raise(ArgumentError, "invalid compiled triangle")
+  defp nearby?(x0,x1,z0,z1), do: x0 >= -@extent and x1 <= @extent and z0 >= -@extent and z1 <= @extent
 
-  def ground(cells, x, z) do
-    cells
-    |> Map.get({floor(x / @cell), floor(z / @cell)}, [])
+  # The full archive already contains spatially indexed triangles. Do not
+  # expand the entire region into millions of BEAM map entries.
+  defp source_cell(index, x, z) do
+    i = x - index.min_x
+    j = z - index.min_z
+    if i < 0 or j < 0 or i >= index.nx or j >= index.nz do
+      []
+    else
+      cell = j * index.nx + i
+      <<first::little-32, last::little-32>> = binary_part(index.offsets, cell * 4, 8)
+      raw = binary_part(index.triangles, first * 36, (last - first) * 36)
+      for <<bytes::binary-size(36) <- raw>>, do: triangle(bytes)
+    end
+  end
+
+  defp candidates(%{near: near, source: source}, x0, x1, z0, z1) do
+    if nearby?(x0,x1,z0,z1) do
+      for z <- floor(z0 / @cell)..floor(z1 / @cell),
+          x <- floor(x0 / @cell)..floor(x1 / @cell),
+          tri <- Map.get(near, {x,z}, []), do: tri
+    else
+      for z <- floor(z0 / source.cell)..floor(z1 / source.cell),
+          x <- floor(x0 / source.cell)..floor(x1 / source.cell),
+          tri <- source_cell(source,x,z), do: tri
+    end
+  end
+
+  def ground(index, x, z) do
+    index
+    |> candidates(x, x, z, z)
     |> Enum.reduce(nil, fn
       {x0, x1, z0, z1, _, _, ax, ay, az, ux, uy, uz, vx, vy, vz, det, true}, best
       when x >= x0 - 1.0e-7 and x <= x1 + 1.0e-7 and z >= z0 - 1.0e-7 and z <= z1 + 1.0e-7 ->
@@ -100,10 +131,8 @@ defmodule Core.World.CompiledLocalIndex do
   defp preferred?(y, best) when abs(y) <= 0.2 and abs(best) <= 0.2, do: y > best
   defp preferred?(y, best), do: abs(y) < abs(best) or (abs(y) == abs(best) and y > best)
 
-  def clear?(cells, x0, x1, z0, z1, low, high) do
-    Enum.all?(floor(z0 / @cell)..floor(z1 / @cell), fn z ->
-      Enum.all?(floor(x0 / @cell)..floor(x1 / @cell), fn x ->
-        Enum.all?(Map.get(cells, {x, z}, []), fn {a, b, c, d, e, f, ax, ay, az, ux, uy, uz, vx, vy, vz, _, support} ->
+  def clear?(index, x0, x1, z0, z1, low, high) do
+    Enum.all?(candidates(index,x0,x1,z0,z1), fn {a, b, c, d, e, f, ax, ay, az, ux, uy, uz, vx, vy, vz, _, support} ->
           # A sloped terrain triangle may have a large AABB. Clip the actual
           # triangle against the swept body box, not just its global bounds.
           # Extra sole clearance applies only to walkable support triangles.
@@ -111,8 +140,6 @@ defmodule Core.World.CompiledLocalIndex do
           b < x0 or a > x1 or d < z0 or c > z1 or f < floor or e > high or
             not intersects?([{ax, ay, az}, {ax + ux, ay + uy, az + uz},
               {ax + vx, ay + vy, az + vz}], x0, x1, floor, high, z0, z1)
-        end)
-      end)
     end)
   end
   defp intersects?(points, x0, x1, y0, y1, z0, z1) do

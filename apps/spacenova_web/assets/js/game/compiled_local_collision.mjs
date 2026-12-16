@@ -1,6 +1,7 @@
 // Local collision for the commissioned single-level static EQG profile.
 // Same support band, slope and conservative swept-box rules as CompiledSurface.
-const CELL=4,HALF=256,RADIUS=.30,HEIGHT=1.8,VERTICAL=256
+const CELL=4,NEAR=256.30,COARSE=64,HALF=8000,RADIUS=.30,HEIGHT=1.8,VERTICAL=10000
+const MAX_REFS=3000000
 function preferred(y,best){
   if(best===null)return true
   if(Math.abs(y)<=.2&&Math.abs(best)<=.2)return y>best
@@ -25,30 +26,53 @@ function intersects(points,planes){
   return points.length>0
 }
 export function createLocalCollision(mesh){
-  const cells=new Map()
+  const cells=new Map(),coarse=new Map()
   const {positions,indices,triangleFlags}=mesh
-  for(let t=0;t<triangleFlags.length;t++){
-    if(triangleFlags[t]!==65536)continue
+  function triangle(t){
     const a=indices[t*3]*3,b=indices[t*3+1]*3,c=indices[t*3+2]*3
     const ax=positions[a],ay=positions[a+1],az=positions[a+2],bx=positions[b],by=positions[b+1],bz=positions[b+2],cx=positions[c],cy=positions[c+1],cz=positions[c+2]
     const minX=Math.min(ax,bx,cx),maxX=Math.max(ax,bx,cx),minZ=Math.min(az,bz,cz),maxZ=Math.max(az,bz,cz),minY=Math.min(ay,by,cy),maxY=Math.max(ay,by,cy)
-    if(maxX< -HALF-RADIUS||minX>HALF+RADIUS||maxZ< -HALF-RADIUS||minZ>HALF+RADIUS||maxY< -VERTICAL||minY>VERTICAL+2)continue
     const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az
     const det=ux*vz-uz*vx,nx=uy*vz-uz*vy,nz=ux*vy-uy*vx
     const support=Math.abs(det)>1e-8&&nx*nx+nz*nz<=.64*det*det
-    const tri={minX,maxX,minZ,maxZ,minY,maxY,ax,ay,az,ux,uy,uz,vx,vy,vz,det,support}
-    for(let z=Math.floor(Math.max(-HALF-RADIUS,minZ)/CELL);z<=Math.floor(Math.min(HALF+RADIUS,maxZ)/CELL);z++){
-      for(let x=Math.floor(Math.max(-HALF-RADIUS,minX)/CELL);x<=Math.floor(Math.min(HALF+RADIUS,maxX)/CELL);x++){
-        const key=x+","+z
-        let cell=cells.get(key);if(!cell){cell=[];cells.set(key,cell)}
-        cell.push(tri)
+    return {minX,maxX,minZ,maxZ,minY,maxY,ax,ay,az,ux,uy,uz,vx,vy,vz,det,support}
+  }
+  function insert(grid,key,value){
+    let cell=grid.get(key);if(!cell){cell=[];grid.set(key,cell)}
+    cell.push(value)
+  }
+  let refs=0
+  for(let t=0;t<triangleFlags.length;t++){
+    if(triangleFlags[t]!==65536)continue
+    const q=triangle(t),{minX,maxX,minZ,maxZ,minY,maxY}=q
+    if(maxX< -HALF-RADIUS||minX>HALF+RADIUS||maxZ< -HALF-RADIUS||minZ>HALF+RADIUS)continue
+    // Store triangle IDs, not duplicate triangle objects, for regional cells.
+    const x0=Math.floor(Math.max(-HALF-RADIUS,minX)/COARSE),x1=Math.floor(Math.min(HALF+RADIUS,maxX)/COARSE)
+    const z0=Math.floor(Math.max(-HALF-RADIUS,minZ)/COARSE),z1=Math.floor(Math.min(HALF+RADIUS,maxZ)/COARSE)
+    refs+=(x1-x0+1)*(z1-z0+1)
+    if(refs>MAX_REFS)throw Error("Regional collision index reference budget exceeded")
+    for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)insert(coarse,x+","+z,t)
+    if(maxX< -NEAR||minX>NEAR||maxZ< -NEAR||minZ>NEAR||maxY< -VERTICAL||minY>VERTICAL+2)continue
+    for(let z=Math.floor(Math.max(-NEAR,minZ)/CELL);z<=Math.floor(Math.min(NEAR,maxZ)/CELL);z++){
+      for(let x=Math.floor(Math.max(-NEAR,minX)/CELL);x<=Math.floor(Math.min(NEAR,maxX)/CELL);x++){
+        insert(cells,x+","+z,q)
+      }
+    }
+  }
+  for(const [key,ids] of coarse)coarse.set(key,Uint32Array.from(ids))
+  function* candidates(a,b,c,d){
+    const near=a>=-NEAR&&b<=NEAR&&c>=-NEAR&&d<=NEAR
+    const size=near?CELL:COARSE,grid=near?cells:coarse
+    for(let iz=Math.floor(c/size);iz<=Math.floor(d/size);iz++){
+      for(let ix=Math.floor(a/size);ix<=Math.floor(b/size);ix++){
+        for(const value of grid.get(ix+","+iz)||[])yield near?value:triangle(value)
       }
     }
   }
   function ground(x,z){
     if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>HALF||Math.abs(z)>HALF)return null
     let best=null
-    for(const q of cells.get(Math.floor(x/CELL)+","+Math.floor(z/CELL))||[]){
+    for(const q of candidates(x,x,z,z)){
       if(!q.support||x<q.minX-1e-7||x>q.maxX+1e-7||z<q.minZ-1e-7||z>q.maxZ+1e-7)continue
       const dx=x-q.ax,dz=z-q.az,u=(dx*q.vz-dz*q.vx)/q.det,v=(q.ux*dz-q.uz*dx)/q.det
       const y=q.ay+u*q.uy+v*q.vy
@@ -62,15 +86,11 @@ export function createLocalCollision(mesh){
     return clearBox(a,b,c,d,low,high)
   }
   function clearBox(a,b,c,d,low,high){
-    for(let iz=Math.floor(c/CELL);iz<=Math.floor(d/CELL);iz++){
-      for(let ix=Math.floor(a/CELL);ix<=Math.floor(b/CELL);ix++){
-        for(const q of cells.get(ix+","+iz)||[]){
+    for(const q of candidates(a,b,c,d)){
           const floor=q.support?low+.25:low
           if(q.maxX>=a&&q.minX<=b&&q.maxZ>=c&&q.minZ<=d&&q.maxY>=floor&&q.minY<=high&&
             intersects([[q.ax,q.ay,q.az],[q.ax+q.ux,q.ay+q.uy,q.az+q.uz],[q.ax+q.vx,q.ay+q.vy,q.az+q.vz]],
               [[0,a,1],[0,b,-1],[1,floor,1],[1,high,-1],[2,c,1],[2,d,-1]]))return false
-        }
-      }
     }
     return true
   }

@@ -1,12 +1,12 @@
 defmodule Core.World.CompiledSurface do
   @moduledoc """
-  Explicit development commissioning of a bounded exterior test region.
+  Explicit development commissioning of the 16 km exterior region.
   No legacy terrain or wall geometry is consulted while commissioned.
   Not a published zone, multi-level solver, or moving-door implementation.
   """
   alias Core.World.{CompiledLocalIndex, EquipmentCollision}
   @key {__MODULE__, :active}
-  @half 256.0
+  @half 8_000.0
   @radius 0.30
   @height 1.8
 

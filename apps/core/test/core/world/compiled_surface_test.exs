@@ -103,6 +103,43 @@ defmodule Core.World.CompiledSurfaceTest do
     refute CompiledSurface.valid?(121.0, 0.0)
   end
 
+  test "regional collision traverses distant cells and high elevations without invented ground" do
+    digest = :crypto.hash(:sha256, "regional fixture")
+    a = triangle([{-20.0, 0.0, -20.0}, {20.0, 0.0, -20.0}, {-20.0, 0.0, 20.0}])
+    b = triangle([{20.0, 0.0, 20.0}, {-20.0, 0.0, 20.0}, {20.0, 0.0, -20.0}])
+    c = triangle([{3960.0, 500.0, -20.0}, {4040.0, 508.0, -20.0}, {3960.0, 500.0, 20.0}])
+    d = triangle([{4040.0, 508.0, 20.0}, {3960.0, 500.0, 20.0}, {4040.0, 508.0, -20.0}])
+    wall = triangle([{4002.0, 500.0, -10.0}, {4002.0, 512.0, 10.0}, {4002.0, 500.0, 10.0}])
+    # Build a sparse SNC1 fixture with only the two terrain patches populated.
+    cells = for z <- -1..0, x <- -1..63 do
+      cond do
+        x in -1..0 -> a <> b
+        x in 61..63 -> c <> d <> wall
+        true -> <<>>
+      end
+    end
+    {offsets, count} = Enum.map_reduce(cells, 0, fn raw, n ->
+      {<<n::little-32>>, n + div(byte_size(raw),36)}
+    end)
+    data = <<"SNC1",64::little-32,-1::little-signed-32,-1::little-signed-32,
+      65::little-32,2::little-32,count::little-32,digest::binary,
+      (IO.iodata_to_binary(offsets))::binary,count::little-32,(IO.iodata_to_binary(cells))::binary>>
+    {:ok,index} = CompiledCollision.decode(data,digest)
+    assert :ok = CompiledSurface.commission(%{manifest: %{
+      "region_id" => "sol:surface:earth:arrival_site",
+      "archive" => %{"sha256" => Base.encode16(digest,case: :lower)}},collision: index})
+    assert CompiledSurface.half() == 8000.0
+    assert {:ok,y} = CompiledSurface.ground(4000.0,0.0)
+    assert_in_delta y,504.0,0.001
+    assert CompiledSurface.clear_step?(4000.0,0.0,4000.15,0.0)
+    refute CompiledSurface.clear_step?(4001.6,0.0,4001.75,0.0)
+    assert {:error,:unsupported_ground} = CompiledSurface.ground(2000.0,0.0)
+    assert {:error,:unsupported_ground} = CompiledSurface.ground(8001.0,0.0)
+    pose=%{room_id: "earth_surface",x: 4000.0,z: 0.0,yaw: 0.0}
+    packet=%{"zone"=>CompiledSurface.id(),"seq"=>1,"path"=>[[4000.15,0.0]],"yaw"=>0.0,"pitch"=>0.0}
+    assert {:ok,%{x: 4000.15}} = CompiledSurface.accept_path(pose,packet,1000)
+  end
+
   test "movement credit waits are distinct from a genuine collision rejection" do
     assert :ok = CompiledSurface.commission(candidate())
     pose = %{room_id: "earth_surface", x: 0.0, z: 8.0, yaw: 0.0,
