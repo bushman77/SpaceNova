@@ -2,7 +2,7 @@ defmodule SpaceNova.World.ResourceHabitats do
   @moduledoc "Immutable, revision-bound habitat candidates, spatially grouped for nearby queries."
   @cell 48
   @reach 96.0
-  @types %{"plant_fibre" => {4, 60}, "branch" => {2, 120}, "granite" => {2, 300}}
+  @types %{"plant_fibre" => {4, 60}, "branch" => {2, 120}, "granite" => {2, 300}, "iron_ore" => {2, 300}}
 
   def decode(%{"schema" => "spacenova.resource_habitats.v1", "archive_sha256" => sha,
                "cell_m" => @cell, "nodes" => nodes}, sha)
@@ -16,7 +16,7 @@ defmodule SpaceNova.World.ResourceHabitats do
       end
     end)
     |> case do
-      {:ok, grid, _} -> {:ok, grid}
+      {:ok, grid, _} -> {:ok, mineral_sites(grid)}
       error -> error
     end
   end
@@ -25,7 +25,8 @@ defmodule SpaceNova.World.ResourceHabitats do
   defp validate(%{"id" => id, "item" => item, "x" => x, "z" => z})
        when is_binary(id) and is_number(x) and is_number(z) and abs(x) < 8000 and abs(z) < 8000 do
     {cx,cz} = cell(x,z)
-    with {quantity, _} <- Map.get(@types,item),
+    with true <- item in ["plant_fibre", "branch", "granite"],
+         {quantity, _} <- Map.get(@types,item),
          true <- id == "hab-v1-#{item}-#{cx}_#{cz}",
          true <- max(abs(x),abs(z)) >= 25 do
       {:ok, {id,item,quantity,x,z}}
@@ -34,6 +35,27 @@ defmodule SpaceNova.World.ResourceHabitats do
     end
   end
   defp validate(_), do: {:error, :invalid_resource_site}
+
+  # Existing rock candidates near a branch/tree habitat may be mineralized.
+  # Retain coordinates and keep most granite sites; no sidecar rewrite or
+  # overlapping second deposit. New ore IDs are independent of old receipts.
+  defp mineral_sites(grid) do
+    Map.new(grid, fn {{cx,cz} = key, nodes} ->
+      converted = Enum.map(nodes, fn
+        {_, "granite", _, x, z} = node ->
+          wooded = Integer.mod(cx*17+cz*31,4) == 0 and Enum.any?(for(dx <- -2..2, dz <- -2..2, do: {cx+dx,cz+dz}), fn k ->
+            Enum.any?(Map.get(grid,k,[]), fn
+              {_, "branch", _, bx, bz} -> (x-bx)*(x-bx)+(z-bz)*(z-bz) <= 72*72
+              _ -> false
+            end)
+          end)
+          if wooded,
+            do: {"hab-v1-iron_ore-#{cx}_#{cz}", "iron_ore", 2, x, z}, else: node
+        node -> node
+      end)
+      {key, converted}
+    end)
+  end
 
   defp cell(x,z), do: {floor(x / @cell),floor(z / @cell)}
   def cooldown(item) do

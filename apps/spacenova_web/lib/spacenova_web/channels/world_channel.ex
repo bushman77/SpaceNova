@@ -337,6 +337,32 @@ defmodule SpaceNovaWeb.WorldChannel do
     end
   end
 
+  def handle_in("cut_surface_resource", input, socket) do
+    # Never accept elapsed time or previous progress from the client.
+    now = System.monotonic_time(:millisecond)
+    last = socket.assigns[:cut_request_at]
+    if is_integer(last) and now-last < 200 do
+      {:reply, {:error, %{reason: "rate_limited"}}, assign(socket, :cut_progress, nil)}
+    else
+      socket = assign(socket, :cut_request_at, now)
+      case World.cut_surface_resource(socket.assigns.world_session_id, input, socket.assigns[:cut_progress]) do
+        {:ok, {reply, progress}} -> {:reply, {:ok, reply}, assign(socket, :cut_progress, progress)}
+        {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, assign(socket, :cut_progress, nil)}
+      end
+    end
+  end
+
+  def handle_in("cancel_surface_cut", _input, socket),
+    do: {:reply, :ok, assign(socket, :cut_progress, nil)}
+
+  def handle_in("recharge_surface_pack", _input, socket) do
+    socket = assign(socket, :cut_progress, nil)
+    case World.recharge_surface_pack(socket.assigns.world_session_id) do
+      {:ok, reply} -> {:reply, {:ok, reply}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
   def handle_in("surface_equipment_snapshot", _input, socket) do
     case World.surface_equipment_snapshot(socket.assigns.world_session_id) do
       {:ok, snapshot} -> {:reply, {:ok, snapshot}, socket}

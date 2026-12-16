@@ -609,13 +609,20 @@ class SpaceClient {
       if (this.inventoryPanel?.opened) this.inventoryPanel.refresh()
     })
     window.addEventListener("keydown", event => {
-      if (event.code !== "KeyG" || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+      if ((event.code !== "KeyG" && event.code !== "KeyR") || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
           gameplayTypingTarget(event.target) || !this.canGatherSurface()) return
-      if (this.surfaceGathering.gather()) {
+      if (event.code === "KeyG" ? this.surfaceGathering.press() : this.surfaceGathering.recharge()) {
         event.preventDefault()
         event.stopImmediatePropagation()
       }
     }, true)
+    window.addEventListener("keyup", event => {
+      if(event.code==="KeyG")this.surfaceGathering.release()
+    },true)
+    window.addEventListener("blur",()=>this.surfaceGathering.release())
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden)this.surfaceGathering.release()
+    })
     this.equipmentGhost = new EquipmentGhost({
       root: this.root,
       context: () => {

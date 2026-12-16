@@ -16,6 +16,8 @@ test("gather request contains node identity and observed generation", () => {
   assert.match(source,/push\("gather_surface_resource",\{node_id:node.id,generation:node.generation\},5000\)/)
   const client = readFileSync(new URL("./client.js",import.meta.url),"utf8")
   assert.match(client,/event.code !== "KeyG"/)
+  assert.match(source,/push\("cut_surface_resource",\{node_id:node.id,generation:node.generation\},5000\)/)
+  assert.match(client,/surfaceGathering.release\(\)/)
 })
 
 test("resource mesh variation is stable per identity and not uniform",()=>{

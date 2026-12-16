@@ -173,6 +173,7 @@ defmodule Core.Inventory.Container do
          {:ok, item} <- Catalog.fetch(entry.item_id, catalog),
          true <- is_integer(entry.quantity) and entry.quantity in 1..item.stack_limit,
          true <- is_integer(entry.condition) and entry.condition in 0..10_000,
+         true <- Core.Inventory.CutterPower.valid_charge?(entry),
          true <- is_nil(entry.slot) or
                    (not is_nil(item.requirements.slot) and
                       entry.slot == Atom.to_string(item.requirements.slot)) do

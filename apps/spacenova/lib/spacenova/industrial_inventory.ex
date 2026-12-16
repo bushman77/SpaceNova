@@ -7,7 +7,7 @@ defmodule SpaceNova.IndustrialInventory do
   """
 
   import Ecto.Query
-  alias Core.Inventory.{Catalog, Container, Entry}
+  alias Core.Inventory.{Catalog, Container, CutterPower, Entry}
   alias SpaceNova.Accounts.PlayerAccount
   alias SpaceNova.IndustrialInventory.{Grant, Stack, Storage}
   alias SpaceNova.Repo
@@ -152,6 +152,42 @@ defmodule SpaceNova.IndustrialInventory do
             do: Repo.rollback(:resource_regenerating)
           unwrap!(grant(user_id, inventory_id, item_id, quantity, source))
       end
+    end)
+  end
+
+  @doc "Settle a completed cutter cycle and its energy spend under the same account lock."
+  def mine_renewable(user_id, node, generation, pack_id, now, cooldown) do
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+      storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
+        Repo.rollback(:cutter_required)
+      storage = lock_storage!(user_id, storage.id)
+      pack = unwrap!(CutterPower.ready(load(storage).entries))
+      unless pack.id == pack_id, do: Repo.rollback(:power_pack_changed)
+
+      {status, entry_id} = unwrap!(gather_renewable(user_id, storage.id, node.id, node.item_id,
+        node.quantity, generation, now, cooldown))
+      if status == :granted do
+        Repo.get!(Stack, pack.id)
+        |> Ecto.Changeset.change(charge_j: CutterPower.charge(pack) - CutterPower.cost())
+        |> Repo.update!()
+      end
+      {status, entry_id}
+    end)
+  end
+
+  @doc "Recharge the equipped pack at an authorized settlement charging location."
+  def recharge_pack(user_id) do
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+      storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
+        Repo.rollback(:power_pack_required)
+      storage = lock_storage!(user_id, storage.id)
+      pack = CutterPower.equipped_pack(load(storage).entries) || Repo.rollback(:power_pack_required)
+      Repo.get!(Stack, pack.id)
+      |> Ecto.Changeset.change(charge_j: CutterPower.capacity())
+      |> Repo.update!()
+      %{charge_j: CutterPower.capacity(), capacity_j: CutterPower.capacity()}
     end)
   end
 
@@ -588,7 +624,8 @@ defmodule SpaceNova.IndustrialInventory do
           item_id: s.item_id,
           quantity: s.quantity,
           slot: s.slot,
-          condition: s.condition
+          condition: s.condition,
+          charge_j: s.charge_j
         }
       end)
 
@@ -610,7 +647,7 @@ defmodule SpaceNova.IndustrialInventory do
     end
 
     Enum.each(new, fn {id, entry} ->
-      attrs = %{quantity: entry.quantity, slot: entry.slot, condition: entry.condition}
+      attrs = %{quantity: entry.quantity, slot: entry.slot, condition: entry.condition, charge_j: entry.charge_j}
 
       case Map.get(old, id) do
         nil ->

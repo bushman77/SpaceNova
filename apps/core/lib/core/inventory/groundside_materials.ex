@@ -8,6 +8,7 @@ defmodule Core.Inventory.GroundsideMaterials do
       {"plant_fibre", "Plant fibre", 50, 150},
       {"scrap_metal", "Scrap metal", 300, 100},
       {"granite", "Granite", 500, 200},
+      {"iron_ore", "Iron ore", 650, 230},
       {"polymer_scrap", "Polymer scrap", 80, 150},
       {"branch", "Branch", 150, 300},
       {"copper_wire", "Copper wire", 50, 30},

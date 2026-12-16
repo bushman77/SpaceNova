@@ -1,0 +1,48 @@
+defmodule Core.Inventory.CutterPower do
+  @moduledoc "Provisional integer energy budget for the introductory mining cutter."
+  @capacity 60_000
+  @cost 6_000
+  @duration_ms 3_000
+  @output_w 2_000
+
+  def capacity, do: @capacity
+  def cost, do: @cost
+  def duration_ms, do: @duration_ms
+  def output_w, do: @output_w
+
+  def valid_charge?(%{charge_j: nil}), do: true
+  def valid_charge?(%{item_id: "basic_power_pack", quantity: 1, charge_j: charge}),
+    do: is_integer(charge) and charge in 0..@capacity
+  def valid_charge?(_), do: false
+
+  # Old and newly assembled packs begin at full charge; nil is the
+  # unspent initial state, not a value which a client may reset.
+  def charge(%{item_id: "basic_power_pack", charge_j: nil}), do: @capacity
+  def charge(%{item_id: "basic_power_pack", charge_j: charge}), do: charge
+
+  def equipped_pack(entries) do
+    Enum.find(entries, &(&1.item_id == "basic_power_pack" and
+      &1.slot == "power_pack" and &1.condition > 0 and valid_charge?(&1)))
+  end
+
+  def ready(entries) do
+    cutter = Enum.find(entries, &(&1.item_id == "basic_cutter" and &1.condition > 0))
+    pack = equipped_pack(entries)
+    cond do
+      is_nil(cutter) -> {:error, :cutter_required}
+      is_nil(pack) -> {:error, :power_pack_required}
+      charge(pack) < @cost -> {:error, :power_pack_depleted}
+      true -> {:ok, pack}
+    end
+  end
+
+  def status(entries) do
+    pack = equipped_pack(entries)
+    reason = case ready(entries) do
+      {:ok, _} -> nil
+      {:error, why} -> why
+    end
+    %{ready: is_nil(reason), reason: reason, charge_j: if(pack, do: charge(pack), else: nil),
+      capacity_j: @capacity, cost_j: @cost, duration_ms: @duration_ms, output_w: @output_w}
+  end
+end

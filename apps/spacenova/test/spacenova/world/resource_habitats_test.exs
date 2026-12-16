@@ -14,4 +14,16 @@ defmodule SpaceNova.World.ResourceHabitatsTest do
     assert {:error,_}=ResourceHabitats.decode(doc,"other")
     assert {:error,_}=ResourceHabitats.decode(%{doc|"nodes"=>doc["nodes"]++doc["nodes"]},"fixture")
   end
+  test "a deterministic subset of rocky sites near woodland becomes iron ore" do
+    doc=%{"schema"=>"spacenova.resource_habitats.v1","archive_sha256"=>"fixture","cell_m"=>48,"nodes"=>[
+      %{"id"=>"hab-v1-granite-4_4","item"=>"granite","x"=>200.0,"z"=>200.0},
+      %{"id"=>"hab-v1-branch-4_4","item"=>"branch","x"=>205.0,"z"=>210.0},
+      %{"id"=>"hab-v1-granite-8_8","item"=>"granite","x"=>400.0,"z"=>400.0}]}
+    assert {:ok,grid}=ResourceHabitats.decode(doc,"fixture")
+    near=ResourceHabitats.nearby(grid,%{x: 200.0,z: 200.0})
+    assert {"hab-v1-iron_ore-4_4","iron_ore",2,200.0,200.0} in near
+    refute Enum.any?(near,&(elem(&1,1)=="granite"))
+    assert [{"hab-v1-granite-8_8","granite",2,400.0,400.0}]=
+      ResourceHabitats.nearby(grid,%{x: 400.0,z: 400.0})
+  end
 end

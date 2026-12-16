@@ -680,6 +680,19 @@ defmodule SpaceNova.World do
 
   def gather_surface_resource(_, _), do: {:error, :invalid_resource}
 
+  def cut_surface_resource(session_id, %{"node_id" => node_id, "generation" => generation}, progress)
+      when is_binary(node_id) and byte_size(node_id) in 1..64 and is_integer(generation) and generation >= 0 do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceGathering.cut_tick(facts, node_id, generation, progress,
+        System.monotonic_time(:millisecond))
+    end)
+  end
+  def cut_surface_resource(_, _, _), do: {:error, :invalid_resource}
+
+  def recharge_surface_pack(session_id) do
+    Simulation.surface_equipment_preview(session_id, &SpaceNova.World.SurfaceGathering.recharge/1)
+  end
+
   def personal_craft(session_id, %{"recipe_id" => id, "request_key" => key})
       when is_binary(id) and byte_size(id) in 1..64 and is_binary(key) and byte_size(key) in 1..64 do
     Simulation.surface_equipment_preview(session_id, fn facts ->

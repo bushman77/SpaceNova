@@ -21,6 +21,7 @@ defmodule SpaceNova.IndustrialInventory.Stack do
     field :quantity, :integer
     field :slot, :string
     field :condition, :integer, default: 10_000
+    field :charge_j, :integer
     timestamps(type: :utc_datetime_usec)
   end
 end

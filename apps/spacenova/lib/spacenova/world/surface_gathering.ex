@@ -5,7 +5,7 @@ defmodule SpaceNova.World.SurfaceGathering do
   grants. Depletion is per pilot, with no offline resource yield.
   Calls must originate in the serialized authenticated surface callback.
   """
-  alias Core.Inventory.Catalog
+  alias Core.Inventory.{Catalog, CutterPower}
   alias Core.World.CompiledSurface
   alias SpaceNova.IndustrialInventory, as: Inventory
   alias SpaceNova.World.ResourceHabitats
@@ -13,6 +13,8 @@ defmodule SpaceNova.World.SurfaceGathering do
   @region "sol:surface:earth:arrival_site"
   @revision "eqg:a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae"
   @reach 2.0
+  @cut_reach 4.0
+  @cut_gap_ms 1500
   @cooldown_seconds 60
   # Keep the entire developed settlement free of loose resource nodes.
   # AI3D Gateway's roads, buildings, paths and pad lie inside the graded
@@ -73,7 +75,8 @@ defmodule SpaceNova.World.SurfaceGathering do
       with {:ok, item} <- Catalog.fetch(item_id),
            true <- CompiledSurface.valid?(x, z),
            {:ok, y} <- CompiledSurface.ground(x, z) do
-        [%{id: id, item_id: item_id, name: item.name, quantity: quantity, x: x, y: y, z: z}]
+        [%{id: id, item_id: item_id, name: item.name, quantity: quantity, x: x, y: y, z: z,
+          method: if(mineral?(item_id), do: "cut", else: "hand")}]
       else
         _ -> []
       end
@@ -91,8 +94,10 @@ defmodule SpaceNova.World.SurfaceGathering do
         if Inventory.resource_ready?(last, now, cooldown(node)),
           do: [Map.merge(node, %{generation: Inventory.resource_generation(last), respawn_seconds: cooldown(node)})], else: []
       end)
+      {:ok, personal} = Inventory.personal_snapshot(facts.user_id)
       {:ok, %{enabled: true, surface_revision: @revision, reach: @reach,
-        nodes: Enum.take(ready,64)}}
+        cut_reach: @cut_reach, power: CutterPower.status(personal.entries),
+        recharge_available: recharge_location?(facts[:pilot]), nodes: Enum.take(ready,64)}}
     else
       {:ok, %{enabled: false, nodes: []}}
     end
@@ -106,6 +111,7 @@ defmodule SpaceNova.World.SurfaceGathering do
     with true <- authorized?(facts),
          %{x: x, z: z} = pilot <- facts[:pilot],
          %{x: nx, z: nz} = node <- Enum.find(nodes(pilot), &(&1.id == node_id)),
+         :ok <- hand_method(node),
          true <- in_reach?(pilot, node),
          true <- reachable?(x, z, nx, nz),
          {:ok, inventory_id} <- personal_inventory(facts.user_id),
@@ -120,6 +126,72 @@ defmodule SpaceNova.World.SurfaceGathering do
     end
   end
   def gather(_, _, _, _), do: {:error, :invalid_resource}
+
+  defp mineral?(item), do: item in ["granite", "iron_ore"]
+  defp hand_method(node), do: if(mineral?(node.item_id), do: {:error, :cutter_required}, else: :ok)
+
+  # Horizontal aiming tolerance accounts for a broad, low deposit and
+  # prediction latency. Terrain and body-path clearance are still mandatory.
+  def cut_aimed?(%{x: x, z: z, yaw: yaw}, %{x: nx, z: nz})
+      when is_number(x) and is_number(z) and is_number(yaw) do
+    dx = nx-x
+    dz = nz-z
+    d = :math.sqrt(dx*dx+dz*dz)
+    d <= @cut_reach and
+      (d <= 0.35 or (:math.sin(yaw)*dx-:math.cos(yaw)*dz)/d >= 0.8660254)
+  end
+  def cut_aimed?(_, _), do: false
+
+  @doc "One server-timed cutter heartbeat. Progress is private to the authenticated channel."
+  def cut_tick(facts, node_id, generation, progress, now_ms)
+      when is_binary(node_id) and byte_size(node_id) in 1..64 and
+           is_integer(generation) and generation >= 0 and is_integer(now_ms) do
+    with true <- authorized?(facts),
+         %{x: x, z: z} = pilot <- facts[:pilot],
+         %{x: nx, z: nz} = node <- Enum.find(nodes(pilot), &(&1.id == node_id)),
+         true <- mineral?(node.item_id),
+         true <- cut_aimed?(pilot,node) and reachable?(x,z,nx,nz),
+         {:ok, personal} <- Inventory.personal_snapshot(facts.user_id),
+         {:ok, pack} <- CutterPower.ready(personal.entries) do
+      key = {facts.user_id, node_id, generation, pack.id}
+      duration = CutterPower.duration_ms()
+      next = case progress do
+        %{key: ^key, last: last, started: started} when now_ms >= last and now_ms-last <= @cut_gap_ms ->
+          %{key: key, started: started, last: now_ms}
+        _ -> %{key: key, started: now_ms, last: now_ms}
+      end
+      elapsed = now_ms-next.started
+      if elapsed >= duration do
+        with {:ok, {status, _}} <- Inventory.mine_renewable(facts.user_id, node, generation,
+               pack.id, DateTime.utc_now(), cooldown(node)) do
+          {:ok, {%{node_id: node_id, generation: generation, complete: true, progress: 1.0,
+            name: node.name, quantity: node.quantity, already_collected: status == :already_granted}, nil}}
+        end
+      else
+        last_receipt = Map.get(Inventory.resource_receipts(facts.user_id), node_id)
+        if Inventory.resource_generation(last_receipt) == generation and
+            Inventory.resource_ready?(last_receipt, DateTime.utc_now(), cooldown(node)) do
+          {:ok, {%{node_id: node_id, generation: generation, complete: false,
+            progress: elapsed / duration}, next}}
+        else
+          {:error, :resource_unavailable_or_out_of_reach}
+        end
+      end
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :resource_unavailable_or_out_of_reach}
+    end
+  end
+  def cut_tick(_, _, _, _, _), do: {:error, :invalid_resource}
+
+  # Free provisional settlement power service, limited to the developed core.
+  defp recharge_location?(%{x: x,z: z}), do: max(abs(x),abs(z)) <= 70
+  defp recharge_location?(_), do: false
+
+  def recharge(facts) do
+    if authorized?(facts) and recharge_location?(facts[:pilot]),
+      do: Inventory.recharge_pack(facts.user_id), else: {:error, :charging_unavailable}
+  end
 
   # Use the same short swept steps as movement on uneven ground.
   defp reachable?(x, z, nx, nz) do
