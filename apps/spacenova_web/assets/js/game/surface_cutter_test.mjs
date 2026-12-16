@@ -1,18 +1,30 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {aimedMineral,sameDeposit} from "./surface_cutter.mjs"
+import {aimedMineral,depositHit,sameDeposit,viewDirection} from "./surface_cutter.mjs"
 
-test("cutter chooses the nearest in-range aimed deposit, not salvage or behind the player",()=>{
-  const pose={x:0,z:0,yaw:0}
-  const rock={id:"rock",method:"cut",x:0,z:-3,generation:0}
-  const ore={id:"ore",method:"cut",x:.2,z:-2,generation:0}
-  const scrap={id:"scrap",method:"hand",x:0,z:-1}
-  const behind={id:"behind",method:"cut",x:0,z:2}
-  assert.equal(aimedMineral([rock,ore,scrap,behind],pose),ore)
-  assert.equal(aimedMineral([behind,scrap],pose),null)
+const pose={x:0,y:0,z:0,yaw:0,pitch:-.35}
+const deposit=(id,x,z)=>({id,method:"cut",x,y:0,z,target_height:.70,target_radius:.60,generation:0})
+
+test("cutter chooses the nearest intersected deposit, not loose stones or behind the player",()=>{
+  const rock=deposit("rock",0,-3), ore=deposit("ore",.2,-2)
+  const loose={...deposit("loose",0,-1),method:"hand"}
+  const behind=deposit("behind",0,2)
+  assert.equal(aimedMineral([rock,ore,loose,behind],pose),ore)
+  assert.equal(aimedMineral([behind,loose],pose),null)
   assert.equal(aimedMineral([rock],{...pose,yaw:Math.PI/2}),null)
-  assert.equal(aimedMineral([{...rock,z:-4.01}],pose),null)
+  assert.equal(aimedMineral([deposit("far",0,-4.01)],pose),null)
   assert.equal(aimedMineral([rock],{...pose,yaw:NaN}),null)
+})
+test("vertical aiming must intersect the deposit, and the beam ends at the hit",()=>{
+  const rock=deposit("rock",0,-3)
+  assert.equal(depositHit(rock,{...pose,pitch:.6}),null)
+  assert.equal(depositHit(rock,{...pose,pitch:0}),null)
+  const hit=depositHit(rock,pose)
+  assert.ok(hit&&hit.distance>0&&hit.distance<3.5)
+  const radial=Math.hypot(hit.x-rock.x,hit.y-.7,hit.z-rock.z)
+  assert.ok(Math.abs(radial-.60)<1e-8)
+  assert.ok(viewDirection(pose).y<0)
+  assert.equal(depositHit(deposit("too-close",0,-.2),pose),null)
 })
 test("a replacement generation cannot continue an old cut",()=>{
   const node={id:"rock",generation:0}

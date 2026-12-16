@@ -628,7 +628,7 @@ defmodule Core.World.MapServer do
         callback.(%{
           user_id: ship.player_id, connected: true, ground_supported: true,
           region_id: Core.World.EarthArrival.region_id(), surface_revision: revision,
-          pilot: Map.take(pose, [:x, :z, :yaw]), occupied_bounds: occupied,
+          pilot: pose |> Map.take([:x, :z, :yaw, :pitch]) |> Map.put_new(:pitch, 0.0), occupied_bounds: occupied,
           placement_allowed: false
         })
       else

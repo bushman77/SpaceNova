@@ -55,7 +55,8 @@ defmodule Core.Inventory.CutterPower do
         {:ok, _} -> nil
         {:error, why} -> why
       end
-      {slot, %{ready: is_nil(reason), reason: reason, name: name}}
+      {slot, %{ready: is_nil(reason), reason: reason, name: name,
+        item_id: if(entry, do: entry.item_id, else: nil)}}
     end)
     %{slots: slots, charge_j: if(pack, do: charge(pack), else: nil),
       capacity_j: @capacity, cost_j: @cost, duration_ms: @duration_ms, output_w: @output_w}

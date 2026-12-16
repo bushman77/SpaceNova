@@ -38,7 +38,8 @@ defmodule SpaceNova.World.ResourceHabitats do
 
   # Existing rock candidates near a branch/tree habitat may be mineralized.
   # Retain coordinates and keep most granite sites; no sidecar rewrite or
-  # overlapping second deposit. New ore IDs are independent of old receipts.
+  # overlapping second deposit. Separate loose-stone and ore IDs retain the
+  # old deposit receipts without changing a historical grant quantity.
   defp mineral_sites(grid) do
     Map.new(grid, fn {{cx,cz} = key, nodes} ->
       converted = Enum.map(nodes, fn
@@ -49,8 +50,12 @@ defmodule SpaceNova.World.ResourceHabitats do
               _ -> false
             end)
           end)
-          if wooded,
-            do: {"hab-v1-iron_ore-#{cx}_#{cz}", "iron_ore", 2, x, z}, else: node
+          cond do
+            wooded -> {"hab-v1-iron_ore-#{cx}_#{cz}", "iron_ore", 2, x, z}
+            Integer.mod(cx*17+cz*31,4) == 1 ->
+              {"hab-v1-loose_granite-#{cx}_#{cz}", "granite", 1, x, z}
+            true -> node
+          end
         node -> node
       end)
       {key, converted}

@@ -2920,7 +2920,7 @@ class SpaceClient {
     this.surfaceGathering?.sync(resourcePlayer && !resourcePlayer.failed && resourceInterior?.node &&
       resourceInterior.compiledSurfaceId === resourcePlayer.id && this.channel?.state === "joined"
       ? {id:resourcePlayer.id,interior:resourceInterior,channel:this.channel} : null,
-      resourcePlayer?.pose, this.canGatherSurface(), time)
+      resourcePlayer?.view(), this.canGatherSurface(), time)
     this.equipmentGhost?.frame()
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)

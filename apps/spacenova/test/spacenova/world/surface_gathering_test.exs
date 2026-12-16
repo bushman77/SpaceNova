@@ -39,7 +39,8 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
       resource_habitats: %{
         {1,0} => [{"hab-v1-plant_fibre-1_0","plant_fibre",4,90.0,20.0},
           {"hab-v1-granite-1_0","granite",2,90.0,16.0}],
-        {0,0} => [{"hab-v1-plant_fibre-0_0","plant_fibre",4,30.0,10.0}]
+        {0,0} => [{"hab-v1-plant_fibre-0_0","plant_fibre",4,30.0,10.0}],
+        {2,1} => [{"hab-v1-loose_granite-2_1","granite",1,105.0,55.0}]
       }
     })
     :ok
@@ -48,7 +49,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
   defp facts(user_id, x, z) do
     %{user_id: user_id, connected: true, ground_supported: true,
       region_id: "sol:surface:earth:arrival_site", surface_revision: "eqg:" <> @sha,
-      pilot: %{x: x, z: z, yaw: 0.0}}
+      pilot: %{x: x, z: z, yaw: 0.0, pitch: -0.3}}
   end
 
   test "resource generations regenerate, replay safely and remain per pilot" do
@@ -149,6 +150,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:error, :power_pack_required} = SurfaceGathering.cut_tick(near,node,0,nil,0)
     assert {:ok,_} = Inventory.equip(pilot.id,bag.id,pack)
     assert {:error,_} = SurfaceGathering.cut_tick(%{near | pilot: %{near.pilot | yaw: 3.14}},node,0,nil,0)
+    assert {:error,_} = SurfaceGathering.cut_tick(%{near | pilot: %{near.pilot | pitch: 0.7}},node,0,nil,0)
     assert {:error,_} = SurfaceGathering.cut_tick(facts(pilot.id,90.0,25.0),node,0,nil,0)
     assert {:error,:cutter_required} = SurfaceGathering.cut_tick(near,node,0,nil,0,"secondary")
     assert {:ok,{%{complete: false,progress: initial},progress}} = SurfaceGathering.cut_tick(near,node,0,nil,0)
@@ -191,6 +193,20 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == nil
     refute Map.has_key?(Inventory.resource_receipts(pilot.id),node.id)
+  end
+
+  test "loose stones can be collected by hand but deposits require a cutter" do
+    pilot = player_account_fixture()
+    near = facts(pilot.id,105.0,54.0)
+    loose = "hab-v1-loose_granite-2_1"
+    assert {:ok,%{nodes: nodes}} = SurfaceGathering.snapshot(near)
+    assert %{method: "hand",shape: "loose_stone",quantity: 1} = Enum.find(nodes,&(&1.id==loose))
+    assert %{method: "cut",shape: "deposit",target_radius: 0.60} =
+      SurfaceGathering.resource_profile("hab-v1-granite-1_0","granite","Granite")
+    assert {:error,_} = SurfaceGathering.cut_tick(near,loose,0,nil,0)
+    assert {:ok,%{quantity: 1}} = SurfaceGathering.gather(near,loose,0)
+    assert {:error,:cutter_required} = SurfaceGathering.gather(facts(pilot.id,90.0,17.0),"hab-v1-granite-1_0",0)
+    assert {:ok,%{entries: [%{item_id: "granite",quantity: 1}]}} = Inventory.personal_snapshot(pilot.id)
   end
 
   test "capacity failure leaves the node available" do

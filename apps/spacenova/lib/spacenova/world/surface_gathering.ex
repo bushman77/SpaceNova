@@ -14,6 +14,9 @@ defmodule SpaceNova.World.SurfaceGathering do
   @revision "eqg:a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae"
   @reach 2.0
   @cut_reach 4.0
+  @eye_height 1.7
+  @target_height 0.70
+  @target_radius 0.60
   @cut_gap_ms 1500
   @cooldown_seconds 60
   # Keep the entire developed settlement free of loose resource nodes.
@@ -52,6 +55,7 @@ defmodule SpaceNova.World.SurfaceGathering do
 
   # Wilderness sites are immutable environmental candidates. Retired
   # natural tutorial and ring IDs are never reused.
+  defp cooldown(%{id: "hab-v1-loose_granite-" <> _}), do: 120
   defp cooldown(%{id: "hab-v1-" <> _, item_id: item}), do: ResourceHabitats.cooldown(item)
   defp cooldown(_), do: @cooldown_seconds
 
@@ -75,8 +79,8 @@ defmodule SpaceNova.World.SurfaceGathering do
       with {:ok, item} <- Catalog.fetch(item_id),
            true <- CompiledSurface.valid?(x, z),
            {:ok, y} <- CompiledSurface.ground(x, z) do
-        [%{id: id, item_id: item_id, name: item.name, quantity: quantity, x: x, y: y, z: z,
-          method: if(mineral?(item_id), do: "cut", else: "hand")}]
+        [%{id: id, item_id: item_id, name: item.name, quantity: quantity, x: x, y: y, z: z}
+          |> Map.merge(resource_profile(id, item_id, item.name))]
       else
         _ -> []
       end
@@ -127,18 +131,36 @@ defmodule SpaceNova.World.SurfaceGathering do
   end
   def gather(_, _, _, _), do: {:error, :invalid_resource}
 
-  defp mineral?(item), do: item in ["granite", "iron_ore"]
-  defp hand_method(node), do: if(mineral?(node.item_id), do: {:error, :cutter_required}, else: :ok)
+  # Derived from immutable server-side habitat identities, never client input.
+  def resource_profile("hab-v1-loose_granite-" <> _, "granite", _name),
+    do: %{method: "hand", shape: "loose_stone", label: "Loose granite"}
+  def resource_profile(_id, item, name) when item in ["granite", "iron_ore"],
+    do: %{method: "cut", shape: "deposit", label: name <> " deposit",
+      target_height: @target_height, target_radius: @target_radius}
+  def resource_profile(_id, _item, name), do: %{method: "hand", shape: "loose", label: name}
 
-  # Horizontal aiming tolerance accounts for a broad, low deposit and
-  # prediction latency. Terrain and body-path clearance are still mandatory.
-  def cut_aimed?(%{x: x, z: z, yaw: yaw}, %{x: nx, z: nz})
-      when is_number(x) and is_number(z) and is_number(yaw) do
-    dx = nx-x
-    dz = nz-z
-    d = :math.sqrt(dx*dx+dz*dz)
-    d <= @cut_reach and
-      (d <= 0.35 or (:math.sin(yaw)*dx-:math.cos(yaw)*dz)/d >= 0.8660254)
+  defp hand_method(%{method: "hand"}), do: :ok
+  defp hand_method(_), do: {:error, :cutter_required}
+
+  # The cutter is aimed through the actual horizontal AND vertical view.
+  # A small tolerance accounts for a server pose one movement packet behind.
+  # The existing terrain/body-path checks still reject blocked approaches.
+  def cut_aimed?(%{x: x, z: z, yaw: yaw, pitch: pitch}, %{x: nx, y: ny, z: nz, method: "cut"})
+      when is_number(x) and is_number(z) and is_number(yaw) and is_number(pitch) do
+    with {:ok, ground} <- CompiledSurface.ground(x,z) do
+      dx = nx-x
+      dy = ny+@target_height-ground-@eye_height
+      dz = nz-z
+      distance = :math.sqrt(dx*dx+dz*dz)
+      projection = :math.sin(yaw)*:math.cos(pitch)*dx + :math.sin(pitch)*dy -
+        :math.cos(yaw)*:math.cos(pitch)*dz
+      radius = @target_radius+0.12
+      length_squared = dx*dx+dy*dy+dz*dz
+      distance >= 0.50 and distance <= @cut_reach and projection > 0 and
+        length_squared > radius*radius and length_squared-projection*projection <= radius*radius
+    else
+      _ -> false
+    end
   end
   def cut_aimed?(_, _), do: false
 
@@ -151,7 +173,7 @@ defmodule SpaceNova.World.SurfaceGathering do
     with true <- authorized?(facts),
          %{x: x, z: z} = pilot <- facts[:pilot],
          %{x: nx, z: nz} = node <- Enum.find(nodes(pilot), &(&1.id == node_id)),
-         true <- mineral?(node.item_id),
+         true <- node.method == "cut",
          true <- cut_aimed?(pilot,node) and reachable?(x,z,nx,nz),
          {:ok, personal} <- Inventory.personal_snapshot(facts.user_id),
          {:ok, pack} <- CutterPower.ready(personal.entries, slot),

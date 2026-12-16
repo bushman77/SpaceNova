@@ -26,4 +26,15 @@ defmodule SpaceNova.World.ResourceHabitatsTest do
     assert [{"hab-v1-granite-8_8","granite",2,400.0,400.0}]=
       ResourceHabitats.nearby(grid,%{x: 400.0,z: 400.0})
   end
+  test "loose stone sites have a separate identity and smaller yield" do
+    doc=%{"schema"=>"spacenova.resource_habitats.v1","archive_sha256"=>"fixture","cell_m"=>48,"nodes"=>[
+      %{"id"=>"hab-v1-granite-1_0","item"=>"granite","x"=>90.0,"z"=>20.0},
+      %{"id"=>"hab-v1-granite-2_0","item"=>"granite","x"=>110.0,"z"=>20.0}]}
+    assert {:ok,grid}=ResourceHabitats.decode(doc,"fixture")
+    near=ResourceHabitats.nearby(grid,%{x: 90.0,z: 20.0})
+    assert {"hab-v1-loose_granite-1_0","granite",1,90.0,20.0} in near
+    assert {"hab-v1-granite-2_0","granite",2,110.0,20.0} in near
+    refute Enum.any?(near,&(elem(&1,0)=="hab-v1-granite-1_0"))
+    assert {:ok,^grid}=ResourceHabitats.decode(doc,"fixture")
+  end
 end

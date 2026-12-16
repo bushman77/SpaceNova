@@ -1,14 +1,33 @@
-// Shared presentation-side targeting; gameplay is validated by the server.
-export function aimedMineral(nodes, pose, reach = 4) {
-  if (!pose || ![pose.x,pose.z,pose.yaw].every(Number.isFinite)) return null
-  let target = null, best = Infinity
-  for (const node of nodes) {
-    if (node.method !== "cut") continue
-    const dx=node.x-pose.x, dz=node.z-pose.z, d=Math.hypot(dx,dz)
-    if (d > reach || (d > .35 && (Math.sin(pose.yaw)*dx-Math.cos(pose.yaw)*dz)/d < .8660254)) continue
-    if (d < best) {best=d;target=node}
+// Resource targeting uses the same metre-scale eye and deposit bounds as the server.
+export const CUTTER_EYE_HEIGHT=1.7
+export function viewDirection(pose){
+  const pitch=pose.pitch,yaw=pose.yaw
+  return {x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)}
+}
+
+// Intersect the centre ray with the inner volume of a server-approved deposit.
+// This intentionally ignores the little loose stones and targets the nearest hit.
+export function depositHit(node,pose,reach=4){
+  if(node?.method!=="cut"||!pose||
+     ![pose.x,pose.y,pose.z,pose.yaw,pose.pitch,node.x,node.y,node.z,node.target_height,node.target_radius].every(Number.isFinite))return null
+  const dx=node.x-pose.x,dy=node.y+node.target_height-pose.y-CUTTER_EYE_HEIGHT,dz=node.z-pose.z
+  const horizontal=Math.hypot(dx,dz)
+  if(horizontal<.5||horizontal>reach||node.target_radius<=0)return null
+  const direction=viewDirection(pose)
+  const t=dx*direction.x+dy*direction.y+dz*direction.z
+  const d2=dx*dx+dy*dy+dz*dz-t*t
+  if(t<=0||d2>node.target_radius*node.target_radius)return null
+  const distance=t-Math.sqrt(Math.max(0,node.target_radius*node.target_radius-d2))
+  if(distance<=0)return null
+  return {distance,x:pose.x+direction.x*distance,
+    y:pose.y+CUTTER_EYE_HEIGHT+direction.y*distance,z:pose.z+direction.z*distance}
+}
+export function aimedMineral(nodes,pose,reach=4){
+  let target=null,best=Infinity
+  for(const node of nodes){
+    const hit=depositHit(node,pose,reach)
+    if(hit&&hit.distance<best){best=hit.distance;target=node}
   }
   return target
 }
-
-export const sameDeposit = (a,b) => Boolean(a && b && a.id===b.id && a.generation===b.generation)
+export const sameDeposit=(a,b)=>Boolean(a&&b&&a.id===b.id&&a.generation===b.generation)
