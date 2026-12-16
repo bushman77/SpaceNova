@@ -14,24 +14,28 @@ defmodule SpaceNova.World.SurfaceGathering do
   @revision "eqg:a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae"
   @reach 2.0
   @cooldown_seconds 60
-  # Fixed positions and stable IDs: never reassign a consumed node to a
-  # different material. Runtime geometry checks omit obstructed nodes.
+  # Keep the entire developed settlement free of loose resource nodes.
+  # AI3D Gateway's roads, buildings, paths and pad lie inside the graded
+  # +/-70 m core. The extra 5 m is a conservative clearance margin.
+  @settlement_half 75.0
+  # Provisional salvage yard on the eastern perimeter, beyond that core.
+  # Retain existing manufactured item IDs/quantities and grant receipts.
+  # A future authored wreck/salvage area should replace these coordinates.
   @nodes [
-    {"fibre-1", "plant_fibre", 4, -2.5, 10.0},
-    {"scrap-1", "scrap_metal", 3, 2.5, 10.0},
-    {"granite-1", "granite", 2, -4.5, 8.0},
-    {"polymer-1", "polymer_scrap", 2, 4.5, 8.0},
-    {"branch-1", "branch", 2, -2.5, 6.0},
-    {"wire-1", "copper_wire", 2, 2.5, 6.0},
-    {"cell-1", "salvaged_energy_cell", 1, -4.5, 12.0},
-    {"scrap-2", "scrap_metal", 3, 4.5, 12.0},
-    {"fibre-2", "plant_fibre", 4, -2.5, 14.0},
-    {"polymer-2", "polymer_scrap", 2, 2.5, 14.0},
-    {"wire-2", "copper_wire", 2, -4.5, 4.0},
-    {"cell-2", "salvaged_energy_cell", 1, 4.5, 4.0},
-    {"scrap-3", "scrap_metal", 3, 6.5, 10.0},
-    {"fibre-3", "plant_fibre", 4, -6.5, 10.0}
+    {"scrap-1", "scrap_metal", 3, 80.0, 10.0},
+    {"polymer-1", "polymer_scrap", 2, 82.0, 10.0},
+    {"wire-1", "copper_wire", 2, 84.0, 10.0},
+    {"cell-1", "salvaged_energy_cell", 1, 86.0, 10.0},
+    {"scrap-2", "scrap_metal", 3, 80.0, 13.0},
+    {"polymer-2", "polymer_scrap", 2, 82.0, 13.0},
+    {"wire-2", "copper_wire", 2, 84.0, 13.0},
+    {"cell-2", "salvaged_energy_cell", 1, 86.0, 13.0},
+    {"scrap-3", "scrap_metal", 3, 80.0, 16.0}
   ]
+
+  def outside_settlement?(x,z) when is_number(x) and is_number(z),
+    do: max(abs(x),abs(z)) >= @settlement_half
+  def outside_settlement?(_, _), do: false
 
   def enabled?, do: Application.get_env(:spacenova, :groundside_gathering_enabled, false)
 
@@ -41,8 +45,8 @@ defmodule SpaceNova.World.SurfaceGathering do
       match?(%{id: @revision}, CompiledSurface.current())
   end
 
-  # Starter salvage remains an authored tutorial cache. Wilderness sites are
-  # immutable environmental candidates; retired ring IDs are never reused.
+  # Wilderness sites are immutable environmental candidates. Retired
+  # natural tutorial and ring IDs are never reused.
   defp cooldown(%{id: "hab-v1-" <> _, item_id: item}), do: ResourceHabitats.cooldown(item)
   defp cooldown(_), do: @cooldown_seconds
 
@@ -58,7 +62,9 @@ defmodule SpaceNova.World.SurfaceGathering do
   defp nodes(%{x: px,z: pz} = pilot) do
     habitats = Map.get(CompiledSurface.current(),:resource_habitats,%{})
     candidates = (@nodes ++ ResourceHabitats.nearby(habitats,pilot))
-      |> Enum.filter(fn {_,_,_,x,z} -> (px-x)*(px-x)+(pz-z)*(pz-z) <= 96*96 end)
+      |> Enum.filter(fn {_,_,_,x,z} ->
+        outside_settlement?(x,z) and (px-x)*(px-x)+(pz-z)*(pz-z) <= 96*96
+      end)
       |> Enum.sort_by(fn {id,_,_,x,z} -> {(px-x)*(px-x)+(pz-z)*(pz-z),id} end)
     Enum.flat_map(candidates, fn {id, item_id, quantity, x, z} ->
       with {:ok, item} <- Catalog.fetch(item_id),
