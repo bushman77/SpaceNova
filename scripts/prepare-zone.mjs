@@ -6,8 +6,9 @@ import {inflateSync} from "node:zlib"
 import path from "node:path"
 import {readStaticEqg} from "../apps/spacenova_web/assets/js/game/eqg_archive.mjs"
 import {compileCollision} from "../apps/spacenova_web/assets/js/game/eqg_collision.mjs"
+import {withGatewayTreeCollision,GATEWAY_TREE_SHA,TREE_COLLISION_PROFILE} from "../apps/spacenova_web/assets/js/game/eqg_tree_collision.mjs"
 const root=path.resolve("assets/systems")
-const [system,body,zone,revision,regionId]=process.argv.slice(2)
+const [system,body,zone,revision,regionId,mode]=process.argv.slice(2)
 const id=/^[a-z][a-z0-9_]{0,31}$/
 const hash=b=>createHash("sha256").update(b).digest("hex")
 async function regular(file,cap){
@@ -36,6 +37,20 @@ async function run(){
   const dir=path.join(root,system,body,"zones",zone,"revisions",revision)
   const filename=zone+".eqg",raw=await regular(path.join(dir,filename),256*1024*1024),sha256=hash(raw)
   const mesh=await readStaticEqg(raw,zone,{inflate:(block,size)=>inflateSync(block,{maxOutputLength:size})})
+  if(mode==="--tree-collision"){
+    if(system!=="sol"||body!=="earth"||zone!=="continental_gateway"||sha256!==GATEWAY_TREE_SHA)
+      throw Error("Tree collision profile requires the exact published Continental Gateway archive")
+    const augmented=withGatewayTreeCollision(mesh,sha256)
+    const collision=compileCollision(augmented.mesh,sha256)
+    const descriptor={schema:"spacenova.collision_profile.v1",profile:TREE_COLLISION_PROFILE,
+      archive_sha256:sha256,tree_count:augmented.treeCount,collision:{file:"collision-trees-v1.bin",
+      bytes:collision.bytes.length,sha256:hash(collision.bytes),format:"SNC1"}}
+    await install(path.join(dir,"collision-trees-v1.bin"),collision.bytes)
+    await install(path.join(dir,"collision-trees-v1.json"),Buffer.from(JSON.stringify(descriptor,null,2)+"\n"))
+    console.log(JSON.stringify(descriptor,null,2))
+    return
+  }
+  if(mode!==undefined)throw Error("Unknown preparation mode")
   const collision=compileCollision(mesh,sha256)
   const manifest={schema:"spacenova.zone_candidate.v1",status:"candidate",system,body,zone,revision,region_id:regionId,coordinates:"east_up_south_metres",archive:{file:filename,bytes:raw.length,sha256},collision:{file:"collision.bin",bytes:collision.bytes.length,sha256:hash(collision.bytes),format:"SNC1",solid_triangles:collision.solidTriangles,cell_references:collision.cellReferences},geometry:{vertices:mesh.vertexCount,triangles:mesh.triangleCount,materials:mesh.materials.length,textures:mesh.textures.size},validation:{visual:"not_certified",collision:"candidate_only",spawn:"pending",interactions:"pending"}}
   await install(path.join(dir,"collision.bin"),collision.bytes)

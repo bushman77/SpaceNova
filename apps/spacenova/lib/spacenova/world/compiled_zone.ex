@@ -5,6 +5,7 @@ defmodule SpaceNova.World.CompiledZone do
   This is not a published zone registry or a runtime admission hook.
   """
   alias Core.World.CompiledCollision
+  @gateway_tree_sha "a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae"
 
   def load(root, system, body, zone, revision)
       when is_binary(root) and is_binary(system) and is_binary(body) and
@@ -20,6 +21,7 @@ defmodule SpaceNova.World.CompiledZone do
              verify_file(dir, manifest["archive"], zone <> ".eqg", 256 * 1024 * 1024),
            {:ok, _collision_digest, collision} <-
              verify_file(dir, manifest["collision"], "collision.bin", 128 * 1024 * 1024),
+           {:ok, collision} <- tree_profile(dir, zone, archive_digest, collision),
            {:ok, index} <- CompiledCollision.decode(collision, archive_digest) do
         {:ok, %{manifest: manifest, collision: index}}
       else
@@ -32,6 +34,27 @@ defmodule SpaceNova.World.CompiledZone do
   end
 
   def load(_, _, _, _, _), do: {:error, :invalid_zone_address}
+
+  # The exact Gateway archive uses the same deterministic client-side trunk
+  # derivation. Refuse commissioning with an old collision sidecar.
+  defp tree_profile(dir, "continental_gateway", digest, original) do
+    sha = Base.encode16(digest, case: :lower)
+    if sha == @gateway_tree_sha do
+      with {:ok, raw} <- read_regular(Path.join(dir,"collision-trees-v1.json"),32*1024),
+           {:ok, %{"schema" => "spacenova.collision_profile.v1",
+                    "profile" => "gateway-crossed-trunks-v1",
+                    "archive_sha256" => ^sha, "tree_count" => count,
+                    "collision" => %{"format" => "SNC1"} = descriptor}} when is_integer(count) and count in 1..10_000 <- Jason.decode(raw),
+           {:ok, _, bytes} <- verify_file(dir,descriptor,"collision-trees-v1.bin",128*1024*1024) do
+        {:ok, bytes}
+      else
+        _ -> {:error, :gateway_tree_collision_profile_missing_or_invalid}
+      end
+    else
+      {:ok, original}
+    end
+  end
+  defp tree_profile(_, _, _, original), do: {:ok, original}
 
   defp valid_id?(value), do: Regex.match?(~r/^[a-z][a-z0-9_]{0,31}$/, value)
 

@@ -9,3 +9,13 @@ Placement remains constrained to the original commissioned settlement profile. N
 ## Regional traversal increment
 
 The commissioned exterior now permits queries throughout the original ±8,000 m regional footprint. The verified EQG remains the sole collision authority. A fine 4 m index serves the settlement; the server uses the existing SNC1 64 m cells outside it, and the client builds a matching sparse coarse index of triangle IDs. The support height band now allows elevations up to ±10 km relative to the regional datum. Actual walkability still requires solid support, slope and swept body clearance; steep terrain, absent triangles and archive edges remain impassable. No fictitious ground, no adjacent geographic tile streaming, no expansion of equipment placement permissions or resource placement in this increment. Test distant cells, raised terrain, obstacles and the former boundary before commissioning outside development.
+
+## Gateway tree trunks
+
+The existing published Gateway archive uses two crossed, double-sided, non-solid planes per tree. The hash-scoped compatibility adapter reconstructs their shared center and adds a vertical octagonal trunk, radius 0.35–0.70 m, height 3 m. Foliage stays permeable; no cap creates a climbable surface. Both the browser's collision mesh and offline SNC1 compilation use the same function, while the original archive remains the render source. The server requires a separate verified collision profile for this exact archive; generate it locally with:
+
+```sh
+node scripts/prepare-zone.mjs sol earth continental_gateway 0001 sol:surface:earth:arrival_site --tree-collision
+````
+
+The new files are immutable and do not overwrite the existing candidate, change archive identity, or require republishing. This compatibility profile is limited to the known archive hash. Future world exports should include authored collision proxies and explicit vegetation semantics; no other transparent materials are made solid. Restart both server and client after preparation.
