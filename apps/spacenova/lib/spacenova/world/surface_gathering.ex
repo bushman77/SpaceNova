@@ -80,7 +80,7 @@ defmodule SpaceNova.World.SurfaceGathering do
       ready = Enum.flat_map(available, fn node ->
         last = Map.get(receipts, node.id)
         if Inventory.resource_ready?(last, now, cooldown(node)),
-          do: [Map.put(node, :generation, Inventory.resource_generation(last))], else: []
+          do: [Map.merge(node, %{generation: Inventory.resource_generation(last), respawn_seconds: cooldown(node)})], else: []
       end)
       {:ok, %{enabled: true, surface_revision: @revision, reach: @reach,
         nodes: Enum.take(ready,64)}}

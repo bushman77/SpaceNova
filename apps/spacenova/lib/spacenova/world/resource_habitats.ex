@@ -36,9 +36,11 @@ defmodule SpaceNova.World.ResourceHabitats do
   defp validate(_), do: {:error, :invalid_resource_site}
 
   defp cell(x,z), do: {floor(x / @cell),floor(z / @cell)}
-  def cooldown(item), do: case Map.get(@types,item) do
-    {_, seconds} -> seconds
-    nil -> 60
+  def cooldown(item) do
+    case Map.get(@types,item) do
+      {_, seconds} -> seconds
+      nil -> 60
+    end
   end
 
   def nearby(grid, %{x: x,z: z}) when is_map(grid) and is_number(x) and is_number(z) do
