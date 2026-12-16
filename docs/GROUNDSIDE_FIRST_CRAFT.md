@@ -34,32 +34,33 @@ Small nodes are collectible by hand. Larger or harder deposits are tool-gated la
 
 | Output key | Output | Inputs per craft | Category / proposed wearable slot |
 | --- | --- | --- | --- |
-| basic_cutter | Basic Cutter | 3 scrap_metal, 2 plant_fibre, 1 polymer_scrap, 1 copper_wire, 1 salvaged_energy_cell | Tool / held, not wearable |
+| basic_power_pack | Basic Power Pack | 3 scrap_metal, 2 copper_wire, 2 salvaged_energy_cell, 2 polymer_scrap | Equipment / power_pack |
+| basic_cutter | Basic Cutter | 3 scrap_metal, 2 plant_fibre, 1 polymer_scrap, 1 copper_wire | Tool / held, not wearable |
 | fibre_wraps | Fibre Wraps | 4 plant_fibre | Equipment / hands |
 | improvised_boots | Improvised Boots | 2 plant_fibre, 1 polymer_scrap | Equipment / feet |
 | scrap_vest | Scrap Vest | 5 scrap_metal, 3 plant_fibre | Equipment / body |
 | utility_sling | Utility Sling | 3 plant_fibre, 1 branch | Equipment / back |
 
-One output per craft. No bench, research gate or character-level requirement for these introductory recipes. This is deliberately simplified sci-fi salvage assembly, not a real engineering recipe. The cutter is an industrial resource tool, not a weapon. Its energy-cell input is an assembly component; operating energy, recharge, durability and extraction capability require separate design. Basic wearables are work protection, not sealed environmental suits. Granite is initially collectible and later useful for construction and mineral processing, not a required input in these five recipes. Capacity bonuses, protection effects, condition, mass, volume and stack limits remain provisional. Do not make the sling grant capacity until that rule is implemented and tested.
+One output per craft. No bench, research gate or character-level requirement for these introductory recipes. This is deliberately simplified sci-fi salvage assembly, not a real engineering recipe. The cutter is an industrial resource tool, not a weapon. It has no independent energy-cell input: operation draws from a compatible equipped power pack. A crafted but unpowered cutter cannot extract resources. The pack's energy cells are assembly components, not consumable fuel per cut. Operating energy, recharge, durability and extraction capability require implementation and balancing. See [Energy systems](ENERGY_SYSTEMS.md). Basic wearables are work protection, not sealed environmental suits. Granite is initially collectible and later useful for construction and mineral processing, not a required input in these six recipes. Capacity bonuses, protection effects, condition, mass, volume and stack limits remain provisional. Do not make the sling grant capacity until that rule is implemented and tested.
 
 #### First tutorial increment
 
 1. Accept the opening assignment from an authorized local contact. Learn movement and inventory.
-2. Gather the five materials required for the Basic Cutter by hand at nearby nodes.
-3. Open personal crafting, select the Basic Cutter recipe, and craft it.
-4. Server-confirmed craft completes the first slice. The next increment teaches using the cutter on harder deposits and crafting/equipping basic wearables. Do not enable those objectives before their gameplay exists.
+2. Gather the five material types needed for the Basic Power Pack and Basic Cutter by hand at nearby nodes. For both recipes combined: 6 scrap metal, 2 plant fibre, 3 polymer scrap, 3 copper wire and 2 salvaged energy cells.
+3. Craft the Basic Power Pack and equip it in the dedicated power_pack slot; craft the Basic Cutter. Crafting itself requires no powered equipment.
+4. First slice acceptance: both items are crafted through server-confirmed inventory transactions and the pack is equipped. A following verified increment teaches powered cutter extraction, energy consumption and recharging, then wearable crafting. Do not enable the extraction objective before the full power and recovery loop works. Record assembly and successful powered use separately; crafting or equipping alone does not grant advanced research.
 
 #### AI3D asset batch
 
-Generate original reusable GLB assets under the SpaceNova project, using the seven world asset keys above for gathering nodes, and the five crafted-output keys for their item models. These keys are proposed logical bindings, not published asset IDs.
+Generate original reusable GLB assets under the SpaceNova project, using the seven world asset keys above for gathering nodes, and the six crafted-output keys for their item models. These keys are proposed logical bindings, not published asset IDs.
 
-Prioritize plant fibre clump, scrap pile, loose granite, polymer debris, branch debris, discarded electronics, energy cell salvage and Basic Cutter. Fibre Wraps, Improvised Boots, Scrap Vest and Utility Sling follow when wearable model attachment and fitting are ready. Inventory icons may be rendered from the item models; no need to put each inventory stack into the world. Ground props require metre-scale dimensions, ground origin and interaction metadata. The cutter needs a hand-grip anchor and a separate held-item presentation; wearable meshes need a compatible character rig and attachment contract. Use the existing validated asset workflow rather than assuming industrial-placeable equipment metadata fits every category. AI3D owns visual assets; SpaceNova owns yields, inventory, recipes, eligibility and game effects. No asset generation or publishing is performed by this specification.
+Prioritize plant fibre clump, scrap pile, loose granite, polymer debris, branch debris, discarded electronics, energy cell salvage, Basic Power Pack and Basic Cutter. Fibre Wraps, Improvised Boots, Scrap Vest and Utility Sling follow when wearable model attachment and fitting are ready. Inventory icons may be rendered from the item models; no need to put each inventory stack into the world. Ground props require metre-scale dimensions, ground origin and interaction metadata. The power pack needs a wearable attachment in the power_pack slot, independent of the back/utility-sling slot. The cutter needs a hand-grip anchor and a separate held-item presentation; wearable meshes need a compatible character rig and attachment contract. Use the existing validated asset workflow rather than assuming industrial-placeable equipment metadata fits every category. AI3D owns visual assets; SpaceNova owns yields, inventory, recipes, eligibility and game effects. No asset generation or publishing is performed by this specification.
 
 ## Implementation and acceptance
 
 Reuse the Core inventory/capability contracts, SpaceNova industrial inventory persistence, authenticated World session, compiled surface and native inventory UI. Define server-owned item and recipe records, validate resource node identity and authoritative surface proximity, grant only valid gathered resources, and consume recipe inputs and insert output atomically. No client-supplied yield, item output, progress or inventory ownership. Requests must be idempotent; reject distant, unavailable, disconnected, insufficient-input and over-capacity actions without partial effects. Refresh authoritative inventory and record objective completion only after success. No offline gathering. Tutorial materials must be reacquirable without a permanent soft lock.
 
-Regression checks: successful gather/craft; invalid distance and node; full storage; insufficient input; duplicate and concurrent requests; reconnect persistence; two-pilot isolation. Manual acceptance: a new pilot crafts the first tool from empty inventory entirely in the actual client and reconnects with the tool intact.
+Regression checks: successful gather/craft; invalid distance and node; full storage; insufficient input; duplicate and concurrent requests; reconnect persistence; two-pilot isolation. Manual acceptance: a new pilot crafts the pack and cutter from empty inventory entirely in the actual client, equips the pack and reconnects with both intact. The next slice must verify that a depleted or absent pack prevents powered extraction, successful extraction consumes energy exactly once, and a player can recharge or recover without being stranded.
 
 ## Later increments
 

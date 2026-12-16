@@ -59,6 +59,12 @@ Discovery and sample nodes are evidence gates, not research unlocks awarded simp
 
 Foundational disciplines include metallurgy, chemistry, electronics, mechanical engineering, aerospace engineering, energy systems, environmental science, biotechnology and xenoscience. No assumption is made that every player begins knowing them or that all disciplines are visible initially.
 
+## Energy-systems progression
+
+The December 15 direction makes personal power the foundation of powered tools, vehicles, industry and spacecraft. Basic Power Pack assembly is taught in Groundside with no research prerequisite. Subsequent knowledge in energy storage, distribution, conversion and heat management enables increasingly capable modules. The wearable pack is a distinct physical device from industrial modules and ship cores; a compatible installed spacecraft power core is mandatory for powered flight, not a character-level requirement or proof that the current pilot researched it.
+
+See [Energy systems](ENERGY_SYSTEMS.md) for the proposed dependency branch, operating rules and implementation gates. It extends the graph above rather than replacing its independent metallurgy, electronics and aerospace dependencies.
+
 ## Discovery and research lifecycle
 
 ```mermaid
