@@ -1,48 +1,83 @@
 import * as THREE from "three"
 import {CUTTER_EYE_HEIGHT,viewDirection} from "./surface_cutter.mjs"
 
-// Original, metre-scale temporary industrial cutter; not a firearm or
-// an imported game asset. All parts share the avatar's view orientation.
+// Original compact industrial cutting head, built from rounded machined
+// components so its profile and silhouette remain readable in first person.
+const NOZZLE_Z=-.283
+function machinedBox(w,h,d){
+  const bevel=Math.min(.012,w*.14,h*.14,d*.20),x=w/2-bevel,y=h/2-bevel
+  const r=Math.min(.012,x*.65,y*.65)
+  const shape=new THREE.Shape()
+  shape.moveTo(-x+r,-y);shape.lineTo(x-r,-y);shape.quadraticCurveTo(x,-y,x,-y+r)
+  shape.lineTo(x,y-r);shape.quadraticCurveTo(x,y,x-r,y);shape.lineTo(-x+r,y)
+  shape.quadraticCurveTo(-x,y,-x,y-r);shape.lineTo(-x,-y+r);shape.quadraticCurveTo(-x,-y,-x+r,-y)
+  const depth=d-2*bevel
+  const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:2,
+    bevelThickness:bevel,bevelSize:bevel,curveSegments:3,steps:1})
+  geo.translate(0,0,-depth/2)
+  return geo
+}
 export function createCutterView(){
   const root=new THREE.Group()
   root.name="groundside-basic-cutter-view"
-  const tool=new THREE.Group(), sight=new THREE.Group()
+  const tool=new THREE.Group(),sight=new THREE.Group()
   root.add(tool,sight)
-  const steel=new THREE.MeshStandardMaterial({color:0x293741,metalness:.6,roughness:.42})
-  const orange=new THREE.MeshStandardMaterial({color:0xd49a30,metalness:.15,roughness:.6})
-  const ceramic=new THREE.MeshStandardMaterial({color:0x151d22,roughness:.75})
-  const silver=new THREE.MeshStandardMaterial({color:0x8f9ca3,metalness:.75,roughness:.35})
-  const grip=new THREE.MeshStandardMaterial({color:0x222b31,roughness:.95})
+  const steel=new THREE.MeshStandardMaterial({color:0x53616a,metalness:.46,roughness:.47})
+  const painted=new THREE.MeshStandardMaterial({color:0xa77a32,metalness:.12,roughness:.52})
+  const ceramic=new THREE.MeshStandardMaterial({color:0x263136,roughness:.83})
+  const silver=new THREE.MeshStandardMaterial({color:0x9aa5a9,metalness:.55,roughness:.41})
+  const grip=new THREE.MeshStandardMaterial({color:0x2e3335,roughness:.94})
+  const inset=new THREE.MeshStandardMaterial({color:0x141c20,roughness:.64})
+  const copper=new THREE.MeshStandardMaterial({color:0x9c6844,metalness:.42,roughness:.55})
   const emitter=new THREE.MeshStandardMaterial({color:0xffb658,emissive:0xff8c25,emissiveIntensity:.25,roughness:.45})
-  const box=(w,h,d,x,y,z,material)=>{
-    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material)
+  const box=(w,h,d,x,y,z,material,bevel=true)=>{
+    const mesh=new THREE.Mesh(bevel?machinedBox(w,h,d):new THREE.BoxGeometry(w,h,d),material)
     mesh.position.set(x,y,z);tool.add(mesh);return mesh
   }
-  const cylinder=(r,h,x,y,z,material)=>{
-    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),material)
+  const cylinder=(r,h,x,y,z,material,r2=r)=>{
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r2,h,24),material)
     mesh.rotation.x=Math.PI/2;mesh.position.set(x,y,z);tool.add(mesh);return mesh
   }
-  // Squared work-tool casing, protective cutter head, isolating grip.
-  box(.18,.16,.34,0,0,0,steel)
-  box(.202,.13,.21,0,.018,-.015,orange)
-  box(.13,.14,.105,0,-.105,.09,grip)
-  box(.18,.10,.045,0,-.168,.088,ceramic)
-  box(.174,.17,.065,0,0,.158,ceramic)
-  box(.16,.11,.085,0,0,-.185,silver)
-  for(const sign of [-1,1]){
-    box(.035,.14,.145,sign*.087,0,-.17,steel)
-    box(.025,.041,.09,sign*.087,.06,-.235,orange)
-    for(let i=0;i<3;i++)box(.013,.065,.014,sign*.108,-.015,.055-i*.034,ceramic)
-    box(.01,.027,.16,sign*.104,.045,-.015,silver)
+  const ring=(r,t,x,y,z,material)=>{
+    const mesh=new THREE.Mesh(new THREE.TorusGeometry(r,t,7,24),material)
+    mesh.position.set(x,y,z);tool.add(mesh);return mesh
   }
-  cylinder(.044,.045,0,0,-.252,ceramic)
-  cylinder(.026,.01,0,0,-.28,emitter)
-  // Charge display on the rear top, visible from the pilot's eye.
-  box(.116,.012,.067,0,.094,.09,ceramic)
+  // Narrow, bevelled housing, insulating handle and replaceable cutting head.
+  box(.151,.129,.275,0,0,.015,steel)
+  box(.163,.110,.172,0,.011,.027,painted)
+  box(.144,.117,.036,0,0,.158,ceramic)
+  box(.123,.098,.032,0,0,.178,inset)
+  box(.086,.124,.083,0,-.105,.078,grip).rotation.x=-.14
+  box(.107,.032,.10,0,-.164,.083,ceramic)
+  for(let i=0;i<4;i++)box(.087,.006,.075,0,-.083-i*.016,.08,inset,false)
+  // Machined collar, heat-sink rings, nozzle liner, inset hot emitter.
+  box(.13,.104,.078,0,0,-.155,ceramic)
+  cylinder(.046,.047,0,0,-.202,steel,.056)
+  for(let i=0;i<4;i++)ring(.043,.004,0,0,-.198-i*.013,copper)
+  cylinder(.038,.038,0,0,-.257,silver,.045)
+  cylinder(.029,.008,0,0,-.278,inset)
+  ring(.026,.004,0,0,-.282,ceramic)
+  cylinder(.018,.004,0,0,-.280,emitter)
+  // Side guards, ventilation slots, fasteners and a functional status display.
+  for(const sign of [-1,1]){
+    box(.019,.086,.182,sign*.078,-.013,.014,ceramic)
+    box(.009,.022,.143,sign*.091,.023,-.008,silver)
+    box(.014,.037,.075,sign*.075,.036,-.146,painted)
+    box(.015,.052,.054,sign*.076,-.021,.113,steel)
+    for(let i=0;i<6;i++)box(.006,.038,.008,sign*.091,-.019,-.059+i*.020,inset,false)
+    for(const z of [-.094,.096]){
+      const screw=cylinder(.009,.006,sign*.091,-.025,z,silver)
+      screw.rotation.z=Math.PI/2;screw.rotation.x=0
+      const slot=box(.0015,.003,.011,sign*.095,-.025,z,inset,false)
+      slot.rotation.x=.37
+    }
+  }
+  box(.104,.018,.083,0,.076,.083,ceramic)
+  box(.084,.005,.062,0,.087,.083,inset)
   const chargeBars=[]
   for(let i=0;i<5;i++){
     const mat=new THREE.MeshBasicMaterial({color:0x4ac6b5})
-    chargeBars.push(box(.015,.006,.044,(i-2)*.020,.104,.09,mat))
+    chargeBars.push(box(.010,.003,.039,(i-2)*.014,.091,.083,mat,false))
   }
 
   const marks=new THREE.MeshBasicMaterial({color:0xd6e8ec,transparent:true,opacity:.88,depthTest:false,depthWrite:false})
@@ -73,7 +108,7 @@ export function updateCutterView(view,pose,{ready=false,charge=0,hit=null,firing
   root.visible=true
   const eye=new THREE.Vector3(pose.x,pose.y+CUTTER_EYE_HEIGHT,pose.z)
   tool.rotation.set(pose.pitch,-pose.yaw,0,"YXZ")
-  tool.position.set(.225,-.215,-.54).applyQuaternion(tool.quaternion).add(eye)
+  tool.position.set(.229,-.222,-.62).applyQuaternion(tool.quaternion).add(eye)
   const direction=viewDirection(pose)
   const depth=hit?Math.max(.65,hit.distance):2.5
   sight.rotation.copy(tool.rotation)
@@ -85,5 +120,5 @@ export function updateCutterView(view,pose,{ready=false,charge=0,hit=null,firing
   emitter.emissiveIntensity=firing ? 2.5 : ready ? .6 : 0
   chargeBars.forEach((bar,i)=>bar.material.color.setHex(charge>(i/5)?0x4ac6b5:0x263439))
   // Origin in the same regional coordinates as the deposit meshes.
-  return new THREE.Vector3(0,0,-.291).applyQuaternion(tool.quaternion).add(tool.position)
+  return new THREE.Vector3(0,0,NOZZLE_Z).applyQuaternion(tool.quaternion).add(tool.position)
 }

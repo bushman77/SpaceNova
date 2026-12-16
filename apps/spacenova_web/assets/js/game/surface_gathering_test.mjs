@@ -62,3 +62,42 @@ test("holding a cutter fires into empty space, tracks the moving aim and only mi
   assert.equal(s.effect,null)
   gathering.clear()
 })
+
+test("rock fragments appear only on a confirmed new harvest and are cleaned up",()=>{
+  for(const already_collected of [false,true]){
+    const calls=[]
+    const channel={state:"joined",push(event,payload){
+      const call={event,payload,handlers:{}}
+      calls.push(call)
+      return {receive(kind,handler){call.handlers[kind]=handler;return this}}
+    }}
+    const interior={node:new THREE.Group()},context={id:"zone",channel,interior}
+    const gathering=new SurfaceGathering({querySelector:()=>null},()=>{})
+    const pose={x:0,y:0,z:0,yaw:0,pitch:-.35}
+    const node={id:"granite",name:"Granite",item_id:"granite",shape:"deposit",method:"cut",
+      x:0,y:0,z:-3,target_height:.7,target_radius:.6,generation:0,quantity:2}
+    const time=performance.now()
+    gathering.sync(context,pose,true,time)
+    calls[0].handlers.ok({enabled:true,surface_revision:"zone",nodes:[node],
+      power:{slots:{primary:{ready:true,item_id:"basic_cutter",name:"Basic Cutter"}},charge_j:60000,capacity_j:60000,cost_j:6000}})
+    const state=gathering.state
+    const marker=state.objects.get(node.id)
+    assert.ok(marker.userData.mineralMesh)
+    gathering.sync(context,pose,true,time+10)
+    gathering.press("mouse-left")
+    gathering.sync(context,pose,true,time+20)
+    assert.equal(state.bursts.length,0)
+    assert.ok(state.effect.impact.visible)
+    const cut=calls.find(c=>c.event==="cut_surface_resource")
+    cut.handlers.ok({node_id:node.id,generation:0,complete:true,name:"Granite",quantity:2,already_collected})
+    assert.equal(state.objects.has(node.id),false)
+    assert.equal(marker.parent,null)
+    assert.equal(state.bursts.length,already_collected?0:1)
+    const burst=state.bursts[0]
+    gathering.sync(context,pose,true,performance.now()+1000)
+    assert.equal(state.bursts.length,0)
+    if(burst)assert.equal(burst.group.parent,null)
+    gathering.clear()
+    assert.equal(interior.node.children.length,0)
+  }
+})

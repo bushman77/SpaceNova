@@ -1,6 +1,8 @@
 import * as THREE from "three"
 import {aimedMineral,depositHit,sameDeposit,CutterTrigger,miningTransition,cutterBeamEnd} from "./surface_cutter.mjs"
 import {createCutterView,updateCutterView} from "./surface_cutter_view.mjs"
+import {createMiningArt,createMineralMesh,mineralImpact,createMiningBeam,updateMiningBeam,
+  createMineralBreakup,updateMineralBreakup} from "./surface_mining_visuals.mjs"
 
 export function nearestResource(nodes, pose, reach = 2) {
   if (!pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return null
@@ -25,28 +27,14 @@ export function resourceVisualSeed(id) {
   return (seed >>> 0) / 4294967296
 }
 
-function marker(node) {
+function marker(node,art) {
   const group = new THREE.Group()
   group.position.set(node.x, node.y, node.z)
   group.rotation.y = resourceVisualSeed(node.id) * 2 * Math.PI
   if(node.shape==="deposit"){
-    // One visually substantial, irregular rock mass per deposit. The
-    // inner aim volume is centred at y=.70m and radius .60m.
-    const rock=new THREE.MeshStandardMaterial({color:node.item_id==="iron_ore"?0x65594f:0x81868a,roughness:.97,flatShading:true})
-    const main=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),rock)
-    main.scale.set(.89,.75,.82)
-    main.position.y=.67
-    main.rotation.set(.09,.3,.14)
+    const main=createMineralMesh(node,art)
+    group.userData.mineralMesh=main
     group.add(main)
-    const seam=new THREE.MeshStandardMaterial({color:node.item_id==="iron_ore"?0xa4613d:0x9d9f9a,roughness:.9,flatShading:true})
-    for(let i=0;i<5;i++){
-      const a=resourceVisualSeed(node.id+":vein:"+i)*Math.PI*2
-      const patch=new THREE.Mesh(new THREE.DodecahedronGeometry(.20+resourceVisualSeed(node.id+":size:"+i)*.12),seam)
-      patch.position.set(Math.cos(a)*.62,.5+resourceVisualSeed(node.id+":height:"+i)*.39,Math.sin(a)*.59)
-      patch.scale.set(1,.55,.8)
-      patch.rotation.set(a,i*.8,a)
-      group.add(patch)
-    }
     return group
   }
   const material = new THREE.MeshStandardMaterial({color: palette[node.item_id] ?? 0x9fb4ba, roughness: .8})
@@ -79,41 +67,11 @@ function dispose(group) {
   group.removeFromParent()
   const materials = new Set()
   group.traverse(obj => {
-    obj.geometry?.dispose()
+    if(!obj.isSprite)obj.geometry?.dispose()
+    if(obj.isInstancedMesh)obj.dispose()
     if (obj.material) materials.add(obj.material)
   })
   for (const material of materials) material.dispose()
-}
-// Original placeholder industrial cutter, replaced by an AI3D model later.
-function cutterEffect() {
-  const group = new THREE.Group()
-  const ray = new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,1,8),
-    new THREE.MeshBasicMaterial({color:0xffeb9c}))
-  const glow = new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1,8),
-    new THREE.MeshBasicMaterial({color:0xff7b25,transparent:true,opacity:.28,depthWrite:false}))
-  const impact = new THREE.Mesh(new THREE.SphereGeometry(.10,8,6),
-    new THREE.MeshBasicMaterial({color:0xffc363}))
-  group.add(ray,glow,impact)
-  return {group,ray,glow,impact}
-}
-function moveCutter(effect,start,endpoint,impact,time) {
-  effect.group.visible=!!(start&&endpoint)
-  if(!start||!endpoint)return
-  const end=new THREE.Vector3(endpoint.x,endpoint.y,endpoint.z)
-  const delta=end.clone().sub(start), length=delta.length()
-  if(length<.001)return
-  const direction=delta.normalize()
-  const rotation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),direction)
-  for(const beam of [effect.ray,effect.glow]){
-    beam.position.copy(start).lerp(end,.5)
-    beam.quaternion.copy(rotation)
-    beam.scale.y=length
-  }
-  effect.impact.visible=impact
-  // Pull the flare slightly toward the nozzle so it remains visible on
-  // the irregular surface surrounding the inner server aim volume.
-  effect.impact.position.copy(end).addScaledVector(direction,-.15)
-  effect.impact.scale.setScalar(.8+.2*Math.sin(time*.04))
 }
 function same(a,b) {return a && b && a.id === b.id && a.channel === b.channel && a.interior === b.interior}
 export class SurfaceGathering {
@@ -151,6 +109,8 @@ export class SurfaceGathering {
     if (this.state) {
       for (const object of this.state.objects.values()) dispose(object)
       if(this.state.cutterView)dispose(this.state.cutterView.root)
+      for(const burst of this.state.bursts)dispose(burst.group)
+      this.state.art?.dispose()
     }
     this.state = null
     if (this.prompt) this.prompt.style.display = "none"
@@ -161,9 +121,13 @@ export class SurfaceGathering {
       this.clear()
       this.state = {context, nodes:[], objects:new Map(), enabled:false, busy:false,
         polling:false, nextPoll:0, nearest:null, reach:2, cutReach:4, power:null,
-        rechargeAvailable:false, cut:null, cutterView:null, effect:null, nextCutAt:0, message:"", until:0}
+        rechargeAvailable:false, cut:null, cutterView:null, effect:null, art:null, bursts:[], nextCutAt:0, message:"", until:0}
     }
     const s = this.state
+    s.bursts=s.bursts.filter(burst=>{
+      if(updateMineralBreakup(burst,time))return true
+      dispose(burst.group);return false
+    })
     if (!s.polling && !s.busy && !s.cut && time >= s.nextPoll) this.poll(s,time)
     const hand = interactive && s.enabled ? nearestResource(s.nodes.filter(n=>n.method!=="cut"),pose,s.reach) : null
     const mineral = interactive && s.enabled ? aimedMineral(s.nodes,pose,s.cutReach) : null
@@ -190,10 +154,12 @@ export class SurfaceGathering {
     }else if(s.cutterView)s.cutterView.root.visible=false
     if(firing){
       if(!s.effect){
-        s.effect=cutterEffect()
+        s.art??=createMiningArt()
+        s.effect=createMiningBeam(s.art)
         s.context.interior.node.add(s.effect.group)
       }
-      moveCutter(s.effect,emitter,cutterBeamEnd(pose,hit,s.cutReach),!!hit,time)
+      const contact=hit?mineralImpact(s.context.interior.node,s.objects.get(mineral.id),pose,hit):null
+      updateMiningBeam(s.effect,emitter,cutterBeamEnd(pose,contact,s.cutReach),!!hit,time,s.cut?.progress??0)
       if(s.cut&&!s.cut.pending&&time>=s.cut.nextTick)this.cutTick(s,time)
     }else if(s.effect){
       dispose(s.effect.group);s.effect=null
@@ -242,7 +208,8 @@ export class SurfaceGathering {
         }
         for(const node of nodes){
           if(!s.objects.has(node.id)){
-            const object=marker(node)
+            if(node.shape==="deposit")s.art??=createMiningArt()
+            const object=marker(node,s.art)
             s.objects.set(node.id,object)
             s.context.interior.node.add(object)
           }
@@ -313,7 +280,15 @@ export class SurfaceGathering {
           }
           if(s.nodes.some(n=>sameDeposit(n,node))){
             const object=s.objects.get(node.id)
-            if(object)dispose(object)
+            if(object){
+              if(!reply.already_collected){
+                s.art??=createMiningArt()
+                if(s.bursts.length>=3)dispose(s.bursts.shift().group)
+                const burst=createMineralBreakup(node,s.art,performance.now())
+                s.bursts.push(burst);s.context.interior.node.add(burst.group)
+              }
+              dispose(object)
+            }
             s.objects.delete(node.id)
             s.nodes=s.nodes.filter(n=>!sameDeposit(n,node))
           }
