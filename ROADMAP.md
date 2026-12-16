@@ -1,3 +1,7 @@
+## 2026-12-15 — Local hand gathering playtest
+
+- Add seven provisional material definitions, collision-filtered Earth resource nodes, temporary client meshes and G interaction. Authenticated serialized surface callback validates proximity and clear path; inventory grant receipts make each node once-only per pilot. No schema change, shared depletion, regeneration, AI3D asset distribution, crafting or story advancement. Only enabled by explicit loopback development playtest flags. Tests added for capacity, invalid requests, pilot isolation and client selection; actual EQG/native verification and Mix/Node execution pending. See [Groundside first craft](docs/GROUNDSIDE_FIRST_CRAFT.md).
+
 ## 2026-12-15 — Energy systems from personal pack to spacecraft core
 
 - Adopt the Basic Power Pack as Groundside's first wearable power source and a foundation for research into advanced packs, industrial modules, vehicle systems and spacecraft cores. Update starter recipes and tutorial acceptance, define distinct energy capacity/output/charge, replay-safe energy settlement, accessible recharge, and a future compatible installed core requirement for flight. Preserve existing functional ships, campaign progress and the separation of ownership/use from research/manufacturing. See [Energy systems](docs/ENERGY_SYSTEMS.md) and [Groundside first craft](docs/GROUNDSIDE_FIRST_CRAFT.md). Recipes, technology dependencies, charge balance, charging and ship-core fitting rules are proposed; no runtime, migration, assets or deployment changed. Documentation only; tests not run.
