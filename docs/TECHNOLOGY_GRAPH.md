@@ -2,6 +2,10 @@
 
 Status: regional direction approved December 16, 2026. The default runtime catalogue now contains 24 research definitions across SOL and the first five expansion systems, with staged trial location checks. Facilities, evidence-producing gameplay, recipes and passage authorization remain uncommissioned. See [regional progression](story/REGIONAL_PROGRESSION.md).
 
+## In-game view (December 16, 2026)
+
+The HUD Progression button opens the Technology tab, a read-only projection of the server's visible graph. Connected nodes show their real dependencies and requirements, with hidden prerequisite identities replaced by a generic undiscovered label. Selecting a node explains missing evidence, facility, skills and research location. The graph does not start research, grant knowledge or authorize manufacture or travel. The companion Skills tab displays independent competency and verified practice.
+
 ## Design contract
 
 - Progression has no universal character level or general XP gate. Personal skills and researched technological knowledge are independent.

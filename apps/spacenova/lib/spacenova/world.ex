@@ -646,7 +646,14 @@ defmodule SpaceNova.World do
           end))
         crafting = %{enabled: enabled, recipes: if(enabled,
           do: Core.Inventory.PersonalCraft.recipes(Core.Inventory.Catalog.all()), else: [])}
-        {:ok, Map.put(view, :personal, Map.put(personal, :crafting, crafting))}
+        progression =
+          case SpaceNova.Progression.snapshot(session.player_id) do
+            {:ok, snapshot} -> snapshot
+            {:error, _} -> %{available: false}
+          end
+
+        {:ok, view |> Map.put(:personal, Map.put(personal, :crafting, crafting))
+          |> Map.put(:progression, progression)}
       end
     else
       :error -> {:error, :session_not_found}

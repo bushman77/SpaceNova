@@ -174,6 +174,7 @@ defmodule SpaceNova.IndustrialInventory do
         Repo.get!(Stack, pack.id)
         |> Ecto.Changeset.change(charge_j: CutterPower.charge(pack) - CutterPower.cost())
         |> Repo.update!()
+        record_practice!(user_id, :mining)
       end
       {status, entry_id}
     end)
@@ -243,6 +244,12 @@ defmodule SpaceNova.IndustrialInventory do
 
           Repo.insert!(%Grant{user_id: user_id, source_key: source, entry_id: receipt_id,
             item_id: recipe_id, quantity: 1})
+          case recipe_id do
+            "basic_polymer" -> record_practice!(user_id, :chemistry)
+            "basic_power_pack" -> record_practice!(user_id, :energy_systems)
+            "basic_cutter" -> record_practice!(user_id, :mechanical_engineering)
+            _ -> :ok
+          end
           {:crafted, receipt_id}
       end
     end)
@@ -674,6 +681,16 @@ defmodule SpaceNova.IndustrialInventory do
           Repo.get!(Stack, id) |> Ecto.Changeset.change(attrs) |> Repo.update!()
       end
     end)
+  end
+
+  # Called only inside new successful grant/craft transactions. Replays,
+  # retries, rejected settlements and equipment ownership confer no practice.
+  # A custom catalog may deliberately omit a discipline; do not block crafting.
+  defp record_practice!(user_id, discipline) do
+    if Core.Skills.Catalog.discipline?(discipline) do
+      unwrap!(SpaceNova.Skills.record_practice(user_id, discipline))
+    end
+    :ok
   end
 
   defp unwrap!({:ok, result}), do: result

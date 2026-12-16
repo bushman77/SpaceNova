@@ -1361,6 +1361,10 @@
         >
           <.icon name="hero-archive-box" class="size-5" />
         </button>
+        <button id="nav-progression-open" class="nova-hud-icon" type="button"
+          aria-controls="pilot-inventory-panel" aria-label="Progression" title="Technology and skills">
+          <.icon name="hero-academic-cap" class="size-5" />
+        </button>
         <a
           class="nova-hud-icon atlas-loadout-link"
           href={~p"/equipment"}
@@ -1772,6 +1776,10 @@
       >
         <.icon name="hero-archive-box" class="size-4" /> Inventory [I]
       </button>
+      <button id="cockpit-progression-open" type="button" class="cockpit-settings-button"
+        aria-controls="pilot-inventory-panel" title="Technology and skills">
+        <.icon name="hero-academic-cap" class="size-4" /> Progression
+      </button>
       <button
         id="cockpit-lock-toggle"
         data-cockpit-lock-toggle
@@ -1927,6 +1935,8 @@
         <button type="button" data-inventory-tab="cargo" aria-pressed="false">Ship cargo</button>
         <button type="button" data-inventory-tab="equipment" aria-pressed="false">Ship gear</button>
         <button type="button" data-inventory-tab="configs" aria-pressed="false">Loadouts</button>
+        <button type="button" data-inventory-tab="technology" aria-pressed="false">Technology</button>
+        <button type="button" data-inventory-tab="skills" aria-pressed="false">Skills</button>
       </div>
       <p id="pilot-inventory-message" role="status" aria-live="polite" class="mt-2 min-h-5 text-xs text-cyan-200">Requesting inventory…</p>
       <div class="mmo-inventory-body">
@@ -1975,6 +1985,12 @@
           <section data-inventory-pane="configs" aria-label="Installed loadouts" hidden>
             <p id="pilot-inventory-active" class="mb-2 text-sm text-cyan-300">—</p>
             <div id="pilot-inventory-configs" class="grid gap-3 sm:grid-cols-2"></div>
+          </section>
+          <section data-inventory-pane="technology" aria-label="Technology dependency graph" hidden>
+            <div id="pilot-inventory-technology"></div>
+          </section>
+          <section data-inventory-pane="skills" aria-label="Independent skill disciplines" hidden>
+            <div id="pilot-inventory-skills"></div>
           </section>
         </div>
         <aside id="pilot-inventory-details" class="mmo-inventory-details" aria-label="Selected item">

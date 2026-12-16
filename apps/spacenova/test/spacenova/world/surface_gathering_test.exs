@@ -179,6 +179,8 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok,%{charge_j: 60_000}} = SurfaceGathering.recharge(facts(pilot.id,0.0,8.0))
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == 60_000
+    assert SpaceNova.Skills.practice_counts(pilot.id) == %{mining: 1}
+    assert SpaceNova.Skills.competency(pilot.id, :mining) == 0
   end
 
   test "failed capacity settlement leaves charge and resource receipt untouched" do
@@ -193,6 +195,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == nil
     refute Map.has_key?(Inventory.resource_receipts(pilot.id),node.id)
+    assert SpaceNova.Skills.practice_counts(pilot.id) == %{}
   end
 
   test "loose stones can be collected by hand but deposits require a cutter" do

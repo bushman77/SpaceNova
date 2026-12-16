@@ -6,6 +6,10 @@ earned is still to be balanced. What exists is the structure advancement will
 be built on, and the guarantees that keep it from collapsing into a character
 level.
 
+## First playable integration (December 16, 2026)
+
+The HUD Progression button opens a Skills tab listing each pilot's stored competency and verified practice count independently. New settled basic polymer, power pack and cutter crafts record one chemistry, energy systems and mechanical engineering event respectively; a completed powered deposit cut records one mining event. Only successful new receipts count, atomically alongside inventory changes. Failed or replayed requests, equipment grants and earlier historical work do not count. The Skills view does not advance competency or grant bonuses. Starter hand crafting remains ungated.
+
 ## What a skill is here
 
 A skill is competency in one discipline, held by one pilot, earned by doing

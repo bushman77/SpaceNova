@@ -2469,3 +2469,36 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 .mmo-inventory-charge {position:absolute; top:.12rem; left:.19rem; font-size:.6rem; font-weight:bold; color:#a7f3d0; line-height:1.2; text-shadow:0 1px 3px #000;}
 .mmo-inventory-charge.is-low {color:#fcd38d;}
 .mmo-inventory-charge.is-depleted,.pilot-wearable-slot-label.is-depleted {color:#fca5a5;}
+
+/* Pilot knowledge and discipline read models: the graph scrolls independently of its inspector. */
+.mmo-inventory-window:has([data-inventory-pane="technology"]:not([hidden])),
+.mmo-inventory-window:has([data-inventory-pane="skills"]:not([hidden])) {max-width:70rem;}
+.progression-note {color:#a5c0ce;font-size:.75rem;margin:.35rem 0 .85rem;line-height:1.5;}
+.progression-tech-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(13rem,20rem);gap:.85rem;min-width:0;}
+.progression-graph-scroll {overflow:auto;max-height:58vh;min-height:18rem;border:1px solid #2c485e;border-radius:.5rem;background:radial-gradient(circle at center,#112c3e,#0a1524);}
+.progression-graph {position:relative;display:flex;align-items:center;justify-content:center;gap:3rem;width:max-content;min-width:100%;min-height:18rem;padding:1rem 1.25rem;}
+.progression-edges {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.progression-layer {position:relative;display:flex;flex-direction:column;gap:.75rem;width:12.2rem;flex:none;}
+.progression-tech-node {display:flex;flex-direction:column;gap:.35rem;padding:.7rem;text-align:left;border:1px solid #38546b;border-radius:.45rem;background:#13283a;color:#d8e9f2;min-height:5rem;cursor:pointer;}
+.progression-tech-node[aria-pressed="true"] {border-color:#70deee;box-shadow:0 0 0 1px #70deee;background:#184257;}
+.progression-tech-node:focus-visible {outline:2px solid #93e8f1;outline-offset:2px;}
+.progression-tech-node[data-state="researched"],.progression-tech-node[data-state="manufacturable"] {border-color:#39876c;}
+.progression-node-title {font-size:.83rem;font-weight:700;line-height:1.3;color:#def3fa;overflow-wrap:anywhere;}
+.progression-node-discipline,.progression-muted {color:#91afc0;font-size:.71rem;line-height:1.45;}
+.progression-node-state,.progression-state {font-size:.72rem;color:#e8ba75;line-height:1.4;}
+.progression-tech-node[data-state="researched"] .progression-node-state,.progression-tech-node[data-state="manufacturable"] .progression-node-state,.progression-state[data-state="researched"],.progression-state[data-state="manufacturable"] {color:#83e5b3;}
+.progression-tech-node[data-state="eligible"] .progression-node-state,.progression-state[data-state="eligible"] {color:#84dce9;}
+.progression-tech-node[data-state="in_progress"] .progression-node-state,.progression-state[data-state="in_progress"] {color:#9ec5fa;}
+.progression-inspector {border:1px solid #334c60;border-radius:.5rem;background:#101f30;padding:1rem;font-size:.76rem;min-width:0;overflow-wrap:anywhere;}
+.progression-inspector > * + * {margin-top:.45rem;}
+.progression-detail-title {font-size:1rem;font-weight:700;color:#d5f6fc;}
+.progression-site {color:#b5d5e3;line-height:1.5;}
+.progression-subtitle {color:#a5e5eb;font-weight:bold;padding-top:.45rem;}
+.progression-req-list {padding-left:.75rem;display:grid;gap:.35rem;line-height:1.4;}
+.progression-requirement {color:#b8ccd9;}
+.progression-met {color:#83e5b3;}.progression-unmet {color:#e8ba75;}
+.progression-skill-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.7rem;}
+.progression-skill-card {display:grid;align-content:start;gap:.45rem;min-height:8.5rem;border:1px solid #2c485e;background:#102235;border-radius:.45rem;padding:.85rem;}
+.progression-skill-card .progression-state {color:#9eb6c8;}
+.progression-practice {font-size:.78rem;color:#a2e9dd;}.progression-related {font-size:.68rem;color:#9fb9d3;line-height:1.4;}
+@media(max-width:760px){.progression-tech-layout{grid-template-columns:minmax(0,1fr)}.progression-graph-scroll{max-height:45vh}.progression-layer{width:10.25rem}}

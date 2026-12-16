@@ -681,6 +681,9 @@ class SpaceClient {
       this.root.querySelector(id)?.addEventListener("click",
         () => this.togglePilotInventory())
     }
+    for (const id of ["#nav-progression-open","#cockpit-progression-open"]) {
+      this.root.querySelector(id)?.addEventListener("click",()=>this.openPilotProgression())
+    }
     window.addEventListener("keydown", event => this.handlePilotInventoryKey(event), true)
     window.addEventListener("keydown", event => this.navComputer.handleKey(event))
     this.root.querySelector("#display-mode")?.addEventListener("change", event => this.setDisplayMode(event.target.value))
@@ -1026,6 +1029,13 @@ class SpaceClient {
       .receive("ok", response => done(true, response.inventory))
       .receive("error", response => done(false, response))
       .receive("timeout", () => done(false, {reason: "timeout"}))
+  }
+
+  openPilotProgression() {
+    if(this.inventoryPanel?.opened)return this.inventoryPanel.selectTab("technology")
+    if(this.stationNpcDialogOpen||this.outfittingPanel?.opened||this.tradePanel?.opened||
+      this.dispatchOfferOpen||this.solarEncounter||this.respawnPending)return
+    this.inventoryPanel?.open("technology")
   }
 
   togglePilotInventory() {

@@ -48,5 +48,25 @@ defmodule SpaceNova.PersonalCraftTest do
              Inventory.personal_snapshot(pilot.id)
     assert {:ok, {:already_crafted, ^first}} =
              Inventory.craft_personal(pilot.id, "basic_polymer", "poly-2")
+    assert SpaceNova.Skills.practice_counts(pilot.id) == %{chemistry: 2, energy_systems: 1}
+    assert SpaceNova.Skills.competency(pilot.id, :chemistry) == 0
+    assert SpaceNova.Skills.competency(pilot.id, :energy_systems) == 0
+  end
+
+  test "cutter crafting records mechanical work only on a new successful receipt" do
+    pilot = player_account_fixture()
+    {:ok, bag} = Inventory.provision(pilot.id, "personal", "personal", 100_000, 100_000)
+
+    for {id, quantity} <- [
+          {"plant_fibre", 2}, {"polymer_scrap", 1}, {"scrap_metal", 3}, {"copper_wire", 1}
+        ] do
+      assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, id, quantity, "input-" <> id)
+    end
+
+    assert {:ok, {:crafted, cutter}} = Inventory.craft_personal(pilot.id, "basic_cutter", "cutter")
+    assert {:ok, {:already_crafted, ^cutter}} =
+             Inventory.craft_personal(pilot.id, "basic_cutter", "cutter")
+    assert SpaceNova.Skills.practice_counts(pilot.id) == %{mechanical_engineering: 1}
+    assert SpaceNova.Skills.competency(pilot.id, :mechanical_engineering) == 0
   end
 end

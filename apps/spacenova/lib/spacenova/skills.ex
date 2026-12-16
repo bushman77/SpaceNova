@@ -45,6 +45,23 @@ defmodule SpaceNova.Skills do
 
   def competencies(_user_id), do: %{}
 
+  @doc "Recorded work by discipline, without turning it into competency or a shared pool."
+  def practice_counts(user_id) when is_integer(user_id) do
+    from(skill in PlayerSkill,
+      where: skill.user_id == ^user_id,
+      select: {skill.discipline, skill.practice_events}
+    )
+    |> Repo.all()
+    |> Enum.reduce(%{}, fn {name, count}, acc ->
+      case discipline_id(name) do
+        nil -> acc
+        id -> Map.put(acc, id, count)
+      end
+    end)
+  end
+
+  def practice_counts(_), do: %{}
+
   @doc "This pilot's level in one discipline. Untrained is zero, not absent."
   @spec competency(pos_integer(), atom()) :: non_neg_integer()
   def competency(user_id, discipline) when is_integer(user_id) do

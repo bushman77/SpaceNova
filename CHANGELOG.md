@@ -1,3 +1,10 @@
+## 2026-12-16 — In-game pilot progression
+
+- Added Progression to the game HUD, with Technology and Skills tabs in the existing modal. Technology draws the actual discovered dependency graph (including AND/OR requirements, evidence, facility, competency and site); undiscovered identities are filtered and prerequisite references redacted server-side. Skills display the 15 independent disciplines, persisted competency and verified practice.
+- Newly completed basic polymer, basic power pack and basic cutter recipes record one chemistry, energy systems and mechanical engineering practice event respectively; a successful powered deposit cut records one mining event. Practice settles atomically with the existing inventory receipt, not on a retry, failed request or item grant. Existing starter recipes remain accessible without research, no past work is backfilled, no universal XP or automatic competency advancement is introduced.
+- Research is read-only until evidence interactions and commissioned research facilities are playable. No new migration, story, manufacturing or travel unlocks.
+- Verified locally: 79 available game Node tests passed, including three new progression layout/inspector tests; client JS syntax passed. Added ExUnit projection and transactional practice assertions; Elixir/Mix is unavailable here, so ExUnit, mix precommit and live HUD/playtest verification are pending.
+
 ## 2026-12-16 — Per-instance power pack depletion display
 
 - The authenticated personal inventory read model now includes the actual charge and capacity for each Basic Power Pack, including unequipped packs. A persisted zero-charge pack is labelled Depleted Basic Power Pack; nil charge retains the existing full initial state. Other items receive no charge metadata. This is a display name only: the catalog ID, owned instance ID, durability, cutter eligibility, recipes and energy settlement are unchanged.

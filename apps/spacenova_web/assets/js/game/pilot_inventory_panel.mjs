@@ -1,4 +1,5 @@
 import {renderInventoryIcon,inventoryCharge} from "./inventory_item_icons.mjs"
+import {renderTechnology,renderSkills} from "./pilot_progression.mjs"
 // The server owns inventory and equipment state. Mutations request a slot
 // for an owned instance and render only the acknowledged inventory snapshot.
 const text = value => String(value ?? "")
@@ -125,11 +126,12 @@ export class PilotInventoryPanel {
       () => this.refresh())
   }
 
-  open() {
+  open(tab="personal") {
     if (!this.root || this.opened) return
     this.previousFocus = typeof document !== "undefined" ? document.activeElement : null
     this.opened = true
-    this.tab = "personal"
+    this.tab = ["technology","skills"].includes(tab)?tab:"personal"
+    this.selectedTechnology = null
     this.selectedId = null
     this.data = null
     this.syncTabs()
@@ -146,6 +148,8 @@ export class PilotInventoryPanel {
     this.seq++
     this.busy = false
     this.root.style.display = "none"
+    this.progressionCleanup?.()
+    this.progressionCleanup=null
     if (this.previousFocus?.isConnected) {
       this.previousFocus.focus?.({preventScroll: true})
     }
@@ -246,7 +250,7 @@ export class PilotInventoryPanel {
   }
 
   selectTab(tab) {
-    if (!["personal", "cargo", "equipment", "configs"].includes(tab)) return
+    if (!["personal", "cargo", "equipment", "configs", "technology", "skills"].includes(tab)) return
     this.tab = tab
     this.selectedId = null
     this.syncTabs()
@@ -254,6 +258,11 @@ export class PilotInventoryPanel {
   }
 
   syncTabs() {
+    const progression=["technology","skills"].includes(this.tab)
+    const title=this.root?.querySelector("#pilot-inventory-title")
+    if(title)title.textContent=progression?"Pilot progression":"Inventory"
+    const details=this.root?.querySelector("#pilot-inventory-details")
+    if(details)details.hidden=progression||this.tab==="configs"
     for (const button of this.root?.querySelectorAll?.("[data-inventory-tab]") || []) {
       button.setAttribute("aria-pressed", String(button.dataset.inventoryTab === this.tab))
     }
@@ -263,7 +272,9 @@ export class PilotInventoryPanel {
   }
 
   clearContents() {
-    for (const id of ["personal", "cargo", "equipment", "configs"]) {
+    this.progressionCleanup?.()
+    this.progressionCleanup=null
+    for (const id of ["personal", "cargo", "equipment", "configs", "technology", "skills"]) {
       this.root?.querySelector("#pilot-inventory-" + id)?.replaceChildren()
     }
     for (const side of ["left","right"]) this.root?.querySelector("#pilot-wearable-" + side)?.replaceChildren()
@@ -472,6 +483,17 @@ export class PilotInventoryPanel {
       (view.cargo?.capacity_tonnes || 0) + " t")
     write("#pilot-inventory-active", "Configuration " + view.active_configuration)
 
+    this.progressionCleanup?.()
+    this.progressionCleanup=null
+    if(["technology","skills"].includes(this.tab)){
+      const details=target("#pilot-inventory-details"),count=target("#pilot-inventory-stack-count")
+      if(details)details.hidden=true
+      if(count)count.textContent=""
+      if(this.tab==="technology")this.progressionCleanup=renderTechnology(
+        target("#pilot-inventory-technology"),view.progression,this.selectedTechnology,id=>{this.selectedTechnology=id})
+      else renderSkills(target("#pilot-inventory-skills"),view.progression)
+      return
+    }
     this.renderCrafting()
     this.renderWearables()
     for (const tab of ["personal", "cargo", "equipment"]) this.renderGrid(tab)

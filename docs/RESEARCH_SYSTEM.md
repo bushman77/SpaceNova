@@ -1,21 +1,8 @@
 # Research system
 
-Status: **graph engine and visibility implemented and tested; catalog content,
-persistence and the research lifecycle are not.** The shipped technology
-catalog is empty on purpose. Nothing can be researched yet.
+Status (December 16, 2026): the graph, player persistence, staged trial checks and regional catalog of 24 technology definitions are implemented. The in-game Progression panel now displays the server-filtered graph and each pilot's discipline records. It is read-only: discovery-producing interactions, commissioned research facilities and production still need to be connected to gameplay. No technology or competency is gained merely by viewing this panel or performing starter crafting.
 
-## Why the catalog is empty
-
-`Core.Technology.Catalog.all/0` returns `[]`. No technology identity,
-discipline assignment or prerequisite chain has been approved, and shipping the
-illustrative graph from the design documents would make it content by accident
-— the exact thing section 21 warns against when it calls those examples
-"architectural examples, not finalized system lore or approved resource names."
-
-The illustrative graph instead lives in `catalog_test.exs`, where it proves the
-engine handles cross-system convergence without pretending to be the game's
-research tree. Override the real catalog with
-`config :core, :technology_catalog, definitions`.
+The original graph engine tests use illustrative definitions, not campaign content. The default runtime catalog is now `Core.Technology.RegionalCatalog`; deployments can override it with `config :core, :technology_catalog, definitions`. See [regional progression](story/REGIONAL_PROGRESSION.md) and [technology graph](TECHNOLOGY_GRAPH.md).
 
 ## The graph
 
@@ -122,7 +109,9 @@ knowledge, so section 19 does not settle this. The choices are to surface it as
 abandoned, to complete it as a courtesy, or to cancel it explicitly. It is not
 decided here and no code depends on the current behaviour.
 
-## Not implemented
+## Original implementation limitations (historical)
+
+The original engine limitations below predate the staged research persistence and regional catalog. Facilities and the player-facing research interaction remain uncommissioned.
 
 - **The research lifecycle.** Section 22's discover → sample → analyze →
   prototype → validate → acquire sequence is modelled only as the `:in_progress`
@@ -171,14 +160,14 @@ The `practice_events` counter records that a pilot did a discipline's work.
 Nothing consumes it. It is not experience: it is per discipline, never pooled,
 never spent and never transferable.
 
-**Not verified beyond compilation.** hex.pm is unreachable from the authoring
+**Historical verification status.** hex.pm is unreachable from the authoring
 environment, so the umbrella's dependencies could not be fetched and this layer
 was never compiled against Ecto locally, never had its migration run, and has no
 tests. CI on commit `c47ea63` compiled it with `mix compile --warnings-as-errors`
 against the project's own Elixir and Ecto, which confirms the schemas, queries
 and contexts are valid and warning-free. Compiling is not working: running the
 migration and exercising these functions against a real database is required
-before anything calls them.
+before relying on them. The December 16 progression integration adds projection tests and receipt practice assertions; server tests and live playtest of that integration are pending.
 
 ## Tests
 
