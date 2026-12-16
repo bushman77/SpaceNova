@@ -1,6 +1,6 @@
 # SpaceNova — interstellar technology dependency graph
 
-Status: design specification, December 14, 2026. Spacecraft construction remains the current development priority. No research runtime, catalog, database migration or finalized star-system lore is introduced by this document.
+Status: regional direction approved December 16, 2026. The default runtime catalogue now contains 24 research definitions across SOL and the first five expansion systems, with staged trial location checks. Facilities, evidence-producing gameplay, recipes and passage authorization remain uncommissioned. See [regional progression](story/REGIONAL_PROGRESSION.md).
 
 ## Design contract
 

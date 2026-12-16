@@ -32,7 +32,7 @@ defmodule Core.Technology.Visibility do
   """
 
   alias Core.Skills.Catalog, as: Skills
-  alias Core.Technology.{Catalog, Definition, Knowledge}
+  alias Core.Technology.{Catalog, Definition, Knowledge, Site}
 
   @type state ::
           :undiscovered | :opportunity | :eligible | :in_progress | :researched | :manufacturable
@@ -103,6 +103,7 @@ defmodule Core.Technology.Visibility do
       Catalog.satisfied?(definition.prerequisites, knowledge.researched) and
       Enum.all?(definition.evidence, &MapSet.member?(knowledge.evidence, &1)) and
       facility_available?(definition, knowledge) and
+      Site.matches?(definition, Keyword.get(opts, :research_site)) and
       skills_met?(definition, knowledge, disciplines)
   end
 
@@ -151,7 +152,12 @@ defmodule Core.Technology.Visibility do
         {:skill, discipline, level, Map.get(knowledge.skills, discipline, 0)}
       end)
 
-    retired ++ prerequisites ++ evidence ++ facility ++ skills
+    site =
+      if Site.matches?(definition, Keyword.get(opts, :research_site)),
+        do: [],
+        else: [{:research_site, definition.research_site}]
+
+    retired ++ prerequisites ++ evidence ++ facility ++ skills ++ site
   end
 
   @doc """

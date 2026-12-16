@@ -27,7 +27,7 @@ defmodule SpaceNova.Research do
 
   import Ecto.Query, warn: false
 
-  alias Core.Technology.{Catalog, Knowledge, Visibility}
+  alias Core.Technology.{Catalog, Knowledge, Site, Visibility}
   alias SpaceNova.Repo
   alias SpaceNova.Research.{PlayerDiscovery, PlayerTechnology}
   alias SpaceNova.Skills
@@ -150,7 +150,10 @@ defmodule SpaceNova.Research do
           :in_progress -> {:ok, :already_started}
           :researched -> {:ok, :already_researched}
           :manufacturable -> {:ok, :already_researched}
-          :eligible -> start(user_id, technology_id)
+          :eligible ->
+            if is_nil(definition.research_site),
+              do: start(user_id, technology_id),
+              else: {:error, :regional_trial_required}
         end
     end
   end
@@ -201,6 +204,7 @@ defmodule SpaceNova.Research do
       definition = trial_definition!(technology_id, catalog)
       held = trial_knowledge!(user_id, definition, anchor, facts)
       revision = trial_revision(definition)
+      opts = Keyword.put(opts, :research_site, Site.from_address(anchor.address))
 
       case Repo.get_by(PlayerTechnology, user_id: user_id, technology_id: technology_id) do
         %PlayerTechnology{status: @researched} ->
@@ -281,6 +285,7 @@ defmodule SpaceNova.Research do
         true ->
           definition = trial_definition!(technology_id, catalog)
           held = trial_knowledge!(user_id, definition, anchor, facts)
+          opts = Keyword.put(opts, :research_site, Site.from_address(anchor.address))
 
           unless row.facility_id == anchor.id and
                    row.definition_revision == trial_revision(definition) and
@@ -316,11 +321,19 @@ defmodule SpaceNova.Research do
   end
 
   defp trial_knowledge!(user_id, definition, %Core.Industry.Anchor{} = anchor, facts) do
+    held = knowledge(user_id)
+
+    unless Visibility.discovered?(definition, held) or MapSet.member?(held.researched, definition.id),
+      do: Repo.rollback(:unknown_technology)
+
     unless Core.Industry.Anchor.usable?(anchor, facts) and
              (is_nil(definition.required_facility) or definition.required_facility == anchor.kind),
       do: Repo.rollback(:facility_unavailable)
 
-    %{knowledge(user_id) | facilities: MapSet.new([anchor.kind])}
+    unless Site.matches?(definition, Site.from_address(anchor.address)),
+      do: Repo.rollback(:wrong_research_site)
+
+    %{held | facilities: MapSet.new([anchor.kind])}
   end
 
   defp trial_knowledge!(_, _, _, _), do: Repo.rollback(:facility_unavailable)
@@ -331,7 +344,11 @@ defmodule SpaceNova.Research do
   end
 
   defp trial_revision(definition) do
-    :crypto.hash(:sha256, :erlang.term_to_binary(definition, [:deterministic]))
+    # Preserve revision hashes for existing unrestricted staged trials created
+    # before research_site was added to Definition.
+    payload = if is_nil(definition.research_site), do: Map.delete(definition, :research_site), else: definition
+
+    :crypto.hash(:sha256, :erlang.term_to_binary(payload, [:deterministic]))
     |> Base.encode16(case: :lower)
   end
 

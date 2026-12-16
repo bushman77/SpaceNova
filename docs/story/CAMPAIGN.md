@@ -2,19 +2,21 @@
 
 > Every civilization depends on the passages between the stars. Someone has learned how to control them.
 
-**Status:** proposed campaign bible, revision 0.2 (2026-12-01). This document is the working narrative reference; new names, motives, revelations and mission outlines remain proposals until the project owner accepts them. It does not grant travel access or describe implemented missions unless explicitly marked.
+**Status:** proposed campaign bible, revision 0.3 (2026-12-16). This document is the working narrative reference; new names, motives, revelations and mission outlines remain proposals until the project owner accepts them. It does not grant travel access or describe implemented missions unless explicitly marked.
 
 **Audience:** writers and developers. Contains full-campaign spoilers. Player-facing briefings must reveal only information earned at the current story step.
 
 ## 1. Narrative promise
 
-The player is not a prophesied savior. They start as a newly licensed Helios courier in an inexpensive SpaceNova, earning a living in SOL. Their first rescue exposes a leak of confidential navigation information. Following that evidence reveals an interstellar monopoly in the making: control the passages, control the price of food and medicine, control who can leave.
+The player is not a prophesied savior. New pilots start on Earth's surface with no tools, learn to gather and manufacture, then recover a grounded starter hull and become a Helios courier earning a living in SOL. Existing First Run pilots retain their established start and progress. Their first rescue exposes a leak of confidential navigation information. Following that evidence reveals an interstellar monopoly in the making: control the passages, control the price of food and medicine, control who can leave.
 
 A pilot becomes consequential by keeping promises, learning to fly, making difficult decisions, building relationships, and surviving the consequences. The story should be enjoyable even for a player who prefers commerce, exploration, rescue or diplomacy over combat.
 
 **Themes:** freedom of movement versus imposed order; trust earned through action; the human cost of isolation; the difference between protection and control; ordinary people becoming indispensable to one another.
 
 **Tone:** grounded, working-class space opera that gradually grows into cosmic mystery. Ships need repairs. People need wages, supplies and safe passage. No exposition dump about a galactic conspiracy before the player has reason to care. Humor and quiet station conversations provide relief between dangerous missions.
+
+**Regional technology:** The conspiracy exploits dependence on geographically distributed engineering, components and passage infrastructure. Each system's story reveals its own technical problems and research opportunities; later investigations combine knowledge across worlds. See [Regional progression](REGIONAL_PROGRESSION.md) for the approved direction and first-act mission integration. Knowledge is portable; trials are local; manufacture requires real infrastructure. No XP ladder or replacement of earlier technologies.
 
 ## 2. Canonical starting point and boundaries
 

@@ -1,4 +1,6 @@
-# SpaceNova — Passage clearance: researching the first crossing
+# SpaceNova — Passage clearance: researching the first crossing 
+
+> December 16 regional update: `passage_transit` and `sol.passage_calibration` now exist as server-side research definitions, requiring cross-planet SOL knowledge and verified evidence. The live clearance gate remains unimplemented. See [regional progression](REGIONAL_PROGRESSION.md) for the campaign integration; existing campaign and physical crossing checks remain separate.
 
 **Revision:** 0.1 · 2026-12-14 · **Design proposal. Nothing implemented.**
 

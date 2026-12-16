@@ -16,6 +16,8 @@ The chapter returns to Mara Venn's First Run inspection of military-grade damage
 
 **Player experience:** technical investigation, a surface freight-record visit, close observation of freight traffic, and physical route verification. Do not repeat the investigate / two destinations / mandatory raider fight / return template. No mandatory combat, escape objective, or new generalized freight economy in this chapter.
 
+**Regional research integration (December 16):** Preserve the three existing mission IDs, evidence boundaries and rewards. A later authored technical annex can compare certified regional corrosion, thermal and power requirements against the freight classifications, without identifying the supplier or granting research. See [Regional progression](../REGIONAL_PROGRESSION.md). No existing quest or receipt is changed.
+
 ## 2. Cast and locations
 
 | Contact | Location and authority |

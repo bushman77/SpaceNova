@@ -60,8 +60,8 @@ defmodule Core.Technology.CatalogTest do
     found
   end
 
-  test "the shipped catalog is empty, so no technology content is approved by default" do
-    assert Catalog.all() == []
+  test "the shipped regional catalog is nonempty and structurally valid" do
+    assert length(Catalog.all()) >= 24
     assert Catalog.validate(Catalog.all()) == :ok
   end
 

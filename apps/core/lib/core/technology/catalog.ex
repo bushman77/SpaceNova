@@ -2,12 +2,8 @@ defmodule Core.Technology.Catalog do
   @moduledoc """
   The technology dependency graph and the rules a valid graph must satisfy.
 
-  This is an engine, not content. The default catalog is deliberately **empty**:
-  no technology identity, discipline assignment or prerequisite chain has been
-  approved, and shipping an illustrative graph here would make it content by
-  accident. The illustrative graph from the design documents lives in this
-  module's tests, where it proves the engine works without pretending to be
-  the game's research tree.
+  The default content is the regional research catalogue. Custom complete
+  catalogues can still be supplied for tests and future deployments.
 
   Override the complete list with `config :core, :technology_catalog, definitions`.
 
@@ -33,13 +29,11 @@ defmodule Core.Technology.Catalog do
   """
 
   alias Core.Skills.Catalog, as: Skills
-  alias Core.Technology.{Definition, Facility}
-
-  @default_technologies []
+  alias Core.Technology.{Definition, Facility, RegionalCatalog, Site}
 
   @spec all() :: [Definition.t()]
   def all do
-    Application.get_env(:core, :technology_catalog, @default_technologies)
+    Application.get_env(:core, :technology_catalog, RegionalCatalog.all())
   end
 
   @spec index([Definition.t()]) :: %{optional(String.t()) => Definition.t()}
@@ -158,6 +152,7 @@ defmodule Core.Technology.Catalog do
       skill_problems(definition, disciplines) ++
       unlock_problems(definition, recipes) ++
       evidence_problems(definition) ++
+      site_problems(definition) ++
       requirement_problems(id, definition.prerequisites) ++
       missing_problems(definition, known) ++
       self_dependency(definition)
@@ -237,6 +232,10 @@ defmodule Core.Technology.Catalog do
   end
 
   defp evidence_problems(%Definition{id: id}), do: [{:invalid_evidence_list, id}]
+
+  defp site_problems(definition) do
+    if Site.valid_definition?(definition), do: [], else: [{:invalid_research_site, definition.id}]
+  end
 
   defp self_dependency(%Definition{id: id} = definition) do
     if id in prerequisite_ids(definition), do: [{:self_dependency, id}], else: []

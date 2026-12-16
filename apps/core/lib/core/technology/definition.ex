@@ -29,6 +29,13 @@ defmodule Core.Technology.Definition do
   nobody could have predicted, and they are filtered server-side so an
   undiscovered branch never reaches a client.
 
+  ## Research location
+
+  `system` identifies a technology's origin for presentation. `research_site`
+  additionally restricts staged experimental work to a specific system and,
+  optionally, a specific body. A nil site preserves legacy unrestricted
+  definitions. Acquired knowledge has no location restriction.
+
   ## Retirement
 
   `retired: true` marks a technology that is no longer researchable but is
@@ -47,7 +54,8 @@ defmodule Core.Technology.Definition do
     unlocks: [],
     hidden: false,
     retired: false,
-    system: nil
+    system: nil,
+    research_site: nil
   ]
 
   @type requirement :: String.t() | {:all_of, [requirement()]} | {:any_of, [requirement()]}
@@ -62,6 +70,7 @@ defmodule Core.Technology.Definition do
           unlocks: [String.t()],
           hidden: boolean(),
           retired: boolean(),
-          system: String.t() | nil
+          system: String.t() | nil,
+          research_site: {String.t(), String.t() | nil} | nil
         }
 end

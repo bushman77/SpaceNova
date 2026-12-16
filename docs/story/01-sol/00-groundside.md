@@ -2,6 +2,8 @@
 
 > **December 15, 2026 — approved opening direction:** The pilot starts on Earth with an empty backpack, no tools or credits, and basic clothing. Hand gathering and personal crafting replace the locker-issued suit and cutter sequence below. The current first milestone is documented in [Groundside first craft](../../GROUNDSIDE_FIRST_CRAFT.md). The detailed older objectives, dialogue and rewards below remain historical draft material, not the implementation contract. Existing First Run progress and receipts stay intact; no full tutorial or flight gate is implemented yet.
 
+**Regional progression update (December 16):** Groundside introduces portable knowledge through Earth-local staged research. The introductory salvage recipes remain ungated. The later drive repair uses `engineering.foundation`, `materials.structural_alloys`, `energy.storage` and `sol.earth.drive_restoration`, with the existing `drive_specification_plate` evidence. See [Regional progression](../REGIONAL_PROGRESSION.md). The existing seven-step reducer is not activated or rewritten by this update; a revised crafting-aware objective adapter is required before activation.
+
 **Chapter ID:** `sol.groundside` · **Authoring revision:** 0.1 · 2026-12-14
 **Approval status:** **Draft for owner review. Not approved. No code written.**
 

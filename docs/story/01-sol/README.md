@@ -2,6 +2,8 @@
 
 SOL is the first complete campaign. Alpha Centauri travel stays locked until a future server-owned completion event, not merely completion of First Run. The owner has directed (2026-12-14) that the phase begin on Earth's surface and that crossing be gated on researching passage transit within SOL; see [prologue revision](../PROLOGUE_EARTH_START.md) and [passage clearance](../PASSAGE_CLEARANCE.md). Both are proposals and neither changes a chapter identifier.
 
+The [regional progression revision](../REGIONAL_PROGRESSION.md) connects the Groundside crafting loop, planetary engineering, the supply investigation and passage research. It does not activate new quests or bypass existing campaign gates.
+
 | Chapter | Design | Status |
 | --- | --- | --- |
 | — Groundside | [Complete chapter draft](00-groundside.md) | **Draft for review; nothing implemented** |
