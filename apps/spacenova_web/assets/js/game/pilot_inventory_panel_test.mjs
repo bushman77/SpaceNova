@@ -119,3 +119,54 @@ test("held slots are separate from armour and use explicit server-approved choic
   assert.match(markup,/id="pilot-held-slots"/)
   assert.match(markup,/id="pilot-held-actions"/)
 })
+
+test("depleted and charged packs have distinct names, charge badges and wear details",()=>{
+  const nodes=new Map()
+  const doc={createElement:tag=>{
+    const node={tag,ownerDocument:doc,children:[],dataset:{},attributes:{},className:"",
+      textContent:"",addEventListener(){},setAttribute(key,value){this.attributes[key]=value},
+      append(...children){this.children.push(...children)},
+      replaceChildren(...children){this.children=children}}
+    node.classList={add(name){node.className+=" "+name}}
+    return node
+  }}
+  for(const id of ["#pilot-inventory-personal","#pilot-wearable-left","#pilot-wearable-right",
+    "#pilot-inventory-details","#pilot-inventory-item-name","#pilot-inventory-item-charge",
+    "#pilot-inventory-item-condition","#pilot-inventory-item-glyph"])nodes.set(id,doc.createElement("div"))
+  const root={querySelector:id=>nodes.get(id)||null}
+  const panel=new PilotInventoryPanel({root})
+  panel.tab="personal"
+  panel.selectItem=()=>{}
+  const pack={quantity:1,category:"equipment",item_id:"basic_power_pack",condition:10000,capacity_j:60000}
+  const empty={...pack,id:"used",name:"Depleted Basic Power Pack",charge_j:0,slot:null}
+  const fresh={...pack,id:"fresh",name:"Basic Power Pack",charge_j:60000,slot:null}
+  const previousDocument=globalThis.document
+  globalThis.document=doc
+  try{
+    panel.data={personal:{entries:[empty,fresh]}}
+    panel.renderGrid("personal")
+    const [usedButton,freshButton]=nodes.get("#pilot-inventory-personal").children.slice(0,2).map(cell=>cell.children[0])
+    assert.equal(usedButton.children[2].textContent,"Depleted Basic Power Pack")
+    assert.equal(usedButton.children[3].textContent,"0%")
+    assert.match(usedButton.children[3].className,/is-depleted/)
+    assert.equal(freshButton.children[3].textContent,"100%")
+    assert.match(usedButton.title,/Charge 0%/)
+    panel.data={personal:{entries:[{...empty,slot:"power_pack"},fresh]}}
+    panel.renderWearables()
+    const slot=nodes.get("#pilot-wearable-right").children.find(button=>button.dataset.wearableSlot==="power_pack")
+    assert.match(slot.children[1].textContent,/0%/)
+    assert.equal(slot.children[2].textContent,"Depleted Basic Power Pack")
+    panel.renderDetails(empty)
+    assert.equal(nodes.get("#pilot-inventory-item-name").textContent,"Depleted Basic Power Pack")
+    assert.match(nodes.get("#pilot-inventory-item-charge").textContent,/Charge: 0%/)
+    assert.equal(nodes.get("#pilot-inventory-item-condition").textContent,"Condition: 100%")
+    panel.renderDetails({...empty,name:"Basic Power Pack",charge_j:60000})
+    assert.equal(nodes.get("#pilot-inventory-item-name").textContent,"Basic Power Pack")
+    assert.match(nodes.get("#pilot-inventory-item-charge").textContent,/Charge: 100%/)
+    panel.renderDetails(null)
+    assert.equal(nodes.get("#pilot-inventory-item-charge").textContent,"")
+  }finally{
+    if(previousDocument===undefined)delete globalThis.document
+    else globalThis.document=previousDocument
+  }
+})

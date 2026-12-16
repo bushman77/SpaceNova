@@ -1,4 +1,4 @@
-import {renderInventoryIcon} from "./inventory_item_icons.mjs"
+import {renderInventoryIcon,inventoryCharge} from "./inventory_item_icons.mjs"
 // The server owns inventory and equipment state. Mutations request a slot
 // for an owned instance and render only the acknowledged inventory snapshot.
 const text = value => String(value ?? "")
@@ -296,6 +296,8 @@ export class PilotInventoryPanel {
     write("quantity", item ? "Quantity: " + item.quantity : "")
     const condition = inventoryCondition(item?.condition)
     write("condition", condition ? "Condition: " + condition : "")
+    const charge=inventoryCharge(item)
+    write("charge", charge ? "Charge: "+charge.label+" ("+charge.charge.toLocaleString("en-CA")+" / "+charge.capacity.toLocaleString("en-CA")+" J)" : "")
     write("mass", item?.mass_g != null ? "Stack mass: " + (item.mass_g * item.quantity / 1000).toFixed(2) + " kg" :
       item?.total_tonnes != null ? "Stack mass: " + item.total_tonnes + " t" : "")
     write("volume", item?.volume_ml != null ? "Stack volume: " + (item.volume_ml * item.quantity / 1000).toFixed(2) + " L" : "")
@@ -353,8 +355,9 @@ export class PilotInventoryPanel {
       button.className = "mmo-inventory-item"
       button.dataset.inventoryItem = text(item.id)
       button.setAttribute("aria-pressed", String(tab === this.tab && item.id === this.selectedId))
-      button.setAttribute("aria-label", item.name + ", quantity " + item.quantity)
-      button.title = item.name + " · x" + item.quantity
+      const charge=inventoryCharge(item)
+      button.setAttribute("aria-label", item.name + ", quantity " + item.quantity + (charge?", charge "+charge.label:""))
+      button.title = item.name + " · x" + item.quantity + (charge?" · Charge "+charge.label:"")
       const icon = document.createElement("span")
       icon.className = "mmo-inventory-glyph"
       icon.setAttribute("aria-hidden", "true")
@@ -366,6 +369,12 @@ export class PilotInventoryPanel {
       label.className = "mmo-inventory-name"
       label.textContent = item.name
       button.append(icon, count, label)
+      if(charge){
+        const badge=document.createElement("span")
+        badge.className="mmo-inventory-charge"+(charge.depleted?" is-depleted":charge.percent<=20?" is-low":"")
+        badge.textContent=charge.label
+        button.append(badge)
+      }
       if (item.slot) {
         const equipped = document.createElement("span")
         equipped.className = "mmo-inventory-equipped"
@@ -395,14 +404,16 @@ export class PilotInventoryPanel {
         button.className = "pilot-wearable-slot"
         button.dataset.wearableSlot = slot.id
         button.disabled = !slot.item
-        button.title = slot.label + (slot.item ? ": " + slot.item.name : ": empty")
+        const charge=inventoryCharge(slot.item)
+        button.title = slot.label + (slot.item ? ": " + slot.item.name : ": empty") + (charge?" · Charge "+charge.label:"")
         const icon = document.createElement("span")
         icon.className = "pilot-wearable-slot-icon"
         icon.setAttribute("aria-hidden","true")
         renderInventoryIcon(icon,slot.item,slot.item ? glyph(slot.item.category) : slot.glyph)
         const label = document.createElement("span")
         label.className = "pilot-wearable-slot-label"
-        label.textContent = slot.label
+        label.textContent = slot.label + (charge?" · "+charge.label:"")
+        if(charge?.depleted)label.classList.add("is-depleted")
         const name = document.createElement("span")
         name.className = "pilot-wearable-slot-name"
         name.textContent = slot.item?.name || "Empty"

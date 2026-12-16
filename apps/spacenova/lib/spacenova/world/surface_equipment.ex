@@ -5,7 +5,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
   restored dynamic collision are implemented.
   """
   import Ecto.Query
-  alias Core.Inventory.Catalog
+  alias Core.Inventory.{Catalog, CutterPower}
   alias Core.World.{CompiledSurface, EquipmentPlacement, EquipmentCollision}
   alias SpaceNova.IndustrialInventory, as: Inventory
   alias SpaceNova.Repo
@@ -18,9 +18,9 @@ defmodule SpaceNova.World.SurfaceEquipment do
           {:ok, definition} -> definition
           :error -> nil
         end
+        name = if(definition, do: definition.name, else: entry.item_id)
         %{
           id: entry.id, item_id: entry.item_id,
-          name: if(definition, do: definition.name, else: entry.item_id),
           category: if(definition, do: Atom.to_string(definition.category), else: nil),
           mass_g: if(definition, do: definition.mass_g, else: nil),
           volume_ml: if(definition, do: definition.volume_ml, else: nil),
@@ -31,10 +31,25 @@ defmodule SpaceNova.World.SurfaceEquipment do
           previewable: is_nil(entry.slot) and entry.condition > 0 and
             match?({:ok, _}, configured_binding(entry.item_id))
         }
+        |> Map.merge(inventory_name_and_charge(entry, name))
       end)
       {:ok, %{inventory_id: personal.inventory_id, entries: entries}}
     end
   end
+
+  # Names are a read-model presentation of persisted instance charge, never
+  # a new catalog ID or an item conversion. Nil is the existing full-charge state.
+  defp inventory_name_and_charge(%{item_id: "basic_power_pack"} = entry, name) do
+    if CutterPower.valid_charge?(entry) do
+      remaining = CutterPower.charge(entry)
+      %{name: if(remaining == 0, do: "Depleted " <> name, else: name),
+        charge_j: remaining, capacity_j: CutterPower.capacity()}
+    else
+      %{name: name}
+    end
+  end
+
+  defp inventory_name_and_charge(_entry, name), do: %{name: name}
 
   @doc "Describe a locally installable, owned equipment revision; never send model bytes."
   def preview_asset(user_id, entry_id, facts) do

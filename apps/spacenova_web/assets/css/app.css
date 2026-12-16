@@ -2464,3 +2464,8 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 .mmo-inventory-glyph img, .mmo-inventory-detail-glyph img {width:100%; height:100%; object-fit:contain;}
 .mmo-inventory-detail-glyph img {padding:.25rem;}
 .pilot-wearable-slot-icon img {width:1.7rem; height:1.7rem; object-fit:contain; display:block;}
+
+/* Pack energy is separate from item count and wear; keep it visible at small grid sizes. */
+.mmo-inventory-charge {position:absolute; top:.12rem; left:.19rem; font-size:.6rem; font-weight:bold; color:#a7f3d0; line-height:1.2; text-shadow:0 1px 3px #000;}
+.mmo-inventory-charge.is-low {color:#fcd38d;}
+.mmo-inventory-charge.is-depleted,.pilot-wearable-slot-label.is-depleted {color:#fca5a5;}

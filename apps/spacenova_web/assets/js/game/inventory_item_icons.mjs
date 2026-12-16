@@ -27,10 +27,36 @@ const defs = `<defs>
   <linearGradient id="gold" x2=".8" y2="1"><stop stop-color="#e4c477"/><stop offset="1" stop-color="#9e702a"/></linearGradient>
   <linearGradient id="cloth" x2=".8" y2="1"><stop stop-color="#c4b48c"/><stop offset="1" stop-color="#655c44"/></linearGradient>
 </defs>`
-const urls = new Map(Object.entries(artwork).map(([id,body]) => [id,
-  "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+defs+body+'</svg>')]))
+const imageUrl=body=>"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+defs+body+'</svg>')
+const urls = new Map(Object.entries(artwork).map(([id,body]) => [id,imageUrl(body)]))
+
+// Only an authoritative instance charge drives the display; missing or
+// malformed values are unknown, not an assumed empty/full battery.
+export function inventoryCharge(item) {
+  const charge=item?.charge_j,capacity=item?.capacity_j
+  if(item?.item_id!=="basic_power_pack"||!Number.isSafeInteger(charge)||
+    !Number.isSafeInteger(capacity)||capacity<=0||charge<0||charge>capacity)return null
+  const percent=Math.floor(100*charge/capacity)
+  return {charge,capacity,percent,depleted:charge===0,label:charge>0&&percent===0?"<1%":percent+"%"}
+}
+
+const powerBarPaths=["M31 39 44 36","M31 34 44 31","M31 29 44 26"]
+const powerIndicator='<path d="M31 29 44 26M31 34 44 31M31 39 44 36" stroke="#7bdbba" stroke-width="3"/>'
+const packIcons=new Map()
+function packIcon(charge){
+  const bars=Math.ceil(charge.charge/charge.capacity*3)
+  const active=charge.percent<=20?"#e3b360":"#7bdbba"
+  const key=bars+active
+  if(!packIcons.has(key)){
+    const indicator=powerBarPaths.map((path,i)=>'<path d="'+path+'" stroke="'+
+      (i<bars?active:charge.depleted?"#9c5551":"#385153")+'" stroke-width="3"/>').join("")
+    packIcons.set(key,imageUrl(artwork.basic_power_pack.replace(powerIndicator,indicator)))
+  }
+  return packIcons.get(key)
+}
 export function inventoryIcon(item) {
-  return urls.get(item?.item_id ?? item?.id) ?? null
+  const charge=inventoryCharge(item)
+  return charge?packIcon(charge):urls.get(item?.item_id ?? item?.id) ?? null
 }
 export function renderInventoryIcon(node,item,fallback) {
   if (!node) return
