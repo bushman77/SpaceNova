@@ -16,9 +16,17 @@ const palette = {
   salvaged_energy_cell: 0x39c5dd,
 }
 
+// Stable per-node variation: respawns/reconnects keep the same orientation.
+export function resourceVisualSeed(id) {
+  let seed = 2166136261
+  for (const c of id) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619)
+  return (seed >>> 0) / 4294967296
+}
+
 function marker(node) {
   const group = new THREE.Group()
   group.position.set(node.x, node.y, node.z)
+  group.rotation.y = resourceVisualSeed(node.id) * 2 * Math.PI
   const material = new THREE.MeshStandardMaterial({color: palette[node.item_id] ?? 0x9fb4ba, roughness: .8})
   for (let i = 0; i < 3; i++) {
     let geometry
@@ -27,8 +35,11 @@ function marker(node) {
     else if (node.item_id === "branch") geometry = new THREE.CylinderGeometry(.04,.06,.48,6)
     else geometry = new THREE.BoxGeometry(.25,.17,.32)
     const mesh = new THREE.Mesh(geometry, material)
-    mesh.position.set((i-1)*.23, node.item_id === "plant_fibre" ? .26 : .16, (i%2)*.17)
-    mesh.rotation.set(i*.35,i*1.15,node.item_id === "branch" ? 1.4 : i*.16)
+    const variation = resourceVisualSeed(node.id + ":" + i)
+    const offset = resourceVisualSeed(node.id + ":offset:" + i)
+    mesh.position.set((i-1)*.23 + (variation-.5)*.10,
+      node.item_id === "plant_fibre" ? .26 : .16, (offset-.5)*.36)
+    mesh.rotation.set(i*.35,variation*2*Math.PI,node.item_id === "branch" ? 1.4 : i*.16)
     group.add(mesh)
   }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.43,.025,6,24),

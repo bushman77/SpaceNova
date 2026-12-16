@@ -112,9 +112,25 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert Enum.all?(nodes, &SurfaceGathering.outside_settlement?(&1.x,&1.z))
     refute Enum.any?(nodes, &(&1.id == "hab-v1-plant_fibre-0_0"))
     refute Enum.any?(nodes, &(&1.id in ["fibre-1","branch-1","granite-1"]))
-    assert Enum.any?(nodes, &(&1.id == "scrap-1" and &1.x == 80.0))
+    assert Enum.any?(nodes, &(&1.id == "scrap-1" and &1.x == 81.7 and &1.z == -23.4))
     assert {:error,_} = SurfaceGathering.gather(facts(pilot.id,-2.5,10.0),"fibre-1",0)
     assert {:error,_} = SurfaceGathering.gather(facts(pilot.id,30.0,10.0),"hab-v1-plant_fibre-0_0",0)
+  end
+
+  test "salvage is spread across separated perimeter patches without changing item grants" do
+    pilot = player_account_fixture()
+    assert {:ok,%{nodes: nodes}} = SurfaceGathering.snapshot(facts(pilot.id,85.0,-15.0))
+    salvage = Enum.reject(nodes, &String.starts_with?(&1.id,"hab-v1-"))
+    assert length(salvage) == 9
+    assert Enum.frequencies_by(salvage,& &1.item_id) ==
+      %{"scrap_metal"=>3,"polymer_scrap"=>2,"copper_wire"=>2,"salvaged_energy_cell"=>2}
+    assert Enum.sum(Enum.map(salvage,& &1.quantity)) == 19
+    assert Enum.any?(salvage,&(&1.z < -55))
+    assert Enum.any?(salvage,&(&1.z > 15))
+    assert length(Enum.uniq_by(salvage,& &1.x)) == 9
+    for a <- salvage, b <- salvage, a.id != b.id do
+      assert (a.x-b.x)*(a.x-b.x)+(a.z-b.z)*(a.z-b.z) >= 9.0
+    end
   end
 
   test "capacity failure leaves the node available" do

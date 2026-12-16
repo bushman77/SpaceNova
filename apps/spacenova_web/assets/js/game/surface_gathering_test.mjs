@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {nearestResource} from "./surface_gathering.mjs"
+import {nearestResource,resourceVisualSeed} from "./surface_gathering.mjs"
 import {readFileSync} from "node:fs"
 
 test("nearest node only within interaction reach", () => {
@@ -16,4 +16,12 @@ test("gather request contains node identity and observed generation", () => {
   assert.match(source,/push\("gather_surface_resource",\{node_id:node.id,generation:node.generation\},5000\)/)
   const client = readFileSync(new URL("./client.js",import.meta.url),"utf8")
   assert.match(client,/event.code !== "KeyG"/)
+})
+
+test("resource mesh variation is stable per identity and not uniform",()=>{
+  const ids=["scrap-1","scrap-2","cell-1","branch-1"]
+  const values=ids.map(resourceVisualSeed)
+  assert.deepEqual(ids.map(resourceVisualSeed),values)
+  assert.equal(new Set(values).size,ids.length)
+  assert.ok(values.every(n=>n>=0&&n<1))
 })

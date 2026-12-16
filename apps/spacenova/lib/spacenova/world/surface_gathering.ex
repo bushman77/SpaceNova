@@ -18,19 +18,22 @@ defmodule SpaceNova.World.SurfaceGathering do
   # AI3D Gateway's roads, buildings, paths and pad lie inside the graded
   # +/-70 m core. The extra 5 m is a conservative clearance margin.
   @settlement_half 75.0
-  # Provisional salvage yard on the eastern perimeter, beyond that core.
-  # Retain existing manufactured item IDs/quantities and grant receipts.
-  # A future authored wreck/salvage area should replace these coordinates.
+  # Separate irregular debris patches along the eastern perimeter.
+  # These are provisional authored locations, not a rectangular loot yard.
+  # Preserve IDs, quantities and receipts as the world is refined.
   @nodes [
-    {"scrap-1", "scrap_metal", 3, 80.0, 10.0},
-    {"polymer-1", "polymer_scrap", 2, 82.0, 10.0},
-    {"wire-1", "copper_wire", 2, 84.0, 10.0},
-    {"cell-1", "salvaged_energy_cell", 1, 86.0, 10.0},
-    {"scrap-2", "scrap_metal", 3, 80.0, 13.0},
-    {"polymer-2", "polymer_scrap", 2, 82.0, 13.0},
-    {"wire-2", "copper_wire", 2, 84.0, 13.0},
-    {"cell-2", "salvaged_energy_cell", 1, 86.0, 13.0},
-    {"scrap-3", "scrap_metal", 3, 80.0, 16.0}
+    # Freight-side discarded cargo and wiring.
+    {"scrap-1", "scrap_metal", 3, 81.7, -23.4},
+    {"polymer-1", "polymer_scrap", 2, 84.9, -28.1},
+    {"wire-1", "copper_wire", 2, 79.6, -31.8},
+    # Discarded electrical equipment beyond the power-station side.
+    {"cell-1", "salvaged_energy_cell", 1, 89.3, 19.6},
+    {"scrap-2", "scrap_metal", 3, 94.1, 23.2},
+    {"wire-2", "copper_wire", 2, 91.8, 28.7},
+    # A separate small debris field farther along the perimeter.
+    {"polymer-2", "polymer_scrap", 2, 80.8, -64.5},
+    {"cell-2", "salvaged_energy_cell", 1, 87.2, -61.3},
+    {"scrap-3", "scrap_metal", 3, 83.5, -57.9}
   ]
 
   def outside_settlement?(x,z) when is_number(x) and is_number(z),

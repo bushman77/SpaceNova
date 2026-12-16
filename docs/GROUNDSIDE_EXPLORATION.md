@@ -27,3 +27,7 @@ Retire the artificial outer rings while retaining the starter tutorial cache and
 ## Settlement resource exclusion
 
 Remove old natural tutorial nodes and exclude all loose habitat resources from the developed Gateway core (±75 m, including a conservative margin around its ±70 m terrain grading). Existing habitat files remain immutable; the server filters them at snapshot and harvest time. Move the manufactured tutorial salvage IDs and quantities to a provisional eastern perimeter yard at x=80–86 m, z=10–16 m; physical support/clearance remains mandatory. These are temporary salvage coordinates, not an authored wreck or validated industrial site. No inventory or receipt deletion, no archive re-export. Future AI3D-authored salvage areas should replace the provisional yard.
+
+## Salvage placement refinement
+
+The rectangular starter salvage yard is replaced by three irregular, separated perimeter debris patches. Existing grant identities and quantities are retained. Each patch is associated provisionally with nearby settlement activity; no wreckage model is present yet. The client varies resource mesh orientation and piece offsets deterministically by node identity. The interaction indicators remain unchanged. Actual terrain clearance and in-game visual inspection are still required; no archive or habitat regeneration.
