@@ -1,0 +1,7 @@
+# Groundside exterior and renewable resources
+
+Development increment, 2026-12-16. The verified Continental Gateway EQG remains the collision source. Both client and server expand the bounded exterior query region from ±60 m to ±256 m, with slope support and triangle clipping. This is a maximum query extent, not a guarantee of supported terrain at every coordinate. Actual archive geometry, slopes, obstacles and edges remain authoritative; no fabricated ground beyond it. Indoor multi-level traversal, full planet streaming and new land-claim footprints remain separate work.
+
+Starter resource generations use existing durable per-pilot grant receipts. The first generation is 0; subsequent generations are keyed by the previous receipt ID. An old client request cannot collect a replacement generation. Existing one-shot receipts are recognized and their nodes become available after the same 60-second cooldown. There is no inventory accrual while disconnected. Other pilots retain independent depletion in this first playtest. Resource values, respawn cooldown and outer candidate sites are provisional; shared depletion and regional ecology are later decisions. Four rings of candidate field nodes are filtered by real ground and local clearance; their actual accessibility requires a playtest. Client snapshots reconcile every three seconds without relogging.
+
+Placement remains constrained to the original commissioned settlement profile. No new quests, power effects or crafting changes are introduced.

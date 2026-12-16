@@ -85,6 +85,24 @@ defmodule Core.World.CompiledSurfaceTest do
     assert CompiledSurface.valid?(-3.0, 8.0)
   end
 
+  test "collision supports sloping exterior terrain beyond the old settlement boundary" do
+    digest = :crypto.hash(:sha256, "wide fixture")
+    a = triangle([{-120.0, -12.0, -120.0}, {120.0, 12.0, -120.0}, {-120.0, -12.0, 120.0}])
+    b = triangle([{120.0, 12.0, 120.0}, {-120.0, -12.0, 120.0}, {120.0, 12.0, -120.0}])
+    offsets = for i <- 0..16, into: <<>>, do: <<(i * 2)::little-32>>
+    data = <<"SNC1", 64::little-32, -2::little-signed-32, -2::little-signed-32,
+      4::little-32, 4::little-32, 32::little-32, digest::binary, offsets::binary,
+      (:binary.copy(a <> b, 16))::binary>>
+    {:ok, index} = CompiledCollision.decode(data, digest)
+    assert :ok = CompiledSurface.commission(%{manifest: %{
+      "region_id" => "sol:surface:earth:arrival_site",
+      "archive" => %{"sha256" => Base.encode16(digest, case: :lower)}}, collision: index})
+    assert {:ok, y} = CompiledSurface.ground(80.0, 0.0)
+    assert_in_delta y, 8.0, 0.00001
+    assert CompiledSurface.clear_step?(80.0, 0.0, 80.15, 0.0)
+    refute CompiledSurface.valid?(121.0, 0.0)
+  end
+
   test "movement credit waits are distinct from a genuine collision rejection" do
     assert :ok = CompiledSurface.commission(candidate())
     pose = %{room_id: "earth_surface", x: 0.0, z: 8.0, yaw: 0.0,

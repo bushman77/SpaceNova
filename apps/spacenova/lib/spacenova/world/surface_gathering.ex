@@ -1,20 +1,18 @@
 defmodule SpaceNova.World.SurfaceGathering do
   @moduledoc """
-  Local playtest resource nodes on the commissioned Earth surface. Each
-  finite node can be collected once per pilot, using durable grant receipts.
-  No shared-world depletion, regeneration, offline yield or story settlement.
+  Renewable playtest resources on the commissioned Earth surface. A harvested
+  generation regenerates after a cooldown; durable receipts prevent duplicate
+  grants. Depletion is per pilot, with no offline resource yield.
   Calls must originate in the serialized authenticated surface callback.
   """
-  import Ecto.Query
   alias Core.Inventory.Catalog
   alias Core.World.CompiledSurface
   alias SpaceNova.IndustrialInventory, as: Inventory
-  alias SpaceNova.IndustrialInventory.Grant
-  alias SpaceNova.Repo
 
   @region "sol:surface:earth:arrival_site"
   @revision "eqg:a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae"
   @reach 2.0
+  @cooldown_seconds 60
   # Fixed positions and stable IDs: never reassign a consumed node to a
   # different material. Runtime geometry checks omit obstructed nodes.
   @nodes [
@@ -42,6 +40,16 @@ defmodule SpaceNova.World.SurfaceGathering do
       match?(%{id: @revision}, CompiledSurface.current())
   end
 
+  # Resource sites beyond the terminal. Candidate positions are filtered by
+  # actual collision support and local clearance; no fabricated terrain.
+  @outer_nodes for {radius, ring} <- [{35.0, 1}, {75.0, 2}, {125.0, 3}, {200.0, 4}],
+      {item, qty, i} <- [{"plant_fibre", 4, 0}, {"scrap_metal", 3, 1}, {"granite", 2, 2},
+        {"polymer_scrap", 2, 3}, {"branch", 2, 4}, {"copper_wire", 2, 5}, {"salvaged_energy_cell", 1, 6}] do
+    angle = (i * 2 * :math.pi() / 7) + ring * 0.28
+    {"field-#{ring}-#{i}", item, qty, Float.round(:math.cos(angle) * radius, 2),
+      Float.round(:math.sin(angle) * radius, 2)}
+  end
+
   def crafting_available?(facts), do: authorized?(facts)
 
   def source_key(node_id), do: "groundside-gather-v1:" <> node_id
@@ -52,10 +60,9 @@ defmodule SpaceNova.World.SurfaceGathering do
   def in_reach?(_, _), do: false
 
   defp nodes do
-    Enum.flat_map(@nodes, fn {id, item_id, quantity, x, z} ->
+    Enum.flat_map(@nodes ++ @outer_nodes, fn {id, item_id, quantity, x, z} ->
       with {:ok, item} <- Catalog.fetch(item_id),
            true <- CompiledSurface.valid?(x, z),
-           true <- CompiledSurface.clear_step?(0.0, 8.0, x, z),
            {:ok, y} <- CompiledSurface.ground(x, z) do
         [%{id: id, item_id: item_id, name: item.name, quantity: quantity, x: x, y: y, z: z}]
       else
@@ -64,38 +71,55 @@ defmodule SpaceNova.World.SurfaceGathering do
     end)
   end
 
-  def snapshot(facts) do
+  def snapshot(facts, now \\ DateTime.utc_now()) do
     if authorized?(facts) do
+      receipts = Inventory.resource_receipts(facts.user_id)
       available = nodes()
-      keys = Enum.map(available, &source_key(&1.id))
-      user_id = facts.user_id
-      consumed = Repo.all(from g in Grant,
-        where: g.user_id == ^user_id and g.source_key in ^keys, select: g.source_key)
-      used = MapSet.new(consumed)
+      ready = Enum.flat_map(available, fn node ->
+        last = Map.get(receipts, node.id)
+        if Inventory.resource_ready?(last, now, @cooldown_seconds),
+          do: [Map.put(node, :generation, Inventory.resource_generation(last))], else: []
+      end)
       {:ok, %{enabled: true, surface_revision: @revision, reach: @reach,
-        nodes: Enum.reject(available, &MapSet.member?(used, source_key(&1.id)))}}
+        respawn_seconds: @cooldown_seconds, nodes: ready}}
     else
       {:ok, %{enabled: false, nodes: []}}
     end
   end
 
-  def gather(facts, node_id) when is_binary(node_id) and byte_size(node_id) in 1..64 do
+  def gather(facts, node_id, generation, now \\ DateTime.utc_now())
+
+  def gather(facts, node_id, generation, now)
+      when is_binary(node_id) and byte_size(node_id) in 1..64 and
+           is_integer(generation) and generation >= 0 do
     with true <- authorized?(facts),
          %{x: nx, z: nz} = node <- Enum.find(nodes(), &(&1.id == node_id)),
          %{x: x, z: z} = pilot <- facts[:pilot],
          true <- in_reach?(pilot, node),
-         true <- CompiledSurface.clear_step?(x, z, nx, nz),
+         true <- reachable?(x, z, nx, nz),
          {:ok, inventory_id} <- personal_inventory(facts.user_id),
          {:ok, {status, _entry_id}} <-
-           Inventory.grant(facts.user_id, inventory_id, node.item_id, node.quantity, source_key(node.id)) do
-      {:ok, %{node_id: node.id, name: node.name, quantity: node.quantity,
+           Inventory.gather_renewable(facts.user_id, inventory_id, node.id, node.item_id,
+             node.quantity, generation, now, @cooldown_seconds) do
+      {:ok, %{node_id: node.id, generation: generation, name: node.name, quantity: node.quantity,
         already_collected: status == :already_granted}}
     else
       {:error, reason} -> {:error, reason}
       _ -> {:error, :resource_unavailable_or_out_of_reach}
     end
   end
-  def gather(_, _), do: {:error, :invalid_resource}
+  def gather(_, _, _, _), do: {:error, :invalid_resource}
+
+  # Use the same short swept steps as movement on uneven ground.
+  defp reachable?(x, z, nx, nz) do
+    count = max(1, ceil(:math.sqrt((nx - x) * (nx - x) + (nz - z) * (nz - z)) / 0.18))
+    Enum.all?(1..count, fn i ->
+      a = (i - 1) / count
+      b = i / count
+      CompiledSurface.clear_step?(x + (nx - x) * a, z + (nz - z) * a,
+        x + (nx - x) * b, z + (nz - z) * b)
+    end)
+  end
 
   def craft(facts, recipe_id, request_key) do
     if authorized?(facts) do

@@ -117,6 +117,44 @@ defmodule SpaceNova.IndustrialInventory do
 
   def grant(_, _, _, _, _, _), do: {:error, :invalid_grant}
 
+  @doc "Latest durable receipt for each renewable groundside resource."
+  def resource_receipts(user_id) do
+    Repo.all(from g in Grant,
+      where: g.user_id == ^user_id and
+        (like(g.source_key, "groundside-gather-v1:%") or like(g.source_key, "groundside-gather-v2:%")),
+      distinct: fragment("split_part(?, ':', 2)", g.source_key),
+      order_by: [desc: g.id])
+    |> Map.new(fn g -> {Enum.at(String.split(g.source_key, ":"), 1), g} end)
+  end
+
+  def resource_generation(nil), do: 0
+  def resource_generation(%Grant{id: id}), do: id
+
+  def resource_ready?(nil, _now, _cooldown), do: true
+  def resource_ready?(%Grant{inserted_at: at}, now, cooldown),
+    do: DateTime.diff(now, at, :millisecond) >= cooldown * 1000
+
+  @doc "Harvest a specific observed generation; retries never harvest its replacement."
+  def gather_renewable(user_id, inventory_id, node_id, item_id, quantity, generation, now, cooldown)
+      when is_integer(generation) and generation >= 0 do
+    source = "groundside-gather-v2:" <> node_id <> ":" <> Integer.to_string(generation)
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+      case Repo.get_by(Grant, user_id: user_id, source_key: source) do
+        %Grant{item_id: ^item_id, quantity: ^quantity} = receipt ->
+          {:already_granted, receipt.entry_id}
+        %Grant{} -> Repo.rollback(:source_key_conflict)
+        nil ->
+          latest = Map.get(resource_receipts(user_id), node_id)
+          unless resource_generation(latest) == generation,
+            do: Repo.rollback(:stale_resource_generation)
+          unless resource_ready?(latest, now, cooldown),
+            do: Repo.rollback(:resource_regenerating)
+          unwrap!(grant(user_id, inventory_id, item_id, quantity, source))
+      end
+    end)
+  end
+
   def compact_personal(user_id) do
     Repo.transaction(fn ->
       lock_account!(user_id)

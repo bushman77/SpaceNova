@@ -1,10 +1,11 @@
 defmodule Core.World.CompiledLocalIndex do
   @moduledoc """
-  Commission-time acceleration of SNC1 for the flat exterior test footprint.
+  Commission-time acceleration of SNC1 for a bounded exterior region.
   Uses the same triangle support and swept AABB rules as the desktop.
   """
   @cell 4
-  @extent 60.30
+  @extent 256.30
+  @vertical_limit 256.0
 
   def build(index) do
     a = max(0, floor(-@extent / index.cell) - index.min_x)
@@ -48,7 +49,7 @@ defmodule Core.World.CompiledLocalIndex do
     y1 = max(ay, max(by, cy))
 
     if x1 < -@extent or x0 > @extent or z1 < -@extent or z0 > @extent or
-         y1 < -0.2 or y0 > 2.0 do
+         y1 < -@vertical_limit or y0 > @vertical_limit + 2.0 do
       cells
     else
       ux = bx - ax
@@ -85,20 +86,60 @@ defmodule Core.World.CompiledLocalIndex do
         v = (ux * dz - uz * dx) / det
         y = ay + u * uy + v * vy
         if u >= -1.0e-7 and v >= -1.0e-7 and u + v <= 1.0000001 and
-             y >= -0.2 and y <= 0.2 and (is_nil(best) or y > best),
+             abs(y) <= @vertical_limit and preferred?(y, best),
           do: y,
           else: best
       _, best -> best
     end)
   end
 
+  # Prefer the original graded datum band, then the support closest to that
+  # datum. Exterior-only: this deliberately does not implement stairs or
+  # layered indoor floors.
+  defp preferred?(_y, nil), do: true
+  defp preferred?(y, best) when abs(y) <= 0.2 and abs(best) <= 0.2, do: y > best
+  defp preferred?(y, best), do: abs(y) < abs(best)
+
   def clear?(cells, x0, x1, z0, z1, low, high) do
     Enum.all?(floor(z0 / @cell)..floor(z1 / @cell), fn z ->
       Enum.all?(floor(x0 / @cell)..floor(x1 / @cell), fn x ->
-        Enum.all?(Map.get(cells, {x, z}, []), fn {a, b, c, d, e, f, _, _, _, _, _, _, _, _, _, _, _} ->
-          b < x0 or a > x1 or d < z0 or c > z1 or f < low or e > high
+        Enum.all?(Map.get(cells, {x, z}, []), fn {a, b, c, d, e, f, ax, ay, az, ux, uy, uz, vx, vy, vz, _, support} ->
+          # A sloped terrain triangle may have a large AABB. Clip the actual
+          # triangle against the swept body box, not just its global bounds.
+          # Extra sole clearance applies only to walkable support triangles.
+          floor = if support, do: low + 0.25, else: low
+          b < x0 or a > x1 or d < z0 or c > z1 or f < floor or e > high or
+            not intersects?([{ax, ay, az}, {ax + ux, ay + uy, az + uz},
+              {ax + vx, ay + vy, az + vz}], x0, x1, floor, high, z0, z1)
         end)
       end)
     end)
+  end
+  defp intersects?(points, x0, x1, y0, y1, z0, z1) do
+    Enum.reduce_while([{0, x0, 1}, {0, x1, -1}, {1, y0, 1}, {1, y1, -1},
+                      {2, z0, 1}, {2, z1, -1}], points, fn {axis, bound, sign}, polygon ->
+      case clip(polygon, axis, bound, sign) do
+        [] -> {:halt, []}
+        next -> {:cont, next}
+      end
+    end) != []
+  end
+
+  defp clip([], _, _, _), do: []
+  defp clip(points, axis, bound, sign) do
+    {_, result} = Enum.reduce(points, {List.last(points), []}, fn current, {previous, acc} ->
+      a = (elem(previous, axis) - bound) * sign
+      b = (elem(current, axis) - bound) * sign
+      acc =
+        if (a >= 0) != (b >= 0) do
+          t = a / (a - b)
+          point = for i <- 0..2, do: elem(previous, i) + t * (elem(current, i) - elem(previous, i))
+          [List.to_tuple(point) | acc]
+        else
+          acc
+        end
+      {current, if(b >= 0, do: [current | acc], else: acc)}
+    end)
+    Enum.reverse(result)
   end
 end

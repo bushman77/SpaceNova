@@ -11,9 +11,9 @@ test("nearest node only within interaction reach", () => {
   assert.equal(nearestResource([a],null),null)
 })
 
-test("gather request contains only the resource node ID", () => {
+test("gather request contains node identity and observed generation", () => {
   const source = readFileSync(new URL("./surface_gathering.mjs",import.meta.url),"utf8")
-  assert.match(source,/push\("gather_surface_resource",\{node_id:node.id\},5000\)/)
+  assert.match(source,/push\("gather_surface_resource",\{node_id:node.id,generation:node.generation\},5000\)/)
   const client = readFileSync(new URL("./client.js",import.meta.url),"utf8")
   assert.match(client,/event.code !== "KeyG"/)
 })

@@ -666,11 +666,12 @@ defmodule SpaceNova.World do
     end
   end
 
-  def gather_surface_resource(session_id, %{"node_id" => node_id})
-      when is_binary(node_id) and byte_size(node_id) in 1..64 do
+  def gather_surface_resource(session_id, %{"node_id" => node_id, "generation" => generation})
+      when is_binary(node_id) and byte_size(node_id) in 1..64 and
+           is_integer(generation) and generation >= 0 do
     if SpaceNova.World.SurfaceGathering.enabled?() do
       Simulation.surface_equipment_preview(session_id, fn facts ->
-        SpaceNova.World.SurfaceGathering.gather(facts, node_id)
+        SpaceNova.World.SurfaceGathering.gather(facts, node_id, generation)
       end)
     else
       {:error, :gathering_disabled}

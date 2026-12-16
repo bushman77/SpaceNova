@@ -1,6 +1,29 @@
 // Local collision for the commissioned single-level static EQG profile.
 // Same support band, slope and conservative swept-box rules as CompiledSurface.
-const CELL=4,HALF=60,RADIUS=.30,HEIGHT=1.8
+const CELL=4,HALF=256,RADIUS=.30,HEIGHT=1.8,VERTICAL=256
+function preferred(y,best){
+  if(best===null)return true
+  if(Math.abs(y)<=.2&&Math.abs(best)<=.2)return y>best
+  return Math.abs(y)<Math.abs(best)
+}
+function intersects(points,planes){
+  for(const [axis,bound,sign] of planes){
+    if(!points.length)return false
+    const next=[]
+    let prior=points[points.length-1]
+    for(const point of points){
+      const a=(prior[axis]-bound)*sign,b=(point[axis]-bound)*sign
+      if((a>=0)!==(b>=0)){
+        const t=a/(a-b)
+        next.push(prior.map((v,i)=>v+t*(point[i]-v)))
+      }
+      if(b>=0)next.push(point)
+      prior=point
+    }
+    points=next
+  }
+  return points.length>0
+}
 export function createLocalCollision(mesh){
   const cells=new Map()
   const {positions,indices,triangleFlags}=mesh
@@ -9,7 +32,7 @@ export function createLocalCollision(mesh){
     const a=indices[t*3]*3,b=indices[t*3+1]*3,c=indices[t*3+2]*3
     const ax=positions[a],ay=positions[a+1],az=positions[a+2],bx=positions[b],by=positions[b+1],bz=positions[b+2],cx=positions[c],cy=positions[c+1],cz=positions[c+2]
     const minX=Math.min(ax,bx,cx),maxX=Math.max(ax,bx,cx),minZ=Math.min(az,bz,cz),maxZ=Math.max(az,bz,cz),minY=Math.min(ay,by,cy),maxY=Math.max(ay,by,cy)
-    if(maxX< -HALF-RADIUS||minX>HALF+RADIUS||maxZ< -HALF-RADIUS||minZ>HALF+RADIUS||maxY<-.2||minY>2)continue
+    if(maxX< -HALF-RADIUS||minX>HALF+RADIUS||maxZ< -HALF-RADIUS||minZ>HALF+RADIUS||maxY< -VERTICAL||minY>VERTICAL+2)continue
     const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az
     const det=ux*vz-uz*vx,nx=uy*vz-uz*vy,nz=ux*vy-uy*vx
     const support=Math.abs(det)>1e-8&&nx*nx+nz*nz<=.64*det*det
@@ -29,7 +52,7 @@ export function createLocalCollision(mesh){
       if(!q.support||x<q.minX-1e-7||x>q.maxX+1e-7||z<q.minZ-1e-7||z>q.maxZ+1e-7)continue
       const dx=x-q.ax,dz=z-q.az,u=(dx*q.vz-dz*q.vx)/q.det,v=(q.ux*dz-q.uz*dx)/q.det
       const y=q.ay+u*q.uy+v*q.vy
-      if(u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001&&y>=-.2&&y<=.2&&(best===null||y>best))best=y
+      if(u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001&&Math.abs(y)<=VERTICAL&&preferred(y,best))best=y
     }
     return best
   }
@@ -42,7 +65,10 @@ export function createLocalCollision(mesh){
     for(let iz=Math.floor(c/CELL);iz<=Math.floor(d/CELL);iz++){
       for(let ix=Math.floor(a/CELL);ix<=Math.floor(b/CELL);ix++){
         for(const q of cells.get(ix+","+iz)||[]){
-          if(q.maxX>=a&&q.minX<=b&&q.maxZ>=c&&q.minZ<=d&&q.maxY>=low&&q.minY<=high)return false
+          const floor=q.support?low+.25:low
+          if(q.maxX>=a&&q.minX<=b&&q.maxZ>=c&&q.minZ<=d&&q.maxY>=floor&&q.minY<=high&&
+            intersects([[q.ax,q.ay,q.az],[q.ax+q.ux,q.ay+q.uy,q.az+q.uz],[q.ax+q.vx,q.ay+q.vy,q.az+q.vz]],
+              [[0,a,1],[0,b,-1],[1,floor,1],[1,high,-1],[2,c,1],[2,d,-1]]))return false
         }
       }
     }

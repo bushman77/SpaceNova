@@ -68,35 +68,53 @@ export class SurfaceGathering {
     if (!context) {if(this.state) this.clear(); return}
     if (!same(this.state?.context,context)) {
       this.clear()
-      const s = {context, nodes:[], objects:new Map(), enabled:false, busy:false, nearest:null, reach:2, message:"", until:0}
-      this.state = s
-      context.channel.push("surface_resources",{},5000)
-        .receive("ok",reply => {
-          if (this.state !== s || context.interior.disposed || !reply?.enabled || reply.surface_revision !== context.id || !Array.isArray(reply.nodes) || reply.nodes.length > 64) return
-          s.enabled = true
-          s.reach = Number.isFinite(reply.reach) ? Math.min(2,reply.reach) : 2
-          s.nodes = reply.nodes.filter(n => n && typeof n.id === "string" && typeof n.name === "string" &&
-            [n.x,n.y,n.z].every(Number.isFinite) && Number.isInteger(n.quantity) && n.quantity > 0)
-          for (const node of s.nodes) {
-            const object = marker(node)
-            s.objects.set(node.id,object)
-            context.interior.node.add(object)
-          }
-        })
+      this.state = {context, nodes:[], objects:new Map(), enabled:false, busy:false,
+        polling:false, nextPoll:0, nearest:null, reach:2, message:"", until:0}
     }
     const s = this.state
+    if (!s.polling && !s.busy && time >= s.nextPoll) this.poll(s,time)
     s.nearest = interactive && s.enabled ? nearestResource(s.nodes,pose,s.reach) : null
     if (!this.prompt) return
     const message = interactive && s.message && time < s.until ? s.message : ""
     const label = message || (s.nearest ? (s.busy ? "Gathering…" : "[G] Gather "+s.nearest.name+" · "+s.nearest.quantity) :
       interactive && s.enabled && s.nodes.length ? "Find a cyan-marked resource node · G to gather" :
-      interactive && s.enabled ? "Local resource nodes collected or unavailable" : "")
+      interactive && s.enabled ? "Resources regenerating · explore nearby fields" : "")
     if (this.prompt.textContent !== label) this.prompt.textContent = label
     this.prompt.style.display = label ? "block" : "none"
   }
+  poll(s,time) {
+    s.polling=true
+    s.nextPoll=time+3000
+    s.context.channel.push("surface_resources",{},5000)
+      .receive("ok",reply=>{
+        if(this.state!==s)return
+        s.polling=false
+        if(s.busy||s.context.interior.disposed||!reply?.enabled||
+           reply.surface_revision!==s.context.id||!Array.isArray(reply.nodes)||reply.nodes.length>64)return
+        s.enabled=true
+        s.reach=Number.isFinite(reply.reach)?Math.min(2,reply.reach):2
+        const nodes=reply.nodes.filter(n=>n&&typeof n.id==="string"&&typeof n.name==="string"&&
+          [n.x,n.y,n.z].every(Number.isFinite)&&Number.isInteger(n.quantity)&&n.quantity>0&&
+          Number.isSafeInteger(n.generation)&&n.generation>=0)
+        const incoming=new Map(nodes.map(n=>[n.id,n]))
+        for(const [id,object] of s.objects){
+          if(!incoming.has(id)){dispose(object);s.objects.delete(id)}
+        }
+        for(const node of nodes){
+          if(!s.objects.has(node.id)){
+            const object=marker(node)
+            s.objects.set(node.id,object)
+            s.context.interior.node.add(object)
+          }
+        }
+        s.nodes=nodes
+      })
+      .receive("error",()=>{if(this.state===s)s.polling=false})
+      .receive("timeout",()=>{if(this.state===s)s.polling=false})
+  }
   gather() {
     const s = this.state
-    if (!s?.nearest || s.busy || !s.enabled) return false
+    if (!s?.nearest || s.busy || s.polling || !s.enabled) return false
     const node = s.nearest
     s.busy = true
     const finish = message => {
@@ -105,15 +123,16 @@ export class SurfaceGathering {
       s.message = message
       s.until = performance.now()+2500
     }
-    s.context.channel.push("gather_surface_resource",{node_id:node.id},5000)
+    s.context.channel.push("gather_surface_resource",{node_id:node.id,generation:node.generation},5000)
       .receive("ok",reply => {
         if (this.state !== s) return
-        if (reply?.node_id !== node.id) {finish("Unexpected resource reply · retry"); return}
+        if (reply?.node_id !== node.id || reply?.generation !== node.generation) {finish("Unexpected resource reply · retry"); return}
         const object = s.objects.get(node.id)
         if (object) dispose(object)
         s.objects.delete(node.id)
         s.nodes = s.nodes.filter(n => n.id !== node.id)
         s.nearest = null
+        s.nextPoll=0
         finish(reply.already_collected ? "Resource already collected" : "+"+reply.quantity+" "+reply.name+" · Backpack [I]")
         this.onGather?.()
       })

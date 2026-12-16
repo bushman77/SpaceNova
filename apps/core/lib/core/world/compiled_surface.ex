@@ -1,12 +1,12 @@
 defmodule Core.World.CompiledSurface do
   @moduledoc """
-  Explicit development commissioning of a flat exterior test footprint.
+  Explicit development commissioning of a bounded exterior test region.
   No legacy terrain or wall geometry is consulted while commissioned.
   Not a published zone, multi-level solver, or moving-door implementation.
   """
   alias Core.World.{CompiledLocalIndex, EquipmentCollision}
   @key {__MODULE__, :active}
-  @half 60.0
+  @half 256.0
   @radius 0.30
   @height 1.8
 
@@ -75,9 +75,8 @@ defmodule Core.World.CompiledSurface do
   def ground(_, _, _), do: {:error, :unsupported_ground}
 
   @doc """
-  Limited candidate survey using the existing commissioned flat collision index.
-  The index is clipped vertically at 2 m and the floor contact band is not
-  resolved. Taller objects are rejected. Not a full placement certification.
+  Limited candidate survey; placement remains restricted to the original
+  flat settlement profile. Wider walking support does not commission construction.
   """
   def equipment_candidate(revision) do
     case current() do
@@ -86,7 +85,7 @@ defmodule Core.World.CompiledSurface do
          %{
            ground: fn x, z -> ground(candidate, x, z) end,
            clear: fn b, {low, high} ->
-             high <= 2.0 and
+             low >= -0.2 and high <= 2.0 and
                CompiledLocalIndex.clear?(
                  index, b.min_x, b.max_x, b.min_z, b.max_z,
                  min(high, low + 0.22), high
@@ -160,8 +159,7 @@ defmodule Core.World.CompiledSurface do
   end
   defp validate_path(_, _, _, _), do: {:error, :invalid_compiled_step}
 
-  # Conservative swept expanded AABB vs triangle AABBs. False positives
-  # are acceptable in this test mode; do not treat this as exact capsule collision.
+  # Conservative swept body box vs clipped triangles; not exact capsule collision.
   defp clear_box?(index, x, z, nx, nz, low, high) do
     x0 = min(x, nx) - @radius
     x1 = max(x, nx) + @radius

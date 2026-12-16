@@ -46,15 +46,15 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
       pilot: %{x: x, z: z}}
   end
 
-  test "materials are valid and collection is finite, persistent, and per pilot" do
+  test "resource generations regenerate, replay safely and remain per pilot" do
     assert :ok = Catalog.validate(GroundsideMaterials.all())
     pilot = player_account_fixture()
     other = player_account_fixture()
     near = facts(pilot.id, -2.5, 10.0)
     assert {:ok, %{nodes: nodes}} = SurfaceGathering.snapshot(near)
     assert Enum.any?(nodes, &(&1.id == "fibre-1"))
-    assert {:ok, %{quantity: 4, already_collected: false}} = SurfaceGathering.gather(near, "fibre-1")
-    assert {:ok, %{quantity: 4, already_collected: true}} = SurfaceGathering.gather(near, "fibre-1")
+    assert {:ok, %{quantity: 4, already_collected: false}} = SurfaceGathering.gather(near, "fibre-1", 0)
+    assert {:ok, %{quantity: 4, already_collected: true}} = SurfaceGathering.gather(near, "fibre-1", 0)
     assert {:ok, %{entries: [%{item_id: "plant_fibre", quantity: 4}]}} =
       Inventory.personal_snapshot(pilot.id)
     assert {:ok, %{nodes: remaining}} = SurfaceGathering.snapshot(near)
@@ -62,17 +62,25 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{nodes: other_nodes}} = SurfaceGathering.snapshot(facts(other.id, -2.5, 10.0))
     assert Enum.any?(other_nodes, &(&1.id == "fibre-1"))
     assert {:ok, %{entries: []}} = Inventory.personal_snapshot(other.id)
+    later = DateTime.add(DateTime.utc_now(), 61, :second)
+    assert {:ok, %{nodes: respawned}} = SurfaceGathering.snapshot(near, later)
+    node = Enum.find(respawned, &(&1.id == "fibre-1"))
+    assert node.generation > 0
+    assert {:ok, %{already_collected: true}} = SurfaceGathering.gather(near, "fibre-1", 0, later)
+    assert {:ok, %{already_collected: false}} = SurfaceGathering.gather(near, "fibre-1", node.generation, later)
+    assert {:ok, %{entries: [%{item_id: "plant_fibre", quantity: 8}]}} =
+      Inventory.personal_snapshot(pilot.id)
   end
 
   test "distant, unknown, disconnected and disabled requests cannot grant" do
     pilot = player_account_fixture()
     near = facts(pilot.id, -2.5, 10.0)
-    assert {:error, _} = SurfaceGathering.gather(facts(pilot.id, 0.0, 8.0), "fibre-1")
-    assert {:error, _} = SurfaceGathering.gather(near, "invented")
-    assert {:error, _} = SurfaceGathering.gather(%{near | connected: false}, "fibre-1")
-    assert {:error, _} = SurfaceGathering.gather(%{near | surface_revision: "wrong"}, "fibre-1")
+    assert {:error, _} = SurfaceGathering.gather(facts(pilot.id, 0.0, 8.0), "fibre-1", 0)
+    assert {:error, _} = SurfaceGathering.gather(near, "invented", 0)
+    assert {:error, _} = SurfaceGathering.gather(%{near | connected: false}, "fibre-1", 0)
+    assert {:error, _} = SurfaceGathering.gather(%{near | surface_revision: "wrong"}, "fibre-1", 0)
     Application.put_env(:spacenova, :groundside_gathering_enabled, false)
-    assert {:error, _} = SurfaceGathering.gather(near, "fibre-1")
+    assert {:error, _} = SurfaceGathering.gather(near, "fibre-1", 0)
     assert {:ok, %{entries: []}} = Inventory.personal_snapshot(pilot.id)
   end
 
@@ -80,7 +88,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     pilot = player_account_fixture()
     near = facts(pilot.id, -2.5, 10.0)
     assert {:ok, _} = Inventory.provision(pilot.id, "personal", "personal", 10, 10)
-    assert {:error, _} = SurfaceGathering.gather(near, "fibre-1")
+    assert {:error, _} = SurfaceGathering.gather(near, "fibre-1", 0)
     assert {:ok, %{entries: []}} = Inventory.personal_snapshot(pilot.id)
     assert {:ok, %{nodes: nodes}} = SurfaceGathering.snapshot(near)
     assert Enum.any?(nodes, &(&1.id == "fibre-1"))

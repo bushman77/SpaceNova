@@ -67,3 +67,15 @@ test("slow acknowledgment splits backlog and credit waits retry without rollback
   assert.deepEqual(p.view(),before)
   assert.ok(p.packet(1300).path.length>0)
 })
+
+test("exterior support follows verified slopes beyond sixty metres",()=>{
+  const positions=new Float32Array([
+    -120,-12,-120,120,12,-120,-120,-12,120,
+    120,12,120,-120,-12,120,120,12,-120
+  ])
+  const world=createLocalCollision({positions,indices:new Uint32Array([0,1,2,3,4,5]),
+    triangleFlags:new Uint32Array([65536,65536])})
+  assert.equal(world.ground(80,0),8)
+  assert.ok(Math.abs(world.step(80,0,80.15,0)-8.015)<1e-8)
+  assert.equal(world.ground(121,0),null)
+})
