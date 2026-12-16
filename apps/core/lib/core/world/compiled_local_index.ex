@@ -98,7 +98,7 @@ defmodule Core.World.CompiledLocalIndex do
   # layered indoor floors.
   defp preferred?(_y, nil), do: true
   defp preferred?(y, best) when abs(y) <= 0.2 and abs(best) <= 0.2, do: y > best
-  defp preferred?(y, best), do: abs(y) < abs(best)
+  defp preferred?(y, best), do: abs(y) < abs(best) or (abs(y) == abs(best) and y > best)
 
   def clear?(cells, x0, x1, z0, z1, low, high) do
     Enum.all?(floor(z0 / @cell)..floor(z1 / @cell), fn z ->

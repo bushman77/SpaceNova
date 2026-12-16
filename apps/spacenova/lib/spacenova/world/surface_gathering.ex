@@ -42,13 +42,13 @@ defmodule SpaceNova.World.SurfaceGathering do
 
   # Resource sites beyond the terminal. Candidate positions are filtered by
   # actual collision support and local clearance; no fabricated terrain.
-  @outer_nodes for {radius, ring} <- [{35.0, 1}, {75.0, 2}, {125.0, 3}, {200.0, 4}],
+  @outer_nodes (for {radius, ring} <- [{35.0, 1}, {75.0, 2}, {125.0, 3}, {200.0, 4}],
       {item, qty, i} <- [{"plant_fibre", 4, 0}, {"scrap_metal", 3, 1}, {"granite", 2, 2},
         {"polymer_scrap", 2, 3}, {"branch", 2, 4}, {"copper_wire", 2, 5}, {"salvaged_energy_cell", 1, 6}] do
     angle = (i * 2 * :math.pi() / 7) + ring * 0.28
     {"field-#{ring}-#{i}", item, qty, Float.round(:math.cos(angle) * radius, 2),
       Float.round(:math.sin(angle) * radius, 2)}
-  end
+  end)
 
   def crafting_available?(facts), do: authorized?(facts)
 

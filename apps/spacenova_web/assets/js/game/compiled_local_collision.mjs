@@ -4,7 +4,7 @@ const CELL=4,HALF=256,RADIUS=.30,HEIGHT=1.8,VERTICAL=256
 function preferred(y,best){
   if(best===null)return true
   if(Math.abs(y)<=.2&&Math.abs(best)<=.2)return y>best
-  return Math.abs(y)<Math.abs(best)
+  return Math.abs(y)<Math.abs(best)||(Math.abs(y)===Math.abs(best)&&y>best)
 }
 function intersects(points,planes){
   for(const [axis,bound,sign] of planes){

@@ -62,6 +62,9 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{nodes: other_nodes}} = SurfaceGathering.snapshot(facts(other.id, -2.5, 10.0))
     assert Enum.any?(other_nodes, &(&1.id == "fibre-1"))
     assert {:ok, %{entries: []}} = Inventory.personal_snapshot(other.id)
+    last = Inventory.resource_receipts(pilot.id)["fibre-1"]
+    assert {:error, :resource_regenerating} =
+      SurfaceGathering.gather(near, "fibre-1", last.id)
     later = DateTime.add(DateTime.utc_now(), 61, :second)
     assert {:ok, %{nodes: respawned}} = SurfaceGathering.snapshot(near, later)
     node = Enum.find(respawned, &(&1.id == "fibre-1"))
@@ -70,6 +73,21 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{already_collected: false}} = SurfaceGathering.gather(near, "fibre-1", node.generation, later)
     assert {:ok, %{entries: [%{item_id: "plant_fibre", quantity: 8}]}} =
       Inventory.personal_snapshot(pilot.id)
+  end
+
+  test "previously exhausted one-shot nodes become available without deleting receipts" do
+    pilot = player_account_fixture()
+    near = facts(pilot.id, -2.5, 10.0)
+    {:ok, bag} = Inventory.provision(pilot.id, "personal", "personal", 100_000, 100_000)
+    assert {:ok, {:granted, _}} =
+      Inventory.grant(pilot.id, bag.id, "plant_fibre", 4, SurfaceGathering.source_key("fibre-1"))
+    later = DateTime.add(DateTime.utc_now(), 61, :second)
+    assert {:ok, %{nodes: nodes}} = SurfaceGathering.snapshot(near, later)
+    node = Enum.find(nodes, &(&1.id == "fibre-1"))
+    assert node.generation > 0
+    assert {:ok, %{already_collected: false}} =
+      SurfaceGathering.gather(near, "fibre-1", node.generation, later)
+    assert {:ok, %{entries: [%{quantity: 8}]}} = Inventory.personal_snapshot(pilot.id)
   end
 
   test "distant, unknown, disconnected and disabled requests cannot grant" do
