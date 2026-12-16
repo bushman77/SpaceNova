@@ -75,7 +75,7 @@ test("rock fragments appear only on a confirmed new harvest and are cleaned up",
     const gathering=new SurfaceGathering({querySelector:()=>null},()=>{})
     const pose={x:0,y:0,z:0,yaw:0,pitch:-.35}
     const node={id:"granite",name:"Granite",item_id:"granite",shape:"deposit",method:"cut",
-      x:0,y:0,z:-3,target_height:.7,target_radius:.6,generation:0,quantity:2}
+      x:0,y:0,z:-3,target_height:.7,target_radius:.6,collision_radius:.95,generation:0,quantity:2}
     const time=performance.now()
     gathering.sync(context,pose,true,time)
     calls[0].handlers.ok({enabled:true,surface_revision:"zone",nodes:[node],
@@ -83,6 +83,8 @@ test("rock fragments appear only on a confirmed new harvest and are cleaned up",
     const state=gathering.state
     const marker=state.objects.get(node.id)
     assert.ok(marker.userData.mineralMesh)
+    assert.equal(gathering.collidersFor("zone").length,1)
+    assert.deepEqual(gathering.collidersFor("other"),[])
     gathering.sync(context,pose,true,time+10)
     gathering.press("mouse-left")
     gathering.sync(context,pose,true,time+20)
@@ -91,6 +93,7 @@ test("rock fragments appear only on a confirmed new harvest and are cleaned up",
     const cut=calls.find(c=>c.event==="cut_surface_resource")
     cut.handlers.ok({node_id:node.id,generation:0,complete:true,name:"Granite",quantity:2,already_collected})
     assert.equal(state.objects.has(node.id),false)
+    assert.deepEqual(gathering.collidersFor("zone"),[])
     assert.equal(marker.parent,null)
     assert.equal(state.bursts.length,already_collected?0:1)
     const burst=state.bursts[0]
@@ -100,4 +103,31 @@ test("rock fragments appear only on a confirmed new harvest and are cleaned up",
     gathering.clear()
     assert.equal(interior.node.children.length,0)
   }
+})
+
+test("colliders follow fresh generations and disabled snapshots without rebuilding the player",()=>{
+  let reply
+  const channel={state:"joined",push(){
+    return {receive(kind,fn){if(kind==="ok")reply=fn;return this}}
+  }}
+  const context={id:"zone",channel,interior:{node:new THREE.Group()}}
+  const gathering=new SurfaceGathering({querySelector:()=>null},null)
+  const pose={x:0,y:0,z:0,yaw:0,pitch:0}
+  const rock={id:"rock",name:"Granite",item_id:"granite",shape:"deposit",method:"cut",
+    x:5,y:0,z:0,generation:0,quantity:2,collision_radius:.95}
+  const snapshot=nodes=>({enabled:true,surface_revision:"zone",nodes})
+  gathering.sync(context,pose,true,0)
+  reply(snapshot([rock]))
+  assert.deepEqual(gathering.collidersFor("zone").map(n=>n.generation),[0])
+  gathering.sync(context,pose,true,3100)
+  reply(snapshot([]))
+  assert.deepEqual(gathering.collidersFor("zone"),[])
+  gathering.sync(context,pose,true,6200)
+  reply(snapshot([{...rock,generation:1}]))
+  assert.deepEqual(gathering.collidersFor("zone").map(n=>n.generation),[1])
+  gathering.sync(context,pose,true,9300)
+  reply({enabled:false,nodes:[]})
+  assert.deepEqual(gathering.collidersFor("zone"),[])
+  assert.equal(context.interior.node.children.length,0)
+  gathering.clear()
 })

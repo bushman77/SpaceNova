@@ -2473,6 +2473,7 @@ class SpaceClient {
     }
     const player=this.compiledPlayer
     if(player.failed)return
+    player.resourceColliders=this.surfaceGathering?.collidersFor(id)||[]
     player.axes=this.compiledAxes||{forward:0,strafe:0,turn:0}
     player.frame(dt,this.stationWalking?.active()===true)
     const packet=player.packet(time)

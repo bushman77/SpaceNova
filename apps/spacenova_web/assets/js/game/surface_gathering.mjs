@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import {aimedMineral,depositHit,sameDeposit,CutterTrigger,miningTransition,cutterBeamEnd} from "./surface_cutter.mjs"
 import {createCutterView,updateCutterView} from "./surface_cutter_view.mjs"
+import {resourceColliders} from "./resource_collision.mjs"
 import {createMiningArt,createMineralMesh,mineralImpact,createMiningBeam,updateMiningBeam,
   createMineralBreakup,updateMineralBreakup} from "./surface_mining_visuals.mjs"
 
@@ -104,6 +105,10 @@ export class SurfaceGathering {
     if(held)this.press("gamepad")
     else this.release("gamepad")
   }
+  collidersFor(revision) {
+    const s=this.state
+    return s?.context.id===revision&&s.enabled?s.colliders:[]
+  }
   clear() {
     this.release()
     if (this.state) {
@@ -119,7 +124,7 @@ export class SurfaceGathering {
     if (!context) {if(this.state) this.clear(); return}
     if (!same(this.state?.context,context)) {
       this.clear()
-      this.state = {context, nodes:[], objects:new Map(), enabled:false, busy:false,
+      this.state = {context, nodes:[], colliders:[], objects:new Map(), enabled:false, busy:false,
         polling:false, nextPoll:0, nearest:null, reach:2, cutReach:4, power:null,
         rechargeAvailable:false, cut:null, cutterView:null, effect:null, art:null, bursts:[], nextCutAt:0, message:"", until:0}
     }
@@ -192,8 +197,18 @@ export class SurfaceGathering {
       .receive("ok",reply=>{
         if(this.state!==s)return
         s.polling=false
-        if(s.busy||s.cut||s.context.interior.disposed||!reply?.enabled||
-           reply.surface_revision!==s.context.id||!Array.isArray(reply.nodes)||reply.nodes.length>64)return
+        if(s.context.interior.disposed)return
+        if(reply?.enabled===false){
+          this.release()
+          for(const object of s.objects.values())dispose(object)
+          s.objects.clear();s.nodes=[];s.colliders=[];s.enabled=false;s.power=null;s.nearest=null
+          return
+        }
+        // The map installs its collider snapshot before returning this
+        // reply, even if a gather/cut started while the poll was in flight.
+        // Apply it before the next predicted movement frame.
+        if(!reply?.enabled||reply.surface_revision!==s.context.id||
+           !Array.isArray(reply.nodes)||reply.nodes.length>64)return
         s.enabled=true
         s.reach=Number.isFinite(reply.reach)?Math.min(2,reply.reach):2
         s.cutReach=Number.isFinite(reply.cut_reach)?Math.min(4,reply.cut_reach):4
@@ -215,6 +230,7 @@ export class SurfaceGathering {
           }
         }
         s.nodes=nodes
+        s.colliders=resourceColliders(nodes)
       })
       .receive("error",()=>{if(this.state===s)s.polling=false})
       .receive("timeout",()=>{if(this.state===s)s.polling=false})
@@ -291,6 +307,7 @@ export class SurfaceGathering {
             }
             s.objects.delete(node.id)
             s.nodes=s.nodes.filter(n=>!sameDeposit(n,node))
+            s.colliders=resourceColliders(s.nodes)
           }
           s.nearest=null
           s.nextPoll=0
@@ -356,6 +373,7 @@ export class SurfaceGathering {
         if (object) dispose(object)
         s.objects.delete(node.id)
         s.nodes = s.nodes.filter(n => n.id !== node.id)
+        s.colliders=resourceColliders(s.nodes)
         s.nearest = null
         s.nextPoll=0
         finish(reply.already_collected ? "Resource already collected" : "+"+reply.quantity+" "+reply.name+" · Backpack [I]")

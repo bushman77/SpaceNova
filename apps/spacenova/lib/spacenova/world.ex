@@ -660,9 +660,15 @@ defmodule SpaceNova.World do
   @doc "Read local-playtest resource nodes from the authenticated surface."
   def surface_resources(session_id) do
     if SpaceNova.World.SurfaceGathering.enabled?() do
-      Simulation.surface_equipment_preview(session_id, &SpaceNova.World.SurfaceGathering.snapshot/1)
+      Simulation.surface_equipment_preview(session_id, &SpaceNova.World.SurfaceGathering.snapshot/1,
+        resource_action: :snapshot)
     else
-      {:ok, %{enabled: false, nodes: []}}
+      disabled = %{enabled: false, nodes: []}
+      # Clear a previously issued collider snapshot if the development toggle
+      # is switched off; preserve the disabled response outside the surface.
+      _ = Simulation.surface_equipment_preview(session_id, fn _ -> {:ok, disabled} end,
+        resource_action: :snapshot)
+      {:ok, disabled}
     end
   end
 
@@ -686,7 +692,7 @@ defmodule SpaceNova.World do
     Simulation.surface_equipment_preview(session_id, fn facts ->
       SpaceNova.World.SurfaceGathering.cut_tick(facts, node_id, generation, progress,
         System.monotonic_time(:millisecond), slot)
-    end)
+    end, resource_action: :cut)
   end
   def cut_surface_resource(_, _, _), do: {:error, :invalid_resource}
 

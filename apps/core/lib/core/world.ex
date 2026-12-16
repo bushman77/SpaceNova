@@ -148,12 +148,12 @@ defmodule Core.World do
     end
   end
 
-  @doc "Read-only surface survey serialized against authoritative movement."
+  @doc "Surface survey or trusted resource-collision lifecycle action serialized against movement."
   def surface_equipment_preview(session_id, callback, opts \\ []) when is_function(callback, 1) do
     with {:ok, session} <- fetch_session(Keyword.get(opts, :sessions, SessionManager), session_id) do
       MapServer.surface_equipment_preview(
         Keyword.get(opts, :registry, Core.World.Registry),
-        session.map_id, session.id, session.entity_id, callback
+        session.map_id, session.id, session.entity_id, callback, Keyword.get(opts, :resource_action, :preview)
       )
     end
   end

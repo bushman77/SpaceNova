@@ -17,6 +17,7 @@ defmodule SpaceNova.World.SurfaceGathering do
   @eye_height 1.7
   @target_height 0.70
   @target_radius 0.60
+  @deposit_collision_radius 0.95
   @cut_gap_ms 1500
   @cooldown_seconds 60
   # Keep the entire developed settlement free of loose resource nodes.
@@ -136,7 +137,8 @@ defmodule SpaceNova.World.SurfaceGathering do
     do: %{method: "hand", shape: "loose_stone", label: "Loose granite"}
   def resource_profile(_id, item, name) when item in ["granite", "iron_ore"],
     do: %{method: "cut", shape: "deposit", label: name <> " deposit",
-      target_height: @target_height, target_radius: @target_radius}
+      target_height: @target_height, target_radius: @target_radius,
+      collision_radius: @deposit_collision_radius}
   def resource_profile(_id, _item, name), do: %{method: "hand", shape: "loose", label: name}
 
   defp hand_method(%{method: "hand"}), do: :ok

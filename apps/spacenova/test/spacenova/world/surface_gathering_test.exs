@@ -201,7 +201,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     loose = "hab-v1-loose_granite-2_1"
     assert {:ok,%{nodes: nodes}} = SurfaceGathering.snapshot(near)
     assert %{method: "hand",shape: "loose_stone",quantity: 1} = Enum.find(nodes,&(&1.id==loose))
-    assert %{method: "cut",shape: "deposit",target_radius: 0.60} =
+    assert %{method: "cut",shape: "deposit",target_radius: 0.60,collision_radius: 0.95} =
       SurfaceGathering.resource_profile("hab-v1-granite-1_0","granite","Granite")
     assert {:error,_} = SurfaceGathering.cut_tick(near,loose,0,nil,0)
     assert {:ok,%{quantity: 1}} = SurfaceGathering.gather(near,loose,0)

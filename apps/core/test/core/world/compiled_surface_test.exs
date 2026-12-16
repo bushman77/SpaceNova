@@ -151,4 +151,44 @@ defmodule Core.World.CompiledSurfaceTest do
     assert {:error, :compiled_collision_blocked} =
       CompiledSurface.accept_path(%{pose | x: 1.6}, %{input | "path" => [[1.75, 8.0]]}, 1100)
   end
+
+  test "server-issued per-pilot deposit snapshots block paths until the exact generation is cut" do
+    alias Core.World.{Entity, MapServer}
+    assert :ok = CompiledSurface.commission(candidate())
+    revision = CompiledSurface.id()
+    pose = %{room_id: "earth_surface", x: 0.0, z: 8.0, yaw: 0.0, pitch: 0.0}
+    ship = fn id, session ->
+      struct(Entity, id: id, player_id: id, session_id: session, status: :alive,
+        docked: true, docked_station_id: "sol:base:earth")
+    end
+    state = %{docked_ships: %{1 => ship.(1, 11), 2 => ship.(2, 22)},
+      station_avatars: %{1 => pose, 2 => pose}, station_inputs: %{}, surface_resource_colliders: %{}}
+    rock = %{id: "rock", generation: 3, shape: "deposit", method: "cut",
+      x: 1.4, z: 8.0, collision_radius: 0.95}
+    snapshot = fn _ -> {:ok, %{enabled: true, surface_revision: revision, nodes: [rock]}} end
+
+    assert {:reply, {:ok, _}, state} =
+      MapServer.handle_call({:surface_equipment_preview, 11, 1, snapshot, :snapshot}, nil, state)
+    assert {:reply, {:ok, _}, state} =
+      MapServer.handle_call({:surface_equipment_preview, 22, 2, snapshot, :snapshot}, nil, state)
+    packet = %{"mode" => "compiled_pose_v1", "zone" => revision, "seq" => 1,
+      "path" => [[0.18, 8.0]], "yaw" => 0.0, "pitch" => 0.0}
+    assert {:reply, {:ok, %{accepted: false, reason: :compiled_collision_blocked}}, ^state} =
+      MapServer.handle_call({:station_walk, 11, 1, packet}, nil, state)
+
+    complete = fn generation -> fn _ ->
+      {:ok, {%{complete: true, node_id: rock.id, generation: generation}, nil}}
+    end end
+    assert {:reply, {:ok, _}, state} =
+      MapServer.handle_call({:surface_equipment_preview, 11, 1, complete.(2), :cut}, nil, state)
+    assert {:reply, {:ok, %{accepted: false}}, ^state} =
+      MapServer.handle_call({:station_walk, 11, 1, packet}, nil, state)
+    assert {:reply, {:ok, _}, state} =
+      MapServer.handle_call({:surface_equipment_preview, 11, 1, complete.(3), :cut}, nil, state)
+    assert {:reply, {:ok, %{accepted: true}}, state} =
+      MapServer.handle_call({:station_walk, 11, 1, packet}, nil, state)
+    assert {:reply, {:ok, %{accepted: false, reason: :compiled_collision_blocked}}, ^state} =
+      MapServer.handle_call({:station_walk, 22, 2, packet}, nil, state)
+  end
+
 end

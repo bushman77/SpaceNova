@@ -22,6 +22,7 @@ defmodule Core.World.MapServer do
   alias Core.World.GreenStarbaseSafety
   alias Core.World.GreenStarbaseDocking
   alias Core.World.ForwardBaseDocking
+  alias Core.World.ResourceCollision
   alias Core.World.StationInterior
   alias Core.World.StationAttendants
   alias Core.Universe.{FreeFlightRegion, GreenStarbase, OrbitalEntry, Stations}
@@ -100,8 +101,8 @@ defmodule Core.World.MapServer do
   def station_walk(registry, map_id, session_id, entity_id, input),
     do: call_map(registry, map_id, {:station_walk, session_id, entity_id, input})
 
-  def surface_equipment_preview(registry, map_id, session_id, entity_id, callback),
-    do: call_map(registry, map_id, {:surface_equipment_preview, session_id, entity_id, callback})
+  def surface_equipment_preview(registry, map_id, session_id, entity_id, callback, action \\ :preview),
+    do: call_map(registry, map_id, {:surface_equipment_preview, session_id, entity_id, callback, action})
 
   def station_look(registry, map_id, session_id, entity_id, input),
     do: call_map(registry, map_id, {:station_look, session_id, entity_id, input})
@@ -369,6 +370,7 @@ defmodule Core.World.MapServer do
       docked_ships: %{},
       docking_holds: %{},
       station_avatars: %{},
+      surface_resource_colliders: %{},
       station_inputs: %{},
       ai3d_doors: %{},
       # An Atlas session begins peacefully. Definitions remain dormant.
@@ -503,6 +505,7 @@ defmodule Core.World.MapServer do
       updated = %{
         state
         | station_avatars: Map.put(state.station_avatars, entity_id, destination),
+          surface_resource_colliders: Map.delete(state.surface_resource_colliders, entity_id),
           station_inputs: Map.delete(state.station_inputs, entity_id)
       }
 
@@ -586,7 +589,14 @@ defmodule Core.World.MapServer do
          %{room_id: "earth_surface"} = pose <- Map.get(state.station_avatars, entity_id),
          true <- Core.World.CompiledSurface.active?() and
                  Core.World.EarthArrival.surface?(ship.docked_station_id, pose) do
-      case Core.World.CompiledSurface.accept_path(pose, input, System.monotonic_time(:millisecond)) do
+      colliders =
+        case Map.get(state.surface_resource_colliders, entity_id) do
+          %{session_id: ^session_id, revision: revision, colliders: colliders} ->
+            if revision == Core.World.CompiledSurface.id(), do: colliders, else: []
+          _ -> []
+        end
+
+      case Core.World.CompiledSurface.accept_path(pose, input, System.monotonic_time(:millisecond), colliders) do
         {:ok, next} ->
           updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, next),
                              station_inputs: Map.delete(state.station_inputs, entity_id)}
@@ -612,7 +622,7 @@ defmodule Core.World.MapServer do
     end
   end
 
-  def handle_call({:surface_equipment_preview, session_id, entity_id, callback}, _from, state) do
+  def handle_call({:surface_equipment_preview, session_id, entity_id, callback, action}, _from, state) do
     result =
       with {:ok, %{status: :alive} = ship} <- parked_station_ship(state, session_id, entity_id),
            %{room_id: "earth_surface", x: x, z: z} = pose <- Map.get(state.station_avatars, entity_id),
@@ -634,7 +644,8 @@ defmodule Core.World.MapServer do
       else
         _ -> {:error, :compiled_surface_unavailable}
       end
-    {:reply, result, state}
+    updated = update_resource_collision(state, entity_id, session_id, action, result)
+    {:reply, result, updated}
   end
 
   def handle_call({:station_look, session_id, entity_id, input}, _from, state) do
@@ -766,7 +777,8 @@ defmodule Core.World.MapServer do
              Core.World.EarthArrival.location(ship.docked_station_id, pose)
            ) do
       pose = Core.World.EarthArrival.recover(pose)
-      updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, pose)}
+      updated = %{state | station_avatars: Map.put(state.station_avatars, entity_id, pose),
+        surface_resource_colliders: Map.delete(state.surface_resource_colliders, entity_id)}
       {:reply, :ok, updated}
     else
       false -> {:reply, {:error, :invalid_station_position}, state}
@@ -790,7 +802,8 @@ defmodule Core.World.MapServer do
         | entities: Map.delete(state.entities, ship.id),
           docked_ships: Map.put(state.docked_ships, ship.id, parked),
           docking_holds: Map.delete(state.docking_holds, ship.id),
-          station_avatars: Map.put(state.station_avatars, ship.id, StationInterior.initial())
+          station_avatars: Map.put(state.station_avatars, ship.id, StationInterior.initial()),
+          surface_resource_colliders: Map.delete(state.surface_resource_colliders, ship.id)
       }
 
       broadcast(updated, :entity_left, public_entity(ship))
@@ -827,6 +840,7 @@ defmodule Core.World.MapServer do
             | docked_ships: Map.delete(state.docked_ships, entity_id),
               docking_holds: Map.delete(state.docking_holds, entity_id),
               station_avatars: Map.delete(state.station_avatars, entity_id),
+              surface_resource_colliders: Map.delete(state.surface_resource_colliders, entity_id),
               station_inputs: Map.delete(state.station_inputs, entity_id),
               entities: Map.put(state.entities, entity_id, ship)
           }
@@ -1220,6 +1234,7 @@ defmodule Core.World.MapServer do
             docked_ships: Map.delete(state.docked_ships, entity.id),
             docking_holds: Map.delete(state.docking_holds, entity.id),
             station_avatars: Map.delete(state.station_avatars, entity.id),
+            surface_resource_colliders: Map.delete(state.surface_resource_colliders, entity.id),
             station_inputs: Map.delete(state.station_inputs, entity.id),
             departures: Map.delete(state.departures, session_id),
             npcs: npcs
@@ -2006,6 +2021,32 @@ defmodule Core.World.MapServer do
     end
   end
 
+  # The trusted callback returns the exact available nodes sent to this
+  # pilot. Update the map-owned collider set in the same serialized call;
+  # movement never queries inventory, accepts client colliders, or blocks
+  # other pilots on this pilot's depleted resources.
+  defp update_resource_collision(state, id, session_id, :snapshot,
+         {:ok, %{enabled: true, surface_revision: revision, nodes: nodes}}) do
+    snapshot = %{session_id: session_id, revision: revision,
+      colliders: ResourceCollision.from_nodes(nodes)}
+    %{state | surface_resource_colliders: Map.put(state.surface_resource_colliders, id, snapshot)}
+  end
+
+  defp update_resource_collision(state, id, _session_id, :snapshot, {:ok, %{enabled: false}}),
+    do: %{state | surface_resource_colliders: Map.delete(state.surface_resource_colliders, id)}
+
+  defp update_resource_collision(state, id, session_id, :cut,
+         {:ok, {%{complete: true, node_id: node_id, generation: generation}, _}}) do
+    case Map.get(state.surface_resource_colliders, id) do
+      %{session_id: ^session_id, colliders: colliders} = snapshot ->
+        updated = %{snapshot | colliders: ResourceCollision.remove(colliders, node_id, generation)}
+        %{state | surface_resource_colliders: Map.put(state.surface_resource_colliders, id, updated)}
+      _ -> state
+    end
+  end
+
+  defp update_resource_collision(state, _id, _session_id, _action, _result), do: state
+
   defp with_ground_elevation(%{room_id: "earth_surface"} = pose),
     do:
       pose
@@ -2062,7 +2103,8 @@ defmodule Core.World.MapServer do
       | entities: Map.delete(state.entities, ship.id),
         docked_ships: Map.put(state.docked_ships, ship.id, parked),
         docking_holds: Map.delete(state.docking_holds, ship.id),
-        station_avatars: Map.put(state.station_avatars, ship.id, StationInterior.initial())
+        station_avatars: Map.put(state.station_avatars, ship.id, StationInterior.initial()),
+        surface_resource_colliders: Map.delete(state.surface_resource_colliders, ship.id)
     }
 
     broadcast(updated, :entity_left, public_entity(ship))

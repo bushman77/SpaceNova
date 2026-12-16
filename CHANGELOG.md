@@ -1,3 +1,9 @@
+## 2026-12-16 — Solid mineral deposits
+
+- Each server-issued, currently available large granite or iron-ore deposit now includes a 0.95 m horizontal collider radius. The client and MapServer use the same swept circle plus 0.30 m pilot body radius; walking and path compression cannot cross a spawned deposit, while clear tangential movement and escape from an overlapping respawn remain possible. Loose granite and other hand pickups remain passable.
+- MapServer installs per-session, revision-scoped collider snapshots in the same serialized trusted callback that returns visible nodes, and removes only the matching generation after a successful cut. Snapshot refresh reinstates ready generations; transfer, restore, launch and disconnect clear the old set. This models the currently spawned/issued per-pilot nodes, not static collision for unissued habitat candidates. No per-movement inventory queries, no client-supplied colliders, no persisted collider rows, no change to resources, prices, cutting reach, power or terrain collision. Fixed circular envelopes approximate the irregular visual rock; no climbing or exact mesh collision.
+- 59 focused Node tests (including the real Three.js r187 scene tests) and client syntax checks passed. Added ExUnit swept-circle and MapServer per-pilot snapshot/cut lifecycle regressions, with no Mix/Elixir runtime here to execute them or mix precommit. Native playtest and full server suite remain pending. No migration or recompilation of the zone archives.
+
 ## 2026-12-16 — Groundside mining visual detail
 
 - Replace faceted placeholder deposits with deterministic irregular, weathered rock geometry, distinct granite and oxidized iron-ore vertex coloration, and shared tiled albedo and bump maps. Buried bases retain the existing authored ground anchors. All textures are original, generated locally, and disposed with the loaded surface; no assets or external network dependency.

@@ -4,7 +4,7 @@ defmodule Core.World.CompiledSurface do
   No legacy terrain or wall geometry is consulted while commissioned.
   Not a published zone, multi-level solver, or moving-door implementation.
   """
-  alias Core.World.{CompiledLocalIndex, EquipmentCollision}
+  alias Core.World.{CompiledLocalIndex, EquipmentCollision, ResourceCollision}
   @key {__MODULE__, :active}
   @half 8_000.0
   @radius 0.30
@@ -123,8 +123,10 @@ defmodule Core.World.CompiledSurface do
 
 
   @doc "Validate a client-calculated path using server-clock movement credit."
+  def accept_path(pose, input, now, colliders \\ [])
+
   def accept_path(pose, %{"zone" => zone, "seq" => seq, "path" => path,
-                          "yaw" => yaw, "pitch" => pitch}, now)
+                          "yaw" => yaw, "pitch" => pitch}, now, colliders)
       when is_integer(seq) and seq > 0 and seq <= 9_007_199_254_740_991 and
              is_list(path) and length(path) <= 48 and is_number(yaw) and
              is_number(pitch) and abs(yaw) <= 3.142 and abs(pitch) <= 1.554 and
@@ -135,7 +137,7 @@ defmodule Core.World.CompiledSurface do
                         max(0, now - previous) * 0.0037)
 
     with true <- active?() and zone == id() and seq > last,
-         {:ok, x, z, remaining} <- validate_path(path, pose.x, pose.z, credit) do
+         {:ok, x, z, remaining} <- validate_path(path, pose.x, pose.z, credit, colliders) do
       {:ok, Map.merge(pose, %{x: x, z: z, yaw: yaw, pitch: pitch,
                             compiled_seq: seq, compiled_at_ms: now,
                             compiled_credit: remaining})}
@@ -145,20 +147,20 @@ defmodule Core.World.CompiledSurface do
     end
   end
 
-  def accept_path(_, _, _), do: {:error, :invalid_compiled_path}
+  def accept_path(_, _, _, _), do: {:error, :invalid_compiled_path}
 
-  defp validate_path([], x, z, credit), do: {:ok, x, z, credit}
-  defp validate_path([[nx, nz] | rest], x, z, credit)
+  defp validate_path([], x, z, credit, _colliders), do: {:ok, x, z, credit}
+  defp validate_path([[nx, nz] | rest], x, z, credit, colliders)
        when is_number(nx) and is_number(nz) and abs(nx) <= @half and abs(nz) <= @half do
     distance = :math.sqrt((nx - x) * (nx - x) + (nz - z) * (nz - z))
     cond do
       distance > 0.181 -> {:error, :compiled_step_too_long}
       distance > credit + 1.0e-8 -> {:error, :compiled_credit_wait}
-      not clear_step?(x, z, nx, nz) -> {:error, :compiled_collision_blocked}
-      true -> validate_path(rest, nx, nz, max(0.0, credit - distance))
+      not clear_step?(x, z, nx, nz) or not ResourceCollision.clear?(colliders, x, z, nx, nz) -> {:error, :compiled_collision_blocked}
+      true -> validate_path(rest, nx, nz, max(0.0, credit - distance), colliders)
     end
   end
-  defp validate_path(_, _, _, _), do: {:error, :invalid_compiled_step}
+  defp validate_path(_, _, _, _, _), do: {:error, :invalid_compiled_step}
 
   # Conservative swept body box vs clipped triangles; not exact capsule collision.
   defp clear_box?(index, x, z, nx, nz, low, high) do

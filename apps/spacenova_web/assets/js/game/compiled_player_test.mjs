@@ -100,3 +100,20 @@ test("fine and coarse collision agree at the former movement boundary",()=>{
   assert.ok(Math.abs(world.step(255.95,0,256.1,0)-1.61)<1e-8)
   assert.ok(Math.abs(world.step(256.25,0,256.4,0)-1.64)<1e-8)
 })
+
+test("predicted movement stops at a mineral deposit and immediately walks through once harvested",()=>{
+  const p=new CompiledPlayer(start,fixture(),"eqg:fixture")
+  p.resourceColliders=[{id:"granite",generation:0,x:0,z:-2,radius:.95}]
+  p.axes={forward:1,strafe:0,turn:0}
+  for(let i=0;i<60;i++)p.frame(1/60,true)
+  assert.ok(p.pose.z>=-.75-1e-9&&p.pose.z<-.55)
+  const blocked=p.pose.z
+  p.axes={forward:1,strafe:-1,turn:0}
+  for(let i=0;i<8;i++)p.frame(1/60,true)
+  assert.ok(p.pose.x<-.1)
+  assert.ok(p.pose.z<=blocked+1e-9)
+  p.resourceColliders=[]
+  p.axes={forward:1,strafe:0,turn:0}
+  for(let i=0;i<60;i++)p.frame(1/60,true)
+  assert.ok(p.pose.z<-2)
+})
