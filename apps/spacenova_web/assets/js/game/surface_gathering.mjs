@@ -103,6 +103,19 @@ export class SurfaceGathering {
     this.onGather = onGather
     this.prompt = root.querySelector("#surface-gather-prompt")
     this.state = null
+    this.activeSlot = "primary"
+  }
+  selectSlot(slot) {
+    if(!["primary","secondary"].includes(slot))return false
+    if(this.activeSlot!==slot){
+      this.release()
+      this.activeSlot=slot
+      if(this.state){this.state.message="";this.state.nextPoll=0}
+    }
+    return true
+  }
+  refreshEquipment(){
+    if(this.state){this.state.power=null;this.state.nextPoll=0}
   }
   clear() {
     if (this.state) {
@@ -134,16 +147,21 @@ export class SurfaceGathering {
     }
     if (!this.prompt) return
     const message = interactive && s.message && time < s.until ? s.message : ""
+    const active=s.power?.slots?.[this.activeSlot]
+    const slotLabel=this.activeSlot==="primary"?"Primary":"Secondary"
+    const held=s.enabled ? " · ["+(this.activeSlot==="primary"?"1":"2")+"] "+slotLabel+
+      ": "+(active?.name||"Empty")+" · Switch 1/2" : ""
     const power = s.power?.charge_j == null ? "" : " · Pack "+Math.floor(100*s.power.charge_j/s.power.capacity_j)+"%"
     const recharge = s.rechargeAvailable && s.power?.charge_j != null &&
       s.power.charge_j < s.power.capacity_j ? " · [R] Recharge pack" : ""
     const label = !interactive ? "" : s.cut ? "Cutting "+s.cut.node.name+" · "+Math.floor(100*s.cut.progress)+"%"+power :
       message || ((s.nearest ? (s.busy ? "Gathering…" :
         s.nearest.method==="cut" ? "[Hold G] Cut "+s.nearest.name+" · "+s.nearest.quantity+
-          (s.power?.ready ? "" : " · "+String(s.power?.reason||"cutter required").replaceAll("_"," ")) :
+          (active?.ready ? "" : " · "+(active?.reason==="cutter_required"?"Equip cutter in "+slotLabel:
+          String(active?.reason||"cutter required").replaceAll("_"," "))) :
         "[G] Gather "+s.nearest.name+" · "+s.nearest.quantity) :
       s.enabled && s.nodes.length ? "Aim at a mineral deposit or approach a hand-gathered resource" :
-      s.enabled ? "No available resources nearby · explore suitable terrain" : "")+power+recharge)
+      s.enabled ? "No available resources nearby · explore suitable terrain" : "")+power+recharge+held)
     if (this.prompt.textContent !== label) this.prompt.textContent = label
     this.prompt.style.display = label ? "block" : "none"
   }
@@ -184,15 +202,18 @@ export class SurfaceGathering {
     const s=this.state
     if(!s?.nearest || s.busy || s.cut || !s.enabled)return false
     if(s.nearest.method!=="cut")return this.gather()
-    if(!s.power?.ready){
-      this.message(s,String(s.power?.reason||"cutter required").replaceAll("_"," "))
+    const selected=s.power?.slots?.[this.activeSlot]
+    if(!selected?.ready){
+      this.message(s,selected?.reason==="cutter_required"?
+        "Equip cutter in "+(this.activeSlot==="primary"?"Primary":"Secondary"):
+        String(selected?.reason||"cutter required").replaceAll("_"," "))
       s.nextPoll=0
       return true
     }
     s.message=""
     const effect=cutterEffect()
     s.context.interior.node.add(effect.group)
-    s.cut={node:s.nearest,effect,progress:0,nextTick:0,pending:false}
+    s.cut={node:s.nearest,slot:this.activeSlot,effect,progress:0,nextTick:0,pending:false}
     return true
   }
   release() {
@@ -212,7 +233,7 @@ export class SurfaceGathering {
     const cut=s.cut,node=cut.node
     cut.pending=true
     cut.nextTick=time+500
-    s.context.channel.push("cut_surface_resource",{node_id:node.id,generation:node.generation},5000)
+    s.context.channel.push("cut_surface_resource",{node_id:node.id,generation:node.generation,slot:cut.slot},5000)
       .receive("ok",reply=>{
         if(this.state!==s)return
         if(reply?.node_id!==node.id||reply?.generation!==node.generation){

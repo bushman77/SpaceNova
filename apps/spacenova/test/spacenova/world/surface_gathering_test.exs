@@ -141,25 +141,36 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:error, :cutter_required} = SurfaceGathering.gather(facts(pilot.id,90.0,17.0),node,0)
     assert {:error, :cutter_required} = SurfaceGathering.cut_tick(near,node,0,nil,0)
     {:ok, bag} = Inventory.provision(pilot.id,"personal","personal",100_000,100_000)
-    assert {:ok,{:granted,_}} = Inventory.grant(pilot.id,bag.id,"basic_cutter",1,"test-cutter")
+    assert {:ok,{:granted,cutter}} = Inventory.grant(pilot.id,bag.id,"basic_cutter",1,"test-cutter")
+    assert {:error, :cutter_required} = SurfaceGathering.cut_tick(near,node,0,nil,0)
+    assert {:ok,_} = SurfaceGathering.change_slot(near,cutter,"equip","primary")
     assert {:error, :power_pack_required} = SurfaceGathering.cut_tick(near,node,0,nil,0)
     assert {:ok,{:granted,pack}} = Inventory.grant(pilot.id,bag.id,"basic_power_pack",1,"test-pack")
     assert {:error, :power_pack_required} = SurfaceGathering.cut_tick(near,node,0,nil,0)
     assert {:ok,_} = Inventory.equip(pilot.id,bag.id,pack)
     assert {:error,_} = SurfaceGathering.cut_tick(%{near | pilot: %{near.pilot | yaw: 3.14}},node,0,nil,0)
     assert {:error,_} = SurfaceGathering.cut_tick(facts(pilot.id,90.0,25.0),node,0,nil,0)
-    assert {:ok,{%{complete: false,progress: 0.0},progress}} = SurfaceGathering.cut_tick(near,node,0,nil,0)
-    assert {:ok,{%{complete: false,progress: 0.0},reset}} = SurfaceGathering.cut_tick(near,node,0,progress,3000)
-    assert {:ok,{%{complete: false},p1}} = SurfaceGathering.cut_tick(near,node,0,reset,4000)
-    assert {:ok,{%{complete: false},p2}} = SurfaceGathering.cut_tick(near,node,0,p1,5000)
+    assert {:error,:cutter_required} = SurfaceGathering.cut_tick(near,node,0,nil,0,"secondary")
+    assert {:ok,{%{complete: false,progress: initial},progress}} = SurfaceGathering.cut_tick(near,node,0,nil,0)
+    assert initial == 0.0
+    assert {:ok,%{entry_id: ^cutter}} = SurfaceGathering.change_slot(near,cutter,"equip","secondary")
+    assert {:ok,%{entries: stored}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(stored,&(&1.id==cutter)).slot == "secondary"
+    assert {:error,:cutter_required} = SurfaceGathering.cut_tick(near,node,0,progress,500)
+    assert {:ok,{%{complete: false,progress: switched},switch}} = SurfaceGathering.cut_tick(near,node,0,progress,500,"secondary")
+    assert switched == 0.0
+    assert {:ok,{%{complete: false,progress: restarted},reset}} = SurfaceGathering.cut_tick(near,node,0,switch,3000,"secondary")
+    assert restarted == 0.0
+    assert {:ok,{%{complete: false},p1}} = SurfaceGathering.cut_tick(near,node,0,reset,4000,"secondary")
+    assert {:ok,{%{complete: false},p2}} = SurfaceGathering.cut_tick(near,node,0,p1,5000,"secondary")
     assert {:ok,{%{complete: true,already_collected: false},nil}} =
-      SurfaceGathering.cut_tick(near,node,0,p2,6000)
+      SurfaceGathering.cut_tick(near,node,0,p2,6000,"secondary")
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == 54_000
     assert Enum.find(entries,&(&1.item_id=="granite")).quantity == 2
-    assert {:error,_} = SurfaceGathering.cut_tick(near,node,0,nil,7000)
+    assert {:error,_} = SurfaceGathering.cut_tick(near,node,0,nil,7000,"secondary")
     assert {:ok,{:already_granted,_}} = Inventory.mine_renewable(pilot.id,
-      %{id: node,item_id: "granite",quantity: 2},0,pack,DateTime.utc_now(),300)
+      %{id: node,item_id: "granite",quantity: 2},0,pack,DateTime.utc_now(),300,"secondary",cutter)
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == 54_000
     assert {:error,:charging_unavailable} = SurfaceGathering.recharge(near)
@@ -171,11 +182,12 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
   test "failed capacity settlement leaves charge and resource receipt untouched" do
     pilot = player_account_fixture()
     {:ok,bag} = Inventory.provision(pilot.id,"personal","personal",2200,2000)
-    assert {:ok,{:granted,_}} = Inventory.grant(pilot.id,bag.id,"basic_cutter",1,"test-cutter")
+    assert {:ok,{:granted,cutter}} = Inventory.grant(pilot.id,bag.id,"basic_cutter",1,"test-cutter")
+    assert {:ok,_} = Inventory.equip(pilot.id,bag.id,cutter,slot: "primary")
     assert {:ok,{:granted,pack}} = Inventory.grant(pilot.id,bag.id,"basic_power_pack",1,"test-pack")
     assert {:ok,_} = Inventory.equip(pilot.id,bag.id,pack)
     node = %{id: "hab-v1-granite-1_0",item_id: "granite",quantity: 2}
-    assert {:error,_} = Inventory.mine_renewable(pilot.id,node,0,pack,DateTime.utc_now(),300)
+    assert {:error,_} = Inventory.mine_renewable(pilot.id,node,0,pack,DateTime.utc_now(),300,"primary",cutter)
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == nil
     refute Map.has_key?(Inventory.resource_receipts(pilot.id),node.id)

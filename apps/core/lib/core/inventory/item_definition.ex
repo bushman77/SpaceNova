@@ -10,7 +10,7 @@ defmodule Core.Inventory.ItemDefinition do
   alias Core.Capability.Requirements
 
   @enforce_keys [:id, :name, :category, :mass_g, :volume_ml, :requirements]
-  defstruct [:id, :name, :category, :mass_g, :volume_ml, :requirements, stack_limit: 1]
+  defstruct [:id, :name, :category, :mass_g, :volume_ml, :requirements, stack_limit: 1, held_slots: []]
 
   @type category :: :equipment | :tool | :material | :component | :consumable
   @type t :: %__MODULE__{
@@ -20,7 +20,8 @@ defmodule Core.Inventory.ItemDefinition do
           mass_g: pos_integer(),
           volume_ml: pos_integer(),
           requirements: Requirements.t(),
-          stack_limit: pos_integer()
+          stack_limit: pos_integer(),
+          held_slots: [String.t()]
         }
 
   @categories [:equipment, :tool, :material, :component, :consumable]
@@ -37,6 +38,7 @@ defmodule Core.Inventory.ItemDefinition do
       |> check(positive_integer?(item.volume_ml), :invalid_volume)
       |> check(positive_integer?(item.stack_limit), :invalid_stack_limit)
       |> check(valid_requirements?(item), :invalid_requirements)
+      |> check(valid_held_slots?(item), :invalid_held_slots)
       |> check(valid_stack?(item), :equippable_must_be_individual)
 
     case problems do
@@ -61,7 +63,18 @@ defmodule Core.Inventory.ItemDefinition do
 
   defp valid_requirements?(_item), do: false
 
-  defp valid_stack?(%__MODULE__{requirements: %Requirements{slot: nil}}), do: true
+  @doc "Allowed persistent inventory slots; held tools have explicit choices."
+  def equipment_slots(%__MODULE__{requirements: %Requirements{slot: slot}}) when not is_nil(slot),
+    do: [Atom.to_string(slot)]
+  def equipment_slots(%__MODULE__{held_slots: slots}), do: slots
+
+  defp valid_held_slots?(%__MODULE__{held_slots: []}), do: true
+  defp valid_held_slots?(%__MODULE__{category: category, requirements: %Requirements{slot: nil},
+         held_slots: slots}) when category in [:tool, :equipment] and is_list(slots),
+    do: Enum.uniq(slots) == slots and Enum.all?(slots, &(&1 in ["primary", "secondary"]))
+  defp valid_held_slots?(_), do: false
+
+  defp valid_stack?(%__MODULE__{requirements: %Requirements{slot: nil}, held_slots: []}), do: true
 
   defp valid_stack?(%__MODULE__{requirements: %Requirements{}, stack_limit: limit}),
     do: limit == 1

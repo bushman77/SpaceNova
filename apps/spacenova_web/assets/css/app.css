@@ -2445,6 +2445,10 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 .pilot-wearable-slot:disabled .pilot-wearable-slot-icon {color:#57788e;}
 .pilot-wearable-slot-label {font-size:.61rem; color:#bae6fd; line-height:1.2; overflow-wrap:anywhere;}
 .pilot-wearable-slot-name {font-size:.58rem; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.pilot-held-equipment {margin-top:.7rem; padding-top:.65rem; border-top:1px solid #283a50;}
+.pilot-held-slots {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem;}
+.pilot-held-slot {min-height:3.8rem;}
+.pilot-held-slot[data-active="true"] {border-color:#67e8f9; box-shadow:inset 0 0 0 1px #276277;}
 .pilot-paper-doll {display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0;}
 .pilot-paper-doll svg {width:100%; height:auto; max-height:18rem;}
 .pilot-paper-doll span {font-size:.52rem; text-align:center; color:#7c9bad;}

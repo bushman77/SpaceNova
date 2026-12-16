@@ -25,8 +25,13 @@ defmodule Core.Inventory.CutterPower do
       &1.slot == "power_pack" and &1.condition > 0 and valid_charge?(&1)))
   end
 
-  def ready(entries) do
-    cutter = Enum.find(entries, &(&1.item_id == "basic_cutter" and &1.condition > 0))
+  def cutter(entries, slot) when slot in ["primary", "secondary"] do
+    Enum.find(entries, &(&1.item_id == "basic_cutter" and &1.slot == slot and &1.condition > 0))
+  end
+  def cutter(_, _), do: nil
+
+  def ready(entries, slot \\ "primary") do
+    cutter = cutter(entries, slot)
     pack = equipped_pack(entries)
     cond do
       is_nil(cutter) -> {:error, :cutter_required}
@@ -38,11 +43,21 @@ defmodule Core.Inventory.CutterPower do
 
   def status(entries) do
     pack = equipped_pack(entries)
-    reason = case ready(entries) do
-      {:ok, _} -> nil
-      {:error, why} -> why
-    end
-    %{ready: is_nil(reason), reason: reason, charge_j: if(pack, do: charge(pack), else: nil),
+    slots = Map.new(["primary", "secondary"], fn slot ->
+      entry = Enum.find(entries, &(&1.slot == slot))
+      name = if entry do
+        case Core.Inventory.Catalog.fetch(entry.item_id) do
+          {:ok, item} -> item.name
+          :error -> entry.item_id
+        end
+      end
+      reason = case ready(entries, slot) do
+        {:ok, _} -> nil
+        {:error, why} -> why
+      end
+      {slot, %{ready: is_nil(reason), reason: reason, name: name}}
+    end)
+    %{slots: slots, charge_j: if(pack, do: charge(pack), else: nil),
       capacity_j: @capacity, cost_j: @cost, duration_ms: @duration_ms, output_w: @output_w}
   end
 end

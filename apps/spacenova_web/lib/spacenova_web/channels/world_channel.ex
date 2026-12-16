@@ -317,6 +317,7 @@ defmodule SpaceNovaWeb.WorldChannel do
   end
 
   def handle_in("personal_slot", input, socket) do
+    socket = assign(socket, :cut_progress, nil)
     case World.personal_slot(socket.assigns.world_session_id, input) do
       {:ok, result} -> {:reply, {:ok, result}, socket}
       {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}

@@ -20,6 +20,7 @@ defmodule Core.Inventory.PersonalCraft do
   def items do
     Enum.map(@recipes, fn {id, name, category, slot, mass, volume, materials} ->
       %ItemDefinition{id: id, name: name, category: category, mass_g: mass, volume_ml: volume,
+        held_slots: if(id == "basic_cutter", do: ["primary", "secondary"], else: []),
         requirements: %Requirements{id: id, category: category, slot: slot,
           manufacture: %Step{materials: materials}}}
     end)

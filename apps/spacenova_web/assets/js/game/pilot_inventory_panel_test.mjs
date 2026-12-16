@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {PilotInventoryPanel, creditLabel, cargoRows, equipmentRows,
-  installedRows, inventoryCells, inventoryCondition, personalBag, wearableSlots} from "./pilot_inventory_panel.mjs"
+  installedRows, inventoryCells, inventoryCondition, personalBag, wearableSlots, heldSlots, heldSlotActions} from "./pilot_inventory_panel.mjs"
 
 const source = name => readFileSync(new URL(name, import.meta.url), "utf8")
 
@@ -102,4 +102,20 @@ test("wearable slots reflect server equipment without duplicating it in backpack
   assert.match(markup,/id="pilot-wearable-left"/)
   assert.match(markup,/id="pilot-wearable-right"/)
   assert.match(markup,/class="pilot-paper-doll"/)
+})
+
+test("held slots are separate from armour and use explicit server-approved choices",()=>{
+  const cutter={id:"c",quantity:1,category:"tool",held_slots:["primary","secondary"],slot:null}
+  const other={id:"o",quantity:1,slot:"secondary"}
+  const fibre={id:"f",quantity:2,category:"material"}
+  assert.deepEqual(heldSlots([cutter,other]).map(s=>[s.id,s.item?.id??null]),[["primary",null],["secondary","o"]])
+  assert.deepEqual(heldSlotActions(cutter,[cutter,other]).map(s=>[s.id,s.occupied]),[["primary",false],["secondary",true]])
+  assert.deepEqual(heldSlotActions(fibre,[fibre]),[])
+  const equipped={...cutter,slot:"primary"}
+  assert.deepEqual(personalBag([equipped,other,fibre]),[fibre])
+  assert.equal(wearableSlots([equipped,other]).some(s=>s.id==="primary"||s.id==="secondary"),false)
+  assert.deepEqual(heldSlotActions(equipped,[equipped]).map(s=>[s.id,s.label]),[["secondary","Move to Secondary"]])
+  const markup=source("../../../lib/spacenova_web/controllers/game_html/show.html.heex")
+  assert.match(markup,/id="pilot-held-slots"/)
+  assert.match(markup,/id="pilot-held-actions"/)
 })

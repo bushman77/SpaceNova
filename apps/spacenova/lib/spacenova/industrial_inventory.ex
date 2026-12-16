@@ -156,13 +156,16 @@ defmodule SpaceNova.IndustrialInventory do
   end
 
   @doc "Settle a completed cutter cycle and its energy spend under the same account lock."
-  def mine_renewable(user_id, node, generation, pack_id, now, cooldown) do
+  def mine_renewable(user_id, node, generation, pack_id, now, cooldown, slot, cutter_id) do
     Repo.transaction(fn ->
       lock_account!(user_id)
       storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
         Repo.rollback(:cutter_required)
       storage = lock_storage!(user_id, storage.id)
-      pack = unwrap!(CutterPower.ready(load(storage).entries))
+      entries = load(storage).entries
+      pack = unwrap!(CutterPower.ready(entries, slot))
+      unless match?(%Entry{id: ^cutter_id}, CutterPower.cutter(entries, slot)),
+        do: Repo.rollback(:cutter_changed)
       unless pack.id == pack_id, do: Repo.rollback(:power_pack_changed)
 
       {status, entry_id} = unwrap!(gather_renewable(user_id, storage.id, node.id, node.item_id,
@@ -288,7 +291,7 @@ defmodule SpaceNova.IndustrialInventory do
 
       updated =
         case action do
-          :equip -> unwrap!(Container.equip(before, entry_id, catalog))
+          :equip -> unwrap!(Container.equip(before, entry_id, catalog, Keyword.get(opts, :slot)))
           :unequip -> unwrap!(Container.unequip(before, entry_id, catalog))
         end
 

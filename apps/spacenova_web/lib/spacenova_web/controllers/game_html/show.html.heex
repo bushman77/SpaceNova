@@ -1932,7 +1932,7 @@
       <div class="mmo-inventory-body">
         <div class="min-w-0">
           <section data-inventory-pane="personal" aria-label="Personal inventory" class="pilot-personal-layout">
-            <section class="pilot-wearables" aria-label="Worn equipment">
+            <section class="pilot-wearables" aria-label="Character equipment">
               <header class="pilot-wearables-header">
                 <h3>Character equipment</h3>
                 <span id="pilot-wearable-count">0 equipped</span>
@@ -1948,6 +1948,9 @@
                   <span>Slot diagram</span>
                 </div>
                 <div id="pilot-wearable-right" class="pilot-wearable-column"></div>
+              </div>
+              <div class="pilot-held-equipment" aria-label="Held equipment">
+                <div id="pilot-held-slots" class="pilot-held-slots"></div>
               </div>
             </section>
             <section class="pilot-backpack" aria-label="Backpack">
@@ -1986,6 +1989,7 @@
             <p id="pilot-inventory-item-slot"></p>
           </div>
           <button type="button" id="pilot-inventory-slot-action" class="nav-button mt-3 w-full text-xs" hidden>Equip</button>
+          <div id="pilot-held-actions" class="mt-3 grid gap-2" hidden></div>
           <button type="button" id="pilot-inventory-preview" class="nav-button mt-4 w-full text-xs" hidden>Preview placement</button>
         </aside>
       </div>

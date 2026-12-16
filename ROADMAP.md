@@ -1,3 +1,8 @@
+## 2026-12-16 — Primary and Secondary held equipment
+
+- Add two persistent held-equipment slots under Character Equipment, separate from wearable Hands and the backpack. Select the Basic Cutter and equip it explicitly to Primary or Secondary; move only into a vacant compatible slot, or unequip. The surface uses keys 1 and 2 to select the active slot (session-local, defaults to Primary). Only a functional cutter in the selected slot and an equipped compatible pack can mine; changing slot or cutter instance resets extraction progress. Existing item identities and pack charge are preserved with no schema migration. No weapon or combat changes.
+- Six Node inventory panel tests plus updated client syntax checks passed. Added/updated ExUnit coverage for incompatible/occupied slots, persisted moves, backpack rejection and cutter switching; Mix unavailable here. In-game layout and held-slot switching require manual verification.
+
 ## 2026-12-16 — Powered surface cutter playtest
 
 - Craft the existing Basic Cutter and equip the Basic Power Pack. Face granite or iron ore within 4 m and hold G for a server-timed three-second cut; release or loss of target cancels progress. Hand gathering stays on G. Mineral grants and 6,000 J expenditure settle atomically with renewable receipts; packs start at 60,000 J and persist charge separately from condition. Press R inside the developed settlement core to recharge for free (provisional service, not a modeled charger).

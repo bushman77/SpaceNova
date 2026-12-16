@@ -1,5 +1,5 @@
-// Read-only personal inventory view. The server owns identity, counts,
-// cargo capacity, credits and equipped slots; no mutation actions exist here.
+// The server owns inventory and equipment state. Mutations request a slot
+// for an owned instance and render only the acknowledged inventory snapshot.
 const text = value => String(value ?? "")
 export const creditLabel = value =>
   Number(value || 0).toLocaleString("en-CA") + " cr"
@@ -35,6 +35,18 @@ export const WEARABLE_SLOTS = [
   {id:"shield", label:"Shield", side:"right", glyph:"◇"},
   {id:"power_pack", label:"Power pack", side:"right", glyph:"ϟ"},
 ]
+export const HELD_SLOTS = [
+  {id:"primary",label:"Primary",key:"1",glyph:"⚒"},
+  {id:"secondary",label:"Secondary",key:"2",glyph:"⚒"},
+]
+export function heldSlots(entries = []) {
+  return HELD_SLOTS.map(slot=>({...slot,item:entries.find(item=>item?.slot===slot.id && item.quantity===1)||null}))
+}
+export function heldSlotActions(item,entries=[]) {
+  if(!item || item.quantity!==1 || !Array.isArray(item.held_slots))return []
+  return heldSlots(entries).filter(slot=>item.held_slots.includes(slot.id)&&item.slot!==slot.id)
+    .map(slot=>({...slot,occupied:!!slot.item,label:(item.slot?"Move to ":"Equip ")+slot.label}))
+}
 export function personalBag(entries = []) {
   return entries.filter(item => item && !item.slot && Number.isInteger(item.quantity) && item.quantity > 0)
 }
@@ -44,7 +56,7 @@ export function wearableSlots(entries = []) {
   const slots = WEARABLE_SLOTS.map(slot => ({...slot, item: worn.find(item => item.slot === slot.id) || null}))
   // Never hide a legitimate server-defined slot that this UI doesn't know.
   for (const item of worn) {
-    if (!slots.some(slot => slot.id === item.slot)) {
+    if (!HELD_SLOTS.some(slot => slot.id === item.slot) && !slots.some(slot => slot.id === item.slot)) {
       slots.push({id:item.slot, label:item.slot.replaceAll("_"," "), side:"right", glyph:"◇", item})
     }
   }
@@ -78,7 +90,7 @@ const row = label => {
 }
 
 export class PilotInventoryPanel {
-  constructor({root, fetch, mutate, onOpen, onPreview} = {}) {
+  constructor({root, fetch, mutate, onOpen, onPreview, activeHeldSlot} = {}) {
     this.root = root
     this.fetch = fetch
     this.mutate = mutate
@@ -86,6 +98,7 @@ export class PilotInventoryPanel {
     this.pendingCraft = new Map()
     this.onOpen = onOpen
     this.onPreview = onPreview
+    this.activeHeldSlot = activeHeldSlot
     this.opened = false
     this.busy = false
     this.seq = 0
@@ -102,7 +115,7 @@ export class PilotInventoryPanel {
     root?.querySelector("#pilot-inventory-compact")?.addEventListener("click", () => this.change("personal_compact", {}))
     root?.querySelector("#pilot-inventory-slot-action")?.addEventListener("click", () => {
       const item = this.entriesForTab().find(item => item.id === this.selectedId)
-      if (this.tab === "personal" && item?.wearable_slot) {
+      if (this.tab === "personal" && (item?.wearable_slot || item?.slot)) {
         this.change("personal_slot", {entry_id: item.id, action: item.slot ? "unequip" : "equip"})
       }
     })
@@ -165,6 +178,7 @@ export class PilotInventoryPanel {
         typeof this.mutate !== "function") return
     this.mutating = true
     this.renderCrafting()
+    this.renderDetails(this.entriesForTab().find(item=>item.id===this.selectedId))
     this.status("Processing…")
     this.mutate(event, payload, (ok, reply) => {
       this.mutating = false
@@ -175,6 +189,7 @@ export class PilotInventoryPanel {
       if (ok) this.refresh()
       else {
         this.renderCrafting()
+        this.renderDetails(this.entriesForTab().find(item=>item.id===this.selectedId))
         this.status("Action unavailable: " + text(reply?.reason || "link error").replaceAll("_", " "))
       }
     })
@@ -251,6 +266,7 @@ export class PilotInventoryPanel {
       this.root?.querySelector("#pilot-inventory-" + id)?.replaceChildren()
     }
     for (const side of ["left","right"]) this.root?.querySelector("#pilot-wearable-" + side)?.replaceChildren()
+    this.root?.querySelector("#pilot-held-slots")?.replaceChildren()
     this.renderDetails(null)
     this.renderCrafting()
   }
@@ -283,14 +299,30 @@ export class PilotInventoryPanel {
       item?.total_tonnes != null ? "Stack mass: " + item.total_tonnes + " t" : "")
     write("volume", item?.volume_ml != null ? "Stack volume: " + (item.volume_ml * item.quantity / 1000).toFixed(2) + " L" : "")
     write("slot", item?.slot ? "Equipped: " + text(item.slot).replaceAll("_", " ") :
-      item?.wearable_slot ? "Wearable slot: " + text(item.wearable_slot).replaceAll("_", " ") : "")
+      item?.wearable_slot ? "Wearable slot: " + text(item.wearable_slot).replaceAll("_", " ") :
+      item?.held_slots?.length ? "Held equipment" : "")
     const preview = this.root.querySelector("#pilot-inventory-preview")
     if (preview) preview.hidden = !(this.tab === "personal" && item?.previewable && this.onPreview)
     const slotAction = this.root.querySelector("#pilot-inventory-slot-action")
     if (slotAction) {
-      slotAction.hidden = !(this.tab === "personal" && item?.wearable_slot && this.data?.personal?.crafting?.enabled)
-      slotAction.disabled = this.mutating || this.busy || item?.condition === 0
+      slotAction.hidden = !(this.tab === "personal" && (item?.wearable_slot || item?.slot) && this.data?.personal?.crafting?.enabled)
+      slotAction.disabled = this.mutating || this.busy || (!item?.slot && item?.condition === 0)
       slotAction.textContent = item?.slot ? "Unequip" : "Equip"
+    }
+    const actions=this.root.querySelector("#pilot-held-actions")
+    if(actions){
+      const enabled=this.tab==="personal" && this.data?.personal?.crafting?.enabled
+      actions.replaceChildren(...(enabled?heldSlotActions(item,this.entriesForTab("personal")):[]).map(slot=>{
+        const button=document.createElement("button")
+        button.type="button"
+        button.className="nav-button w-full text-xs"
+        button.textContent=slot.label+" ["+slot.key+"]"
+        button.disabled=this.mutating||this.busy||slot.occupied||item.condition===0
+        if(slot.occupied)button.title="Slot occupied · unequip its item first"
+        button.addEventListener("click",()=>this.change("personal_slot",{entry_id:item.id,action:"equip",slot:slot.id}))
+        return button
+      }))
+      actions.hidden=!actions.childElementCount
     }
   }
 
@@ -382,8 +414,35 @@ export class PilotInventoryPanel {
         return button
       }))
     }
+    const held=heldSlots(this.entriesForTab("personal"))
+    const heldList=this.root.querySelector("#pilot-held-slots")
+    if(heldList)heldList.replaceChildren(...held.map(slot=>{
+      const button=document.createElement("button")
+      button.type="button"
+      button.className="pilot-wearable-slot pilot-held-slot"
+      button.dataset.heldSlot=slot.id
+      button.disabled=!slot.item
+      button.dataset.active=String((this.activeHeldSlot?.()||"primary")===slot.id)
+      button.title=slot.label+" ["+slot.key+"]"+(slot.item?": "+slot.item.name:": empty")
+      const icon=document.createElement("span")
+      icon.className="pilot-wearable-slot-icon"
+      icon.textContent=slot.item?glyph(slot.item.category):slot.glyph
+      const label=document.createElement("span")
+      label.className="pilot-wearable-slot-label"
+      label.textContent=slot.label+" ["+slot.key+"]"
+      const name=document.createElement("span")
+      name.className="pilot-wearable-slot-name"
+      name.textContent=slot.item?.name||"Empty"
+      button.append(icon,label,name)
+      if(slot.item){
+        button.dataset.inventoryItem=text(slot.item.id)
+        button.setAttribute("aria-pressed",String(this.tab==="personal"&&slot.item.id===this.selectedId))
+        button.addEventListener("click",()=>this.selectItem(slot.item))
+      }
+      return button
+    }))
     const count = this.root.querySelector("#pilot-wearable-count")
-    if (count) count.textContent = slots.filter(slot => slot.item).length + " equipped"
+    if (count) count.textContent = [...slots,...held].filter(slot => slot.item).length + " equipped"
   }
 
   render() {

@@ -66,4 +66,20 @@ defmodule Core.Inventory.ContainerTest do
     assert {:error, _} = Container.add(empty(), %{ore() | item_id: "unknown"}, catalog())
     assert {:error, _} = Container.add(empty(), %{ore() | quantity: 11}, catalog())
   end
+  test "held slots require explicit compatible single-instance assignment" do
+    catalog = Core.Inventory.Catalog.all()
+    cutter = %Entry{id: "cutter",item_id: "basic_cutter",quantity: 1}
+    {:ok, bag} = Container.add(empty(10_000,10_000),cutter,catalog)
+    {:ok, bag} = Container.add(bag,%{cutter | id: "other"},catalog)
+    assert {:error,:slot_required} = Container.equip(bag,"cutter",catalog)
+    assert {:error,:incompatible_slot} = Container.equip(bag,"cutter",catalog,"hands")
+    assert {:ok,worn} = Container.equip(bag,"cutter",catalog,"primary")
+    assert {:error,:slot_occupied} = Container.equip(worn,"other",catalog,"primary")
+    assert {:ok,both} = Container.equip(worn,"other",catalog,"secondary")
+    assert {:error,:slot_occupied} = Container.equip(both,"cutter",catalog,"secondary")
+    assert {:ok,carried} = Container.unequip(both,"other",catalog)
+    assert {:ok,moved} = Container.equip(carried,"cutter",catalog,"secondary")
+    assert Enum.find(moved.entries,&(&1.id=="cutter")).slot == "secondary"
+    assert Container.usage(bag,catalog) == Container.usage(moved,catalog)
+  end
 end

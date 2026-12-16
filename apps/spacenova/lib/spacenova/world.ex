@@ -680,11 +680,12 @@ defmodule SpaceNova.World do
 
   def gather_surface_resource(_, _), do: {:error, :invalid_resource}
 
-  def cut_surface_resource(session_id, %{"node_id" => node_id, "generation" => generation}, progress)
-      when is_binary(node_id) and byte_size(node_id) in 1..64 and is_integer(generation) and generation >= 0 do
+  def cut_surface_resource(session_id, %{"node_id" => node_id, "generation" => generation, "slot" => slot}, progress)
+      when is_binary(node_id) and byte_size(node_id) in 1..64 and is_integer(generation) and generation >= 0 and
+           slot in ["primary", "secondary"] do
     Simulation.surface_equipment_preview(session_id, fn facts ->
       SpaceNova.World.SurfaceGathering.cut_tick(facts, node_id, generation, progress,
-        System.monotonic_time(:millisecond))
+        System.monotonic_time(:millisecond), slot)
     end)
   end
   def cut_surface_resource(_, _, _), do: {:error, :invalid_resource}
@@ -705,10 +706,10 @@ defmodule SpaceNova.World do
     Simulation.surface_equipment_preview(session_id, &SpaceNova.World.SurfaceGathering.compact/1)
   end
 
-  def personal_slot(session_id, %{"entry_id" => id, "action" => action})
+  def personal_slot(session_id, %{"entry_id" => id, "action" => action} = input)
       when is_binary(id) and byte_size(id) <= 64 and action in ["equip", "unequip"] do
     Simulation.surface_equipment_preview(session_id, fn facts ->
-      SpaceNova.World.SurfaceGathering.change_slot(facts, id, action)
+      SpaceNova.World.SurfaceGathering.change_slot(facts, id, action, input["slot"])
     end)
   end
   def personal_slot(_, _), do: {:error, :invalid_slot_request}

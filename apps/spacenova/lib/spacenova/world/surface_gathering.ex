@@ -143,17 +143,20 @@ defmodule SpaceNova.World.SurfaceGathering do
   def cut_aimed?(_, _), do: false
 
   @doc "One server-timed cutter heartbeat. Progress is private to the authenticated channel."
-  def cut_tick(facts, node_id, generation, progress, now_ms)
+  def cut_tick(facts, node_id, generation, progress, now_ms, slot \\ "primary")
+
+  def cut_tick(facts, node_id, generation, progress, now_ms, slot)
       when is_binary(node_id) and byte_size(node_id) in 1..64 and
-           is_integer(generation) and generation >= 0 and is_integer(now_ms) do
+           is_integer(generation) and generation >= 0 and is_integer(now_ms) and slot in ["primary", "secondary"] do
     with true <- authorized?(facts),
          %{x: x, z: z} = pilot <- facts[:pilot],
          %{x: nx, z: nz} = node <- Enum.find(nodes(pilot), &(&1.id == node_id)),
          true <- mineral?(node.item_id),
          true <- cut_aimed?(pilot,node) and reachable?(x,z,nx,nz),
          {:ok, personal} <- Inventory.personal_snapshot(facts.user_id),
-         {:ok, pack} <- CutterPower.ready(personal.entries) do
-      key = {facts.user_id, node_id, generation, pack.id}
+         {:ok, pack} <- CutterPower.ready(personal.entries, slot),
+         %{id: cutter_id} <- CutterPower.cutter(personal.entries, slot) do
+      key = {facts.user_id, node_id, generation, pack.id, slot, cutter_id}
       duration = CutterPower.duration_ms()
       next = case progress do
         %{key: ^key, last: last, started: started} when now_ms >= last and now_ms-last <= @cut_gap_ms ->
@@ -163,7 +166,7 @@ defmodule SpaceNova.World.SurfaceGathering do
       elapsed = now_ms-next.started
       if elapsed >= duration do
         with {:ok, {status, _}} <- Inventory.mine_renewable(facts.user_id, node, generation,
-               pack.id, DateTime.utc_now(), cooldown(node)) do
+               pack.id, DateTime.utc_now(), cooldown(node), slot, cutter_id) do
           {:ok, {%{node_id: node_id, generation: generation, complete: true, progress: 1.0,
             name: node.name, quantity: node.quantity, already_collected: status == :already_granted}, nil}}
         end
@@ -182,7 +185,7 @@ defmodule SpaceNova.World.SurfaceGathering do
       _ -> {:error, :resource_unavailable_or_out_of_reach}
     end
   end
-  def cut_tick(_, _, _, _, _), do: {:error, :invalid_resource}
+  def cut_tick(_, _, _, _, _, _), do: {:error, :invalid_resource}
 
   # Free provisional settlement power service, limited to the developed core.
   defp recharge_location?(%{x: x,z: z}), do: max(abs(x),abs(z)) <= 70
@@ -223,10 +226,13 @@ defmodule SpaceNova.World.SurfaceGathering do
     end
   end
 
-  def change_slot(facts, entry_id, action) when action in ["equip", "unequip"] do
+  def change_slot(facts, entry_id, action, slot \\ nil)
+
+  def change_slot(facts, entry_id, action, slot)
+      when action in ["equip", "unequip"] and (is_nil(slot) or slot in ["primary", "secondary"]) do
     if authorized?(facts) do
       with {:ok, %{inventory_id: id}} when is_integer(id) <- Inventory.personal_snapshot(facts.user_id),
-           {:ok, _} <- if(action == "equip", do: Inventory.equip(facts.user_id, id, entry_id),
+           {:ok, _} <- if(action == "equip", do: Inventory.equip(facts.user_id, id, entry_id, slot: slot),
              else: Inventory.unequip(facts.user_id, id, entry_id)) do
         {:ok, %{entry_id: entry_id}}
       else
@@ -237,6 +243,8 @@ defmodule SpaceNova.World.SurfaceGathering do
       {:error, :crafting_unavailable}
     end
   end
+
+  def change_slot(_, _, _, _), do: {:error, :invalid_slot_request}
 
   defp personal_inventory(user_id) do
     case Inventory.personal_snapshot(user_id) do

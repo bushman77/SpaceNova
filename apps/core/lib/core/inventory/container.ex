@@ -100,18 +100,31 @@ defmodule Core.Inventory.Container do
     end
   end
 
-  def equip(%__MODULE__{} = container, entry_id, catalog) do
+  def equip(container, entry_id, catalog, requested_slot \\ nil)
+
+  def equip(%__MODULE__{} = container, entry_id, catalog, requested_slot) do
     with :ok <- validate(container, catalog),
          {:ok, entry} <- fetch(container, entry_id),
          {:ok, item} <- definition(entry, catalog),
-         slot when not is_nil(slot) <- item.requirements.slot,
-         slot = Atom.to_string(slot),
+         {:ok, slot} <- equip_slot(item, requested_slot),
+         true <- entry.quantity == 1,
          false <- Enum.any?(container.entries, &(&1.slot == slot and &1.id != entry_id)) do
       {:ok, replace(container, %{entry | slot: slot})}
     else
-      nil -> {:error, :not_equippable}
       true -> {:error, :slot_occupied}
+      false -> {:error, :invalid_entry}
       error -> error
+    end
+  end
+
+  defp equip_slot(item, requested_slot) do
+    slots = Core.Inventory.ItemDefinition.equipment_slots(item)
+    cond do
+      slots == [] -> {:error, :not_equippable}
+      is_nil(requested_slot) and not is_nil(item.requirements.slot) -> {:ok, hd(slots)}
+      is_nil(requested_slot) -> {:error, :slot_required}
+      requested_slot in slots -> {:ok, requested_slot}
+      true -> {:error, :incompatible_slot}
     end
   end
 
@@ -175,8 +188,7 @@ defmodule Core.Inventory.Container do
          true <- is_integer(entry.condition) and entry.condition in 0..10_000,
          true <- Core.Inventory.CutterPower.valid_charge?(entry),
          true <- is_nil(entry.slot) or
-                   (not is_nil(item.requirements.slot) and
-                      entry.slot == Atom.to_string(item.requirements.slot)) do
+                   (entry.quantity == 1 and entry.slot in Core.Inventory.ItemDefinition.equipment_slots(item)) do
       {:ok, item}
     else
       _ -> {:error, :invalid_entry}

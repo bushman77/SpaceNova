@@ -609,9 +609,13 @@ class SpaceClient {
       if (this.inventoryPanel?.opened) this.inventoryPanel.refresh()
     })
     window.addEventListener("keydown", event => {
-      if ((event.code !== "KeyG" && event.code !== "KeyR") || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+      if ((event.code !== "KeyG" && event.code !== "KeyR" && event.code !== "Digit1" && event.code !== "Digit2") ||
+          event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
           gameplayTypingTarget(event.target) || !this.canGatherSurface()) return
-      if (event.code === "KeyG" ? this.surfaceGathering.press() : this.surfaceGathering.recharge()) {
+      const handled=event.code==="Digit1" ? this.surfaceGathering.selectSlot("primary") :
+        event.code==="Digit2" ? this.surfaceGathering.selectSlot("secondary") :
+        event.code==="KeyG" ? this.surfaceGathering.press() : this.surfaceGathering.recharge()
+      if (handled) {
         event.preventDefault()
         event.stopImmediatePropagation()
       }
@@ -641,10 +645,14 @@ class SpaceClient {
     this.inventoryPanel = new PilotInventoryPanel({
       root: this.root.querySelector("#pilot-inventory-panel"),
       fetch: done => this.fetchPilotInventory(done),
+      activeHeldSlot: () => this.surfaceGathering.activeSlot,
       mutate: (event, payload, done) => {
         if (this.channel?.state !== "joined") return done(false, {reason: "sector_link_unavailable"})
         this.channel.push(event, payload, 5000)
-          .receive("ok", reply => done(true, reply))
+          .receive("ok", reply => {
+            if(event==="personal_slot"||event==="personal_craft")this.surfaceGathering.refreshEquipment()
+            done(true, reply)
+          })
           .receive("error", reply => done(false, reply))
           .receive("timeout", () => done(false, {reason: "timeout"}))
       },
