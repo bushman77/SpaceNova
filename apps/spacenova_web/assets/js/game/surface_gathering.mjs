@@ -78,7 +78,7 @@ export class SurfaceGathering {
     const message = interactive && s.message && time < s.until ? s.message : ""
     const label = message || (s.nearest ? (s.busy ? "Gathering…" : "[G] Gather "+s.nearest.name+" · "+s.nearest.quantity) :
       interactive && s.enabled && s.nodes.length ? "Find a cyan-marked resource node · G to gather" :
-      interactive && s.enabled ? "Resources regenerating · explore nearby fields" : "")
+      interactive && s.enabled ? "No available resources nearby · explore suitable terrain" : "")
     if (this.prompt.textContent !== label) this.prompt.textContent = label
     this.prompt.style.display = label ? "block" : "none"
   }

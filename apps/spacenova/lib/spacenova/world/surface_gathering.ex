@@ -8,6 +8,7 @@ defmodule SpaceNova.World.SurfaceGathering do
   alias Core.Inventory.Catalog
   alias Core.World.CompiledSurface
   alias SpaceNova.IndustrialInventory, as: Inventory
+  alias SpaceNova.World.ResourceHabitats
 
   @region "sol:surface:earth:arrival_site"
   @revision "eqg:a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae"
@@ -40,15 +41,10 @@ defmodule SpaceNova.World.SurfaceGathering do
       match?(%{id: @revision}, CompiledSurface.current())
   end
 
-  # Resource sites beyond the terminal. Candidate positions are filtered by
-  # actual collision support and local clearance; no fabricated terrain.
-  @outer_nodes (for {radius, ring} <- [{35.0, 1}, {75.0, 2}, {125.0, 3}, {200.0, 4}],
-      {item, qty, i} <- [{"plant_fibre", 4, 0}, {"scrap_metal", 3, 1}, {"granite", 2, 2},
-        {"polymer_scrap", 2, 3}, {"branch", 2, 4}, {"copper_wire", 2, 5}, {"salvaged_energy_cell", 1, 6}] do
-    angle = (i * 2 * :math.pi() / 7) + ring * 0.28
-    {"field-#{ring}-#{i}", item, qty, Float.round(:math.cos(angle) * radius, 2),
-      Float.round(:math.sin(angle) * radius, 2)}
-  end)
+  # Starter salvage remains an authored tutorial cache. Wilderness sites are
+  # immutable environmental candidates; retired ring IDs are never reused.
+  defp cooldown(%{id: "hab-v1-" <> _, item_id: item}), do: ResourceHabitats.cooldown(item)
+  defp cooldown(_), do: @cooldown_seconds
 
   def crafting_available?(facts), do: authorized?(facts)
 
@@ -59,8 +55,12 @@ defmodule SpaceNova.World.SurfaceGathering do
       do: (x - nx) * (x - nx) + (z - nz) * (z - nz) <= @reach * @reach
   def in_reach?(_, _), do: false
 
-  defp nodes do
-    Enum.flat_map(@nodes ++ @outer_nodes, fn {id, item_id, quantity, x, z} ->
+  defp nodes(%{x: px,z: pz} = pilot) do
+    habitats = Map.get(CompiledSurface.current(),:resource_habitats,%{})
+    candidates = (@nodes ++ ResourceHabitats.nearby(habitats,pilot))
+      |> Enum.filter(fn {_,_,_,x,z} -> (px-x)*(px-x)+(pz-z)*(pz-z) <= 96*96 end)
+      |> Enum.sort_by(fn {id,_,_,x,z} -> {(px-x)*(px-x)+(pz-z)*(pz-z),id} end)
+    Enum.flat_map(candidates, fn {id, item_id, quantity, x, z} ->
       with {:ok, item} <- Catalog.fetch(item_id),
            true <- CompiledSurface.valid?(x, z),
            {:ok, y} <- CompiledSurface.ground(x, z) do
@@ -71,17 +71,19 @@ defmodule SpaceNova.World.SurfaceGathering do
     end)
   end
 
+  defp nodes(_), do: []
+
   def snapshot(facts, now \\ DateTime.utc_now()) do
     if authorized?(facts) do
       receipts = Inventory.resource_receipts(facts.user_id)
-      available = nodes()
+      available = nodes(facts[:pilot])
       ready = Enum.flat_map(available, fn node ->
         last = Map.get(receipts, node.id)
-        if Inventory.resource_ready?(last, now, @cooldown_seconds),
+        if Inventory.resource_ready?(last, now, cooldown(node)),
           do: [Map.put(node, :generation, Inventory.resource_generation(last))], else: []
       end)
       {:ok, %{enabled: true, surface_revision: @revision, reach: @reach,
-        respawn_seconds: @cooldown_seconds, nodes: ready}}
+        nodes: Enum.take(ready,64)}}
     else
       {:ok, %{enabled: false, nodes: []}}
     end
@@ -93,14 +95,14 @@ defmodule SpaceNova.World.SurfaceGathering do
       when is_binary(node_id) and byte_size(node_id) in 1..64 and
            is_integer(generation) and generation >= 0 do
     with true <- authorized?(facts),
-         %{x: nx, z: nz} = node <- Enum.find(nodes(), &(&1.id == node_id)),
          %{x: x, z: z} = pilot <- facts[:pilot],
+         %{x: nx, z: nz} = node <- Enum.find(nodes(pilot), &(&1.id == node_id)),
          true <- in_reach?(pilot, node),
          true <- reachable?(x, z, nx, nz),
          {:ok, inventory_id} <- personal_inventory(facts.user_id),
          {:ok, {status, _entry_id}} <-
            Inventory.gather_renewable(facts.user_id, inventory_id, node.id, node.item_id,
-             node.quantity, generation, now, @cooldown_seconds) do
+             node.quantity, generation, now, cooldown(node)) do
       {:ok, %{node_id: node.id, generation: generation, name: node.name, quantity: node.quantity,
         already_collected: status == :already_granted}}
     else

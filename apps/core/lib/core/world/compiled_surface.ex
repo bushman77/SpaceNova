@@ -15,8 +15,9 @@ defmodule Core.World.CompiledSurface do
   def clear, do: :persistent_term.erase(@key)
 
   def commission(%{manifest: %{"region_id" => "sol:surface:earth:arrival_site",
-                              "archive" => %{"sha256" => sha}}, collision: index}) do
-    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}, equipment_instances: []}
+                              "archive" => %{"sha256" => sha}}, collision: index} = zone) do
+    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}, equipment_instances: [],
+      resource_habitats: Map.get(zone,:resource_habitats,%{})}
     if valid?(candidate, 0.0, 8.0) and valid?(candidate, 0.0, 0.0) do
       :persistent_term.put(@key, candidate)
       :ok

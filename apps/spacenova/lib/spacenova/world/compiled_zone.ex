@@ -22,8 +22,9 @@ defmodule SpaceNova.World.CompiledZone do
            {:ok, _collision_digest, collision} <-
              verify_file(dir, manifest["collision"], "collision.bin", 128 * 1024 * 1024),
            {:ok, collision} <- tree_profile(dir, zone, archive_digest, collision),
-           {:ok, index} <- CompiledCollision.decode(collision, archive_digest) do
-        {:ok, %{manifest: manifest, collision: index}}
+           {:ok, index} <- CompiledCollision.decode(collision, archive_digest),
+           {:ok, habitats} <- resource_habitats(dir, archive_digest) do
+        {:ok, %{manifest: manifest, collision: index, resource_habitats: habitats}}
       else
         false -> {:error, :invalid_candidate_manifest}
         {:error, _} = error -> error
@@ -55,6 +56,22 @@ defmodule SpaceNova.World.CompiledZone do
     end
   end
   defp tree_profile(_, _, _, original), do: {:ok, original}
+
+  defp resource_habitats(dir, digest) do
+    path = Path.join(dir,"resource-habitats-v1.json")
+    case File.lstat(path) do
+      {:error,:enoent} -> {:ok,%{}}
+      {:ok,_} ->
+        with {:ok,raw} <- read_regular(path,32*1024*1024),
+             {:ok,doc} <- Jason.decode(raw),
+             {:ok,grid} <- SpaceNova.World.ResourceHabitats.decode(doc,Base.encode16(digest,case: :lower)) do
+          {:ok,grid}
+        else
+          _ -> {:error,:invalid_resource_habitats}
+        end
+      _ -> {:error,:invalid_resource_habitats}
+    end
+  end
 
   defp valid_id?(value), do: Regex.match?(~r/^[a-z][a-z0-9_]{0,31}$/, value)
 
