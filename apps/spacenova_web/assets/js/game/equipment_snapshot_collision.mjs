@@ -35,6 +35,14 @@ export function validateEquipmentSnapshot(snapshot,revision){
         Math.abs(row.bounds.max_x-row.x-extent)>1e-6||Math.abs(row.bounds.max_z-row.z-extent)>1e-6||
         !contains(t,row.bounds)||overlaps(t,PROTECTED)||plots.some(p=>overlaps(p,t)))
         throw Error("Invalid territorial claim")
+      const f=row.foundation
+      if(f!=null){
+        const expectedFoundation={min_x:row.x-1,max_x:row.x+1,min_z:row.z-1,max_z:row.z+1}
+        if(!validBounds(f.bounds,TERRITORY_HALF)||!contains(t,f.bounds)||f.thickness_m!==.25||
+           !Number.isFinite(f.top_y)||f.top_y<row.y+.04||f.top_y>row.y+.26||
+           Object.keys(expectedFoundation).some(k=>Math.abs(f.bounds[k]-expectedFoundation[k])>1e-6))
+          throw Error("Invalid claim foundation")
+      }
       plots.push(t)
     }
     ids.add(row.id);bounds.push(row.bounds)
@@ -43,15 +51,30 @@ export function validateEquipmentSnapshot(snapshot,revision){
 }
 export function withEquipmentCollision(world,snapshot){
   const bounds=snapshot.instances.map(row=>({...row.bounds}))
-  const placementBounds=[...bounds,...snapshot.protected_bounds.map(b=>({...b}))]
+  const foundations=snapshot.instances.filter(row=>row.kind==="territorial_claim"&&row.foundation).map(row=>row.foundation)
+  const placementBounds=[...bounds,...foundations.map(f=>({...f.bounds})),...snapshot.protected_bounds.map(b=>({...b}))]
+  function support(x,z){
+    return foundations.find(f=>x>=f.bounds.min_x&&x<=f.bounds.max_x&&z>=f.bounds.min_z&&z<=f.bounds.max_z)
+  }
+  function ground(x,z){
+    const terrain=world.ground(x,z),f=support(x,z)
+    return Number.isFinite(terrain)&&f?Math.max(terrain,f.top_y):terrain
+  }
   function clear(x,z,nx,nz){
     const swept={min_x:Math.min(x,nx)-RADIUS,max_x:Math.max(x,nx)+RADIUS,
       min_z:Math.min(z,nz)-RADIUS,max_z:Math.max(z,nz)+RADIUS}
     return !bounds.some(b=>overlaps(b,swept))
   }
   return {
-    ground:world.ground,clearBox:world.clearBox,placementBounds,
+    ground,terrainGround:world.ground,clearBox:world.clearBox,placementBounds,
     territories:snapshot.instances.filter(row=>row.kind==="territorial_claim"),
-    step(x,z,nx,nz){return clear(x,z,nx,nz)?world.step(x,z,nx,nz):null},
+    step(x,z,nx,nz){
+      if(!clear(x,z,nx,nz))return null
+      if(!support(x,z)&&!support(nx,nz))return world.step(x,z,nx,nz)
+      const y=ground(x,z),ny=ground(nx,nz)
+      return Number.isFinite(y)&&Number.isFinite(ny)&&Math.abs(ny-y)<=.30&&
+        world.clearBox(Math.min(x,nx)-RADIUS,Math.max(x,nx)+RADIUS,Math.min(z,nz)-RADIUS,Math.max(z,nz)+RADIUS,
+          Math.min(y,ny)+.22,Math.max(y,ny)+1.8)?ny:null
+    },
   }
 }

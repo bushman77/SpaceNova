@@ -4,7 +4,7 @@ defmodule Core.World.CompiledSurface do
   No legacy terrain or wall geometry is consulted while commissioned.
   Not a published zone, multi-level solver, or moving-door implementation.
   """
-  alias Core.World.{CompiledLocalIndex, EquipmentCollision, ResourceCollision}
+  alias Core.World.{ClaimFoundation, CompiledLocalIndex, EquipmentCollision, ResourceCollision}
   @key {__MODULE__, :active}
   @half 8_000.0
   @radius 0.30
@@ -84,7 +84,7 @@ defmodule Core.World.CompiledSurface do
   @doc """
   The default retains the original settlement survey constraints. The territory
   profile allows local wilderness ground elevations for starter claim consoles
-  and owned construction surveys; it does not commission permanent structures.
+  and owned construction surveys, including the first claim-centred slab.
   """
   def equipment_candidate(revision, profile \\ :settlement) do
     case current() do
@@ -107,9 +107,21 @@ defmodule Core.World.CompiledSurface do
     end
   end
 
+  # Terrain remains unchanged for resource placement and construction surveys.
+  # Walking sees the raised top of an installed first foundation.
+  def walking_ground(x, z), do: walking_ground(current(), x, z)
+  def walking_ground(candidate, x, z) do
+    with {:ok, y} <- ground(candidate, x, z) do
+      case ClaimFoundation.support(Map.get(candidate, :equipment_instances, []), x, z) do
+        nil -> {:ok, y}
+        top -> {:ok, max(y, top)}
+      end
+    end
+  end
+
   def valid?(x, z), do: valid?(current(), x, z)
   def valid?(candidate, x, z) do
-    with {:ok, y} <- ground(candidate, x, z) do
+    with {:ok, y} <- walking_ground(candidate, x, z) do
       clear_box?(candidate.index, x, z, x, z, y + 0.22, y + @height) and
         EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, x, z)
     else
@@ -119,9 +131,13 @@ defmodule Core.World.CompiledSurface do
 
   def clear_step?(x, z, nx, nz) do
     candidate = current()
-    with {:ok, y} <- ground(candidate, x, z),
-         {:ok, ny} <- ground(candidate, nx, nz),
-         true <- abs(ny - y) <= 0.20 do
+    rows = Map.get(candidate || %{}, :equipment_instances, [])
+    # A 0.30 m step is allowed only at the new slab, not on ordinary terrain.
+    limit = if ClaimFoundation.support(rows, x, z) || ClaimFoundation.support(rows, nx, nz),
+      do: 0.30, else: 0.20
+    with {:ok, y} <- walking_ground(candidate, x, z),
+         {:ok, ny} <- walking_ground(candidate, nx, nz),
+         true <- abs(ny - y) <= limit do
       clear_box?(candidate.index, x, z, nx, nz, min(y, ny) + 0.22, max(y, ny) + @height) and
         EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, nx, nz)
     else

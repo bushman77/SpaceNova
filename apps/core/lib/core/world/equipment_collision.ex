@@ -1,7 +1,8 @@
 defmodule Core.World.EquipmentCollision do
   @moduledoc """
   Immutable conservative horizontal collider snapshot for the commissioned
-  single-level surface. No stacking, climbing or exact mesh collision.
+  single-level surface. The attached claim foundation is walking support,
+  not a horizontal obstacle. No general stacking or exact mesh collision.
   The database adapter owns durable instances; Core owns movement geometry.
   """
 
@@ -30,9 +31,13 @@ defmodule Core.World.EquipmentCollision do
 
   def build(_), do: {:error, :invalid_equipment_collision_snapshot}
 
-  defp valid_instance_bounds?(%{kind: "territorial_claim", bounds: b, x: x, z: z, territory: t}) do
+  defp valid_instance_bounds?(%{kind: "territorial_claim", bounds: b, x: x, z: z, territory: t} = row) do
+    foundation = Map.get(row, :foundation)
     Core.World.Territory.valid_bounds?(b) and t == Core.World.Territory.bounds(x, z) and
-      Core.World.Territory.claimable?(t, []) and Core.World.Territory.contains?(t, b)
+      Core.World.Territory.claimable?(t, []) and Core.World.Territory.contains?(t, b) and
+      (is_nil(foundation) or
+        (Core.World.ClaimFoundation.valid?(foundation, x, Map.get(row, :y), z) and
+         Core.World.Territory.contains?(t, foundation.bounds)))
   end
   defp valid_instance_bounds?(%{bounds: b}), do: valid_bounds?(b)
 

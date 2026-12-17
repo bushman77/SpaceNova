@@ -78,14 +78,23 @@ export class SurfaceEquipmentInstances {
           }
         }
         const root=new THREE.Group()
-        root.add(model.clone(true));root.position.set(row.x,row.y,row.z);root.rotation.y=row.yaw
+        const consoleY=row.kind==="territorial_claim"&&row.foundation?row.foundation.top_y:row.y
+        root.add(model.clone(true));root.position.set(row.x,consoleY,row.z);root.rotation.y=row.yaw
         root.updateMatrixWorld(true)
         const b=new THREE.Box3().setFromObject(root),e=.001
         if(b.isEmpty()||b.min.x<row.bounds.min_x-e||b.max.x>row.bounds.max_x+e||
-          b.min.z<row.bounds.min_z-e||b.max.z>row.bounds.max_z+e||b.min.y<row.y-e||
-          b.max.y>(row.kind==="territorial_claim"?row.y+row.height_m:2)+e)
+          b.min.z<row.bounds.min_z-e||b.max.z>row.bounds.max_z+e||b.min.y<consoleY-e||
+          b.max.y>(row.kind==="territorial_claim"?consoleY+row.height_m:2)+e)
           throw Error("Placed model exceeds persisted collision envelope")
         group.add(root)
+        if(row.kind==="territorial_claim"&&row.foundation){
+          // Original stone slab: its top coincides with the walking support.
+          const f=row.foundation
+          const slab=new THREE.Mesh(new THREE.BoxGeometry(2,f.thickness_m,2),
+            new THREE.MeshStandardMaterial({color:0x777b7a,roughness:.96,metalness:0}))
+          slab.position.set(row.x,f.top_y-f.thickness_m/2,row.z)
+          group.add(slab);models.set("foundation:"+row.id,slab)
+        }
         if(row.kind==="territorial_claim"&&row.owned){
           const volume=claimHologram();volume.material.opacity=.28
           volume.position.set(row.x,row.y+1.5,row.z)

@@ -160,7 +160,7 @@ defmodule SpaceNova.World.SurfaceGathering do
   # The existing terrain/body-path checks still reject blocked approaches.
   def cut_aimed?(%{x: x, z: z, yaw: yaw, pitch: pitch}, %{x: nx, y: ny, z: nz, method: "cut"})
       when is_number(x) and is_number(z) and is_number(yaw) and is_number(pitch) do
-    with {:ok, ground} <- CompiledSurface.ground(x,z) do
+    with {:ok, ground} <- CompiledSurface.walking_ground(x,z) do
       dx = nx-x
       dy = ny+@target_height-ground-@eye_height
       dz = nz-z

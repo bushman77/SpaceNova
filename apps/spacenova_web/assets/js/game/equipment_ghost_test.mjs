@@ -54,4 +54,12 @@ test("projector requires a separate confirmation after a successful current-posi
   ghost.active={construction:true,approved:true}
   ghost.toolAction()
   assert.equal(checks,3);assert.equal(placements,1)
+  let built=0
+  ghost.placeFoundation=()=>built++
+  ghost.active={construction:true,foundationTarget:{id:"claim"},approved:false}
+  ghost.toolAction()
+  assert.equal(checks,4);assert.equal(built,0)
+  ghost.active.approved=true
+  ghost.toolAction()
+  assert.equal(built,1);assert.equal(placements,1)
 })

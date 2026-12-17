@@ -272,7 +272,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
       if stage == "analysis" do
         assert {:error, :insufficient_materials} = Inventory.starter_research(near, masonry, "prototype")
         refute Research.researched?(pilot.id, masonry)
-        assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, "granite", 8, "extra-granite")
+        assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, "granite", 7, "extra-granite")
       end
     end
     assert Research.researched?(pilot.id, masonry)
@@ -283,10 +283,10 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert Enum.map(designs, & &1.id) == ["granite_foundation", "granite_wall", "granite_doorway"]
     assert SpaceNova.Skills.practice_counts(pilot.id) == %{mechanical_engineering: 1, construction: 1}
     assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot.id)
-    assert Enum.find(entries, &(&1.item_id == "granite")).quantity == 6
+    assert Enum.find(entries, &(&1.item_id == "granite")).quantity == 5
     refute Enum.any?(entries, &(&1.item_id in ["scrap_metal", "branch"]))
     assert {:error, _} = SurfaceEquipment.construction_project(pilot.id, "granite_wall", "primary", near)
-    assert {:ok, %{can_confirm: false, granite_held: 6, blueprint: %{id: "granite_wall"}}} =
+    assert {:ok, %{can_confirm: false, granite_held: 5, blueprint: %{id: "granite_wall"}}} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near)
     assert {:error, :territorial_claim_required} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near, %{x: 4.0, z: 8.0, yaw: 0.0})
@@ -296,7 +296,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, {:granted, claim_kit}} = Inventory.grant(pilot.id, bag.id, "territorial_claim", 1, "claim-kit")
     wild = facts(pilot.id, 90.0, 20.0) |> Map.put(:occupied_bounds, [])
     assert {:ok, %{territorial_claim: %{owned: false, entry_id: ^claim_kit}}} = SurfaceGathering.snapshot(wild)
-    assert {:ok, %{kind: "territorial_claim", owned: true}} =
+    assert {:ok, %{id: claim_id, kind: "territorial_claim", owned: true}} =
       Inventory.claim_territory(pilot.id, claim_kit, "masonry-plot", %{x: 90.0, z: 17.5, yaw: 0.0}, wild)
     assert {:ok, %{territorial_claim: %{owned: true, entry_id: nil}}} = SurfaceGathering.snapshot(wild)
     assert {:ok, %{can_confirm: false, pose: %{x: 92.5}}} =
@@ -306,6 +306,46 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:error, :outside_owned_territory} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", edge,
         %{x: 95.0, z: 20.0, yaw: 0.0})
+
+    snap = %{x: 90.0, z: 17.5, yaw: 0.0}
+    assert {:ok, %{claim_anchor: %{id: ^claim_id}, can_confirm: false}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_foundation", "secondary", wild)
+    assert {:ok, %{status: "claim_foundation", can_confirm: false, granite_held: 5}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_foundation", "secondary", wild, snap)
+    assert {:error, :insufficient_materials} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "not-enough", snap, wild)
+    assert {:ok, %{entries: short}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(short, &(&1.item_id == "granite")).quantity == 5
+    assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, "granite", 1, "last-granite")
+    assert {:ok, %{status: "claim_foundation", can_confirm: true, pose: %{foundation: %{top_y: top}}}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_foundation", "secondary", wild, snap)
+    assert {:error, _} = Inventory.build_claim_foundation(other.id, claim_id, "secondary", "foreign", snap,
+      %{wild | user_id: other.id})
+    assert {:error, :claim_foundation_snap_required} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "off-centre", %{snap | x: 90.1}, wild)
+    assert {:error, _} = Inventory.build_claim_foundation(pilot.id, claim_id, "primary", "wrong-tool", snap, wild)
+    assert {:error, _} = Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "occupied", snap,
+      %{wild | occupied_bounds: [%{min_x: 89.1, max_x: 89.2, min_z: 17.0, max_z: 18.0}]})
+    assert {:ok, %{entries: before_build}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(before_build, &(&1.item_id == "granite")).quantity == 6
+    assert {:ok, %{id: ^claim_id, foundation: %{top_y: ^top}, owned: true}} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "first-foundation", snap, wild)
+    assert {:ok, %{entries: after_build}} = Inventory.personal_snapshot(pilot.id)
+    refute Enum.any?(after_build, &(&1.item_id == "granite"))
+    assert {:ok, %{id: ^claim_id}} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "first-foundation", snap, wild)
+    assert {:error, :foundation_already_built} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "duplicate", snap, wild)
+    assert {:ok, %{entries: ^after_build}} = Inventory.personal_snapshot(pilot.id)
+    assert {:ok, floor_y} = CompiledSurface.ground(90.0, 18.4)
+    assert_in_delta top, floor_y + 0.15, 1.0e-6
+    assert {:ok, ^top} = CompiledSurface.walking_ground(90.0, 18.4)
+    assert CompiledSurface.clear_step?(90.0, 18.6, 90.0, 18.45)
+    refute CompiledSurface.clear_step?(90.0, 18.25, 90.0, 18.1)
+    assert :ok = SpaceNova.World.EquipmentRestoration.restore()
+    assert {:ok, ^top} = CompiledSurface.walking_ground(90.0, 18.4)
+    assert {:ok, %{instances: [%{id: ^claim_id, owned: true, foundation: %{top_y: ^top}}]}} =
+      SpaceNova.World.TerritorialClaim.snapshot(wild)
   end
 
   test "claim confirmation is durable, consumes once and protects the whole plot" do

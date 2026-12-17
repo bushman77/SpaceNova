@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import {equipmentPreviewPose} from "./equipment_placement_preview.mjs"
+import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
 import {claimConsole,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
 
 export function equipmentProposal(pose, rotation=0) {
@@ -94,7 +94,7 @@ export class EquipmentGhost {
     this.rotate?.addEventListener("click",()=>{if(this.active?.model){this.active.rotation+=Math.PI/12;this.active.checked=null;this.frame()}this.focus?.()})
     this.survey?.addEventListener("click",()=>this.check())
     this.confirm=root.querySelector("#equipment-preview-confirm")
-    this.confirm?.addEventListener("click",()=>this.placeClaim())
+    this.confirm?.addEventListener("click",()=>this.active?.construction?this.placeFoundation():this.placeClaim())
     root.querySelector("#equipment-preview-cancel")?.addEventListener("click",()=>{this.cancel();this.focus?.()})
     window.addEventListener("wheel",e=>{
       if((this.active?.construction||this.active?.projectorClaim)&&this.active.model&&e.deltaY!==0){
@@ -199,7 +199,9 @@ export class EquipmentGhost {
     const ctx=this.context()
     if(!same(state.ctx,ctx)){this.cancel();return}
     if(!state.group)return
-    const proposal=equipmentProposal(ctx.pose,state.rotation)
+    const proposed=equipmentProposal(ctx.pose,state.rotation)
+    const proposal=state.construction?snapClaimFoundation(state.descriptor,proposed,ctx.world):proposed
+    state.foundationTarget=state.construction?claimFoundationTarget(state.descriptor,proposal,ctx.world):null
     let pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
     const key=JSON.stringify(proposal)
     if(state.key!==key){state.key=key;state.checked=null;state.approved=false;state.rejected=false;state.requestKey=null}
@@ -212,8 +214,13 @@ export class EquipmentGhost {
       if(!updateClaimAreaProjection(state.claimArea,ctx.world,proposal.x,state.group.position.y,proposal.z))pose=null
     }
     state.pose=pose
-    if(this.confirm){this.confirm.hidden=!state.claim;this.confirm.disabled=!state.approved||!pose||!!state.busy}
     const enough=!state.construction||state.descriptor.granite_held>=state.descriptor.blueprint.granite
+    if(this.confirm){
+      this.confirm.hidden=!state.claim&&!state.foundationTarget
+      this.confirm.textContent=state.foundationTarget?"Build foundation":"Confirm claim"
+      this.confirm.disabled=!state.approved||!pose||!enough||!!state.busy
+    }
+    this.rotate.disabled=!!state.foundationTarget
     const tint=pose&&enough&&!state.rejected?0x41de99:0xef5350
     if(state.claim)colorClaimArea(state.claimArea,!!(pose&&enough&&!state.rejected))
     else state.outline.material.color.setHex(tint)
@@ -221,13 +228,15 @@ export class EquipmentGhost {
     this.survey.disabled=!pose||!!state.busy
     if(!state.busy){
       const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+state.descriptor.blueprint.granite:""
-      this.message(state.checked||((pose?(enough?"Local candidate valid · check with server":"Insufficient granite · survey only"):"Local placement blocked"+(state.claim?" · leave protected Gateway and avoid other claims":state.construction?" · build within your claimed land":""))+cost))
+      this.message(state.checked||((state.foundationTarget?"Snapped beneath claim · ":"")+
+        (pose?(enough?"Local candidate valid · check with server":"Insufficient granite · survey only"):"Local placement blocked"+(state.claim?" · leave protected Gateway and avoid other claims":state.construction?" · clear terrain and stay within your claimed land":""))+cost))
     }
   }
   toolAction(){
     this.frame()
     // An approved claim still needs a separate, deliberate second press.
     if(this.active?.projectorClaim&&this.active.approved)return this.placeClaim()
+    if(this.active?.construction&&this.active.foundationTarget&&this.active.approved)return this.placeFoundation()
     return this.check()
   }
   async placeClaim(){
@@ -248,6 +257,26 @@ export class EquipmentGhost {
       if(this.active===s){s.busy=false;this.frame()}
     }
   }
+  async placeFoundation(){
+    this.frame()
+    const s=this.active,ctx=this.context()
+    if(!s?.construction||!s.foundationTarget||!s.approved||!s.pose||s.busy||!same(s.ctx,ctx))return
+    const key=s.key,claim=s.foundationTarget.id
+    s.requestKey??=crypto.randomUUID()
+    s.busy=true;this.confirm.disabled=true;this.survey.disabled=true
+    this.message("Building granite foundation…")
+    try{
+      const row=await request(ctx.channel,"construction_place",{blueprint_id:s.blueprintId,slot:s.slot,
+        claim_id:claim,request_key:s.requestKey,...s.proposal})
+      if(row.id!==claim||!row.owned||!row.foundation)throw Error("Invalid foundation receipt")
+      if(this.active===s)this.cancel()
+      this.onClaimPlaced?.();this.focus?.()
+    }catch(error){
+      if(this.active===s&&s.key===key)s.checked="Foundation not confirmed: "+(error?.message||String(error))+" · retry"
+    }finally{
+      if(this.active===s){s.busy=false;this.frame()}
+    }
+  }
   async check(){
     const s=this.active,ctx=this.context()
     if(!s?.pose||s.busy||!same(s.ctx,ctx))return
@@ -258,10 +287,14 @@ export class EquipmentGhost {
         :await request(ctx.channel,"equipment_placement_preview",{entry_id:s.entry,...s.proposal})
       if(this.active!==s||s.key!==key)return
       if(s.construction){
-        if(r.blueprint?.id!==s.blueprintId||r.surface_revision!==ctx.id||r.can_confirm!==false)
+        if(r.blueprint?.id!==s.blueprintId||r.surface_revision!==ctx.id||
+          (r.can_confirm!==false&&!(s.foundationTarget&&r.status==="claim_foundation"&&r.claim_id===s.foundationTarget.id)))
           throw Error("Construction context changed")
         s.descriptor.granite_held=r.granite_held
-        s.checked="Server survey passed · granite "+r.granite_held+"/"+r.blueprint.granite+" · building not enabled"
+        s.approved=r.can_confirm===true&&r.status==="claim_foundation"&&r.claim_id===s.foundationTarget?.id
+        s.checked=s.approved?"Server survey passed · LMB / RT or Build foundation":
+          "Server survey passed · granite "+r.granite_held+"/"+r.blueprint.granite+
+          (s.foundationTarget?" · insufficient granite":" · building not enabled")
       }else if(s.claim){
         if(r.kind!=="territorial_claim"||r.surface_revision!==ctx.id||r.can_confirm!==true)
           throw Error("Territorial claim context changed")

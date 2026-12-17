@@ -1,7 +1,7 @@
 defmodule Core.World.ConstructionBlueprints do
   @moduledoc """
-  First three masonry designs. Envelopes are conservative survey shapes,
-  not yet commissioned movement colliders or settlement recipes.
+  First three masonry designs. The initial claim-centred foundation is
+  commissioned as walking support; other shapes remain survey envelopes.
   """
   @technology "construction.basic_masonry"
   @blueprints [

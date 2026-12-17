@@ -761,6 +761,17 @@ defmodule SpaceNova.World do
   end
   def construction_survey(_, _), do: {:error, :invalid_blueprint}
 
+  def construction_place(session_id, %{"blueprint_id" => "granite_foundation", "slot" => slot,
+        "claim_id" => claim_id, "request_key" => key, "x" => x, "z" => z, "yaw" => yaw})
+      when slot in ["primary", "secondary"] and is_binary(claim_id) and byte_size(claim_id) == 36 and
+           is_binary(key) and byte_size(key) in 1..128 and is_number(x) and is_number(z) and is_number(yaw) do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.IndustrialInventory.build_claim_foundation(facts.user_id, claim_id, slot, key,
+        %{x: x, z: z, yaw: yaw}, facts)
+    end)
+  end
+  def construction_place(_, _), do: {:error, :invalid_placement_request}
+
   @doc "Read restored public equipment instances from the live surface revision."
   def surface_equipment_snapshot(session_id) do
     Simulation.surface_equipment_preview(session_id, fn facts ->

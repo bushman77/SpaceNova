@@ -1,7 +1,7 @@
 defmodule SpaceNova.World.TerritorialClaim do
   use Ecto.Schema
   import Ecto.Query
-  alias Core.World.{CompiledSurface, EquipmentCollision, EquipmentPlacement, Territory}
+  alias Core.World.{ClaimFoundation, CompiledSurface, EquipmentCollision, EquipmentPlacement, Territory}
   alias SpaceNova.Repo
 
   @primary_key {:id, Ecto.UUID, autogenerate: true}
@@ -15,6 +15,8 @@ defmodule SpaceNova.World.TerritorialClaim do
     field :y, :float
     field :z, :float
     field :yaw, :float
+    field :foundation_top_y, :float
+    field :foundation_request_key, :string
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -29,9 +31,13 @@ defmodule SpaceNova.World.TerritorialClaim do
     extent = 0.4 * (abs(:math.cos(row.yaw)) + abs(:math.sin(row.yaw)))
     bounds = %{min_x: row.x - extent, max_x: row.x + extent,
       min_z: row.z - extent, max_z: row.z + extent}
-    if is_number(row.y) and abs(row.yaw) <= :math.pi() and Territory.claimable?(territory, []) do
+    foundation = if is_number(row.foundation_top_y),
+      do: ClaimFoundation.descriptor(row.x, row.z, row.foundation_top_y), else: nil
+    if is_number(row.y) and abs(row.yaw) <= :math.pi() and Territory.claimable?(territory, []) and
+        ((is_nil(foundation) and is_nil(row.foundation_request_key)) or
+         (is_binary(row.foundation_request_key) and ClaimFoundation.valid?(foundation, row.x, row.y, row.z))) do
       {:ok, %{id: row.id, kind: "territorial_claim", x: row.x, y: row.y, z: row.z,
-        yaw: row.yaw, bounds: bounds, territory: territory, height_m: 1.2}}
+        yaw: row.yaw, bounds: bounds, territory: territory, height_m: 1.2, foundation: foundation}}
     else
       {:error, {:invalid_territorial_claim, row.id}}
     end
@@ -56,11 +62,15 @@ defmodule SpaceNova.World.TerritorialClaim do
     end
   end
 
-  def owned_bounds(user_id, region, revision) do
+  def owned(user_id, region, revision) do
     case Repo.get_by(__MODULE__, user_id: user_id, region_id: region) do
-      %__MODULE__{surface_revision: ^revision, x: x, z: z} -> {:ok, Territory.bounds(x, z)}
+      %__MODULE__{surface_revision: ^revision} = row -> {:ok, row}
       _ -> {:error, :territorial_claim_required}
     end
+  end
+
+  def owned_bounds(user_id, region, revision) do
+    with {:ok, row} <- owned(user_id, region, revision), do: {:ok, Territory.bounds(row.x, row.z)}
   end
 
   def snapshot(facts) do

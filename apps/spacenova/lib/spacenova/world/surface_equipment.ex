@@ -1,12 +1,12 @@
 defmodule SpaceNova.World.SurfaceEquipment do
   @moduledoc """
   Personal holdings, advisory equipment placement and starter territory surveys.
-  Only the separately commissioned local-playtest claim console can be settled;
-  modular stone structures and general equipment remain survey-only.
+  The local-playtest claim console and its first snapped foundation can be
+  settled; other modular structures and general equipment remain survey-only.
   """
   import Ecto.Query
   alias Core.Inventory.{Catalog, CutterPower}
-  alias Core.World.{CompiledSurface, EquipmentPlacement, EquipmentCollision, Territory}
+  alias Core.World.{ClaimFoundation, CompiledSurface, EquipmentPlacement, EquipmentCollision, Territory}
   alias SpaceNova.IndustrialInventory, as: Inventory
   alias SpaceNova.Repo
   alias SpaceNova.World.{EquipmentAsset, PlacedEquipment, TerritorialClaim, EquipmentRestoration, SurfaceGathering}
@@ -132,7 +132,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
-  @doc "Read researched construction designs. No construction placement is commissioned yet."
+  @doc "Read researched construction designs."
   def construction_blueprints(user_id) do
     alias Core.World.ConstructionBlueprints
     if SpaceNova.Research.researched?(user_id, ConstructionBlueprints.technology()),
@@ -154,28 +154,68 @@ defmodule SpaceNova.World.SurfaceEquipment do
       held = personal.entries |> Enum.filter(&(&1.item_id == "granite" and is_nil(&1.slot) and &1.condition > 0))
         |> Enum.map(& &1.quantity) |> Enum.sum()
       manifest = ConstructionBlueprints.manifest(blueprint)
-      descriptor = %{blueprint: blueprint, surface_revision: facts.surface_revision,
+      claim = case TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision) do
+        {:ok, row} -> row
+        _ -> nil
+      end
+      anchor = if blueprint.id == "granite_foundation" and not is_nil(claim) and is_nil(claim.foundation_top_y),
+        do: %{id: claim.id, x: claim.x, z: claim.z, yaw: 0.0}, else: nil
+      descriptor = %{blueprint: blueprint, surface_revision: facts.surface_revision, claim_anchor: anchor,
         collision: manifest["collision"], interaction: manifest["interaction"],
         granite_held: held, can_confirm: false, status: "survey_only", half: Territory.half()}
-      if is_nil(proposal) do
-        {:ok, descriptor}
-      else
-        with {:ok, plot} <- TerritorialClaim.owned_bounds(user_id, facts.region_id, facts.surface_revision),
-             {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
-             {:ok, existing} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
-             {:ok, pose} <- EquipmentPlacement.validate(manifest, proposal, facts.pilot,
-               Enum.map(existing, & &1.bounds) ++ facts.occupied_bounds ++ Territory.protected_bounds(), terrain),
-             true <- Territory.contains?(plot, pose.bounds) do
-          {:ok, Map.put(descriptor, :pose, pose)}
-        else
-          {:error, _} = error -> error
-          _ -> {:error, :outside_owned_territory}
-        end
+      cond do
+        is_nil(proposal) -> {:ok, descriptor}
+        is_nil(claim) -> {:error, :territorial_claim_required}
+        anchor && ClaimFoundation.snapped?(proposal, anchor) ->
+          with {:ok, pose} <- first_foundation_pose(claim, blueprint, proposal, facts) do
+            {:ok, Map.merge(descriptor, %{pose: pose, can_confirm: held >= blueprint.granite,
+              status: "claim_foundation", claim_id: claim.id})}
+          end
+        true ->
+          with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
+               {:ok, existing} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
+               {:ok, pose} <- EquipmentPlacement.validate(manifest, proposal, facts.pilot,
+                 placement_bounds(existing) ++ facts.occupied_bounds ++ Territory.protected_bounds(), terrain),
+               true <- Territory.contains?(Territory.bounds(claim.x, claim.z), pose.bounds) do
+            {:ok, Map.put(descriptor, :pose, pose)}
+          else
+            {:error, _} = error -> error
+            _ -> {:error, :outside_owned_territory}
+          end
       end
     else
       {:error, _} = error -> error
       _ -> {:error, :projector_power_or_research_required}
     end
+  end
+
+  # Only the single snapped slab may ignore its own pedestal. Nothing else
+  # ignores collisions, occupancy, ownership, supported terrain or reach.
+  defp first_foundation_pose(claim, blueprint, proposal, facts) do
+    with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
+         {:ok, existing} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
+         {:ok, pose} <- EquipmentPlacement.validate(Core.World.ConstructionBlueprints.manifest(blueprint),
+           proposal, facts.pilot, placement_bounds(Enum.reject(existing, &(&1.id == claim.id))) ++
+             facts.occupied_bounds ++ Territory.protected_bounds(), terrain),
+         true <- Territory.contains?(Territory.bounds(claim.x, claim.z), pose.bounds),
+         top = pose.y + ClaimFoundation.rise(),
+         foundation = ClaimFoundation.descriptor(claim.x, claim.z, top),
+         true <- ClaimFoundation.valid?(foundation, claim.x, claim.y, claim.z),
+         true <- terrain.clear.(pose.bounds, {top, top + 1.8}) do
+      {:ok, Map.merge(pose, %{y: top - ClaimFoundation.thickness(), foundation: foundation})}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :placement_blocked}
+    end
+  end
+
+  defp placement_bounds(rows) do
+    Enum.flat_map(rows, fn row ->
+      case Map.get(row, :foundation) do
+        %{bounds: b} -> [row.bounds, b]
+        _ -> [row.bounds]
+      end
+    end)
   end
 
   defp configured_binding(item_id) do

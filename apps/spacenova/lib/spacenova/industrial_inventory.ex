@@ -701,6 +701,51 @@ defmodule SpaceNova.IndustrialInventory do
 
   def claim_territory(_, _, _, _, _), do: {:error, :invalid_placement_request}
 
+  @doc "Settle the single foundation below an owned claim, with an atomic material debit."
+  def build_claim_foundation(user_id, claim_id, slot, request_key, proposal, facts)
+      when is_integer(user_id) and is_binary(claim_id) and slot in ["primary", "secondary"] and
+           is_binary(request_key) and byte_size(request_key) in 1..128 and is_map(proposal) and is_map(facts) do
+    alias SpaceNova.World.{TerritorialClaim, EquipmentRestoration, SurfaceEquipment, SurfaceGathering}
+    alias Core.World.{ClaimFoundation, CompiledSurface}
+
+    result = Repo.transaction(fn ->
+      lock_account!(user_id)
+      Ecto.Adapters.SQL.query!(Repo, "SELECT pg_advisory_xact_lock($1::bigint)", [6_031_251_401])
+      unless facts[:user_id] == user_id and SurfaceGathering.crafting_available?(facts),
+        do: Repo.rollback(:placement_not_authorized)
+      claim = unwrap!(TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision))
+      unless claim.id == claim_id and ClaimFoundation.snapped?(proposal, claim),
+        do: Repo.rollback(:claim_foundation_snap_required)
+
+      if claim.foundation_request_key do
+        unless claim.foundation_request_key == request_key, do: Repo.rollback(:foundation_already_built)
+        {claim, unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))}
+      else
+        storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
+          Repo.rollback(:insufficient_materials)
+        storage = lock_storage!(user_id, storage.id)
+        before = load(storage)
+        descriptor = unwrap!(SurfaceEquipment.construction_project(user_id, "granite_foundation", slot, facts, proposal))
+        unless descriptor.status == "claim_foundation" and descriptor.claim_id == claim_id and descriptor.can_confirm,
+          do: Repo.rollback(:insufficient_materials)
+        after_build = unwrap!(Container.consume_materials(before, %{"granite" => descriptor.blueprint.granite}, Catalog.all()))
+        updated = claim |> Ecto.Changeset.change(%{foundation_top_y: descriptor.pose.foundation.top_y,
+          foundation_request_key: request_key}) |> Repo.update!()
+        rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))
+        _ = unwrap!(CompiledSurface.prepare_equipment(facts.surface_revision, rows))
+        persist!(storage, before, after_build)
+        {updated, rows}
+      end
+    end)
+
+    with {:ok, {claim, rows}} <- result,
+         :ok <- CompiledSurface.restore_equipment(claim.surface_revision, rows),
+         {:ok, descriptor} <- TerritorialClaim.descriptor(claim, claim.surface_revision) do
+      {:ok, Map.put(descriptor, :owned, true)}
+    end
+  end
+  def build_claim_foundation(_, _, _, _, _, _), do: {:error, :invalid_placement_request}
+
   def approved_placement_binding(%{item_id: item_id, key: key, revision: revision, root: root} = binding)
        when is_binary(item_id) and is_binary(key) and is_binary(revision) and is_binary(root) do
     # The binding must be explicitly configured on the server; no client or

@@ -142,8 +142,31 @@ is a subsequent asset task. Collision updates are serialized by the map and
 polled by clients; movement remains server-authoritative. Migrate before
 starting the updated server.
 
-Permanent structures, claim expansion/removal and native multiplayer testing
-remain outstanding. No taxes, maintenance or offline mining are introduced.
+### First claim foundation
+
+Once Basic masonry is researched, select the granite foundation with the
+charged Construction Projector and aim near your own bare claim console.
+The projection snaps to the console centre and world axes within 1.25 m of
+the ordinary aim point. Check placement, then press LMB/RT again or choose
+Build foundation. Six granite is consumed once. The existing 2 × 2 × 0.25 m
+slab is partly embedded (top 0.15 m above the highest sampled ground) and the
+console is raised onto it. The original 10 × 10 m territory is unchanged.
+
+The existing terrain relief, clearance, reach and occupancy checks still apply.
+Only the exact owned, unbuilt console may be excluded from this snapped
+placement's intersection check. The authenticated server revalidates research,
+projector, charge, ownership, position, materials and the complete collision
+snapshot before debiting the backpack. The claim record now persists an
+optional foundation top and replay key. Migrate before restarting.
+
+Both movement implementations use the persisted slab top for walking support;
+the console remains a solid obstacle. The slab is not a horizontal blocking
+collider and raw terrain is unchanged for surveys and resource spawning. Only
+the first snapped tile is permanent: other foundation locations, walls and
+doorways remain survey-only. Steep/unsupported terrain may still block the
+slab. Expansion/removal, building on top of other pieces, resource suppression
+under buildings and native multiplayer verification remain outstanding.
+No taxes, maintenance or offline mining are introduced.
 
 
 ### Crafting interface
