@@ -772,6 +772,27 @@ defmodule SpaceNova.World do
   end
   def construction_place(_, _), do: {:error, :invalid_placement_request}
 
+  def construction_demolition_preview(session_id, %{"claim_id" => claim_id, "slot" => slot,
+        "kind" => kind, "i" => i, "j" => j})
+      when is_binary(claim_id) and byte_size(claim_id) == 36 and slot in ["primary", "secondary"] and
+           kind in ["foundation", "claim"] and is_integer(i) and i in -2..2 and is_integer(j) and j in -2..2 do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceEquipment.demolition_preview(facts.user_id, claim_id, slot, kind, {i, j}, facts)
+    end)
+  end
+  def construction_demolition_preview(_, _), do: {:error, :invalid_demolition_target}
+
+  def construction_demolish(session_id, %{"claim_id" => claim_id, "slot" => slot,
+        "kind" => kind, "i" => i, "j" => j, "token" => token})
+      when is_binary(claim_id) and byte_size(claim_id) == 36 and slot in ["primary", "secondary"] and
+           kind in ["foundation", "claim"] and is_integer(i) and i in -2..2 and is_integer(j) and j in -2..2 and
+           is_binary(token) and byte_size(token) == 64 do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.IndustrialInventory.demolish_claim_piece(facts.user_id, claim_id, slot, kind, {i, j}, token, facts)
+    end)
+  end
+  def construction_demolish(_, _), do: {:error, :invalid_demolition_target}
+
   @doc "Read restored public equipment instances from the live surface revision."
   def surface_equipment_snapshot(session_id) do
     Simulation.surface_equipment_preview(session_id, fn facts ->

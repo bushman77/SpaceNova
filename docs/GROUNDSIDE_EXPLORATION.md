@@ -183,9 +183,30 @@ centre and owner are unchanged. The authenticated collision snapshot restores
 all walkable slabs together. The tool remains in construction mode after each
 successful placement. Run the new database migration before restart.
 
-Walls and doorways, vertical stacking, removal, resource suppression under
+Walls and doorways, vertical stacking, resource suppression under
 buildings and native multiplayer verification remain outstanding. Steep terrain
 can still block a tile; no floating foundations, taxes or offline mining.
+
+    
+### Demolition mode
+
+Equip the charged Construction Projector and press **X** (or click Demolish
+in the projector panel). Aim directly at an installed granite foundation or
+Territorial Claim; the targeted piece receives a red outline. LMB/RT first
+checks the selected piece, then a separate press confirms the removal.
+Escape or X exits; switching held slots cancels. Demolition remains open after
+success. Only the authenticated owner within four metres can remove a piece.
+Step clear of the target, and ensure other pilots are not standing on it.
+Remove outer tiles without disconnecting the grid; remove the centre last,
+then reclaim the console to release the territory. Each slab returns six
+granite and a removed console returns its kit. If the inventory cannot accept
+the refund, neither removal nor refund commits. The server rechecks the target
+and retires its build receipt, preventing an old request from rebuilding the
+removed slab. Other clients receive the normal refreshed equipment snapshot.
+No migration is needed beyond the existing foundation-grid migration. Walls
+and doorways do not yet settle, so there is nothing permanent to demolish there.
+The client uses conservative ray/box targeting; native visual playtest remains
+pending.
 
 
 ### Crafting interface

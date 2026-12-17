@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import {demolitionTarget,demolitionPayload} from "./construction_demolition.mjs"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
 import {claimRow,gridCell,cellStatus,gridAim,createConstructionGrid,updateConstructionGrid,claimSurfaces} from "./construction_grid.mjs"
 import {claimConsole,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
@@ -94,8 +95,11 @@ export class EquipmentGhost {
     this.survey=root.querySelector("#equipment-preview-survey")
     this.rotate?.addEventListener("click",()=>{if(this.active?.model){this.active.rotation+=Math.PI/12;this.active.checked=null;this.frame()}this.focus?.()})
     this.survey?.addEventListener("click",()=>this.check())
+    this.mode=root.querySelector("#equipment-preview-mode")
+    this.hint=root.querySelector("#equipment-preview-hint")
+    this.mode?.addEventListener("click",()=>this.toggleDemolition(this.active?.slot))
     this.confirm=root.querySelector("#equipment-preview-confirm")
-    this.confirm?.addEventListener("click",()=>this.active?.construction?this.placeFoundation():this.placeClaim())
+    this.confirm?.addEventListener("click",()=>this.active?.demolition?this.demolish():this.active?.construction?this.placeFoundation():this.placeClaim())
     root.querySelector("#equipment-preview-cancel")?.addEventListener("click",()=>{this.cancel();this.focus?.()})
     window.addEventListener("wheel",e=>{
       if((this.active?.construction||this.active?.projectorClaim)&&this.active.model&&e.deltaY!==0){
@@ -115,7 +119,15 @@ export class EquipmentGhost {
     disposeEquipmentModel(this.active?.grid?.root)
     this.active=null
     if(this.panel)this.panel.hidden=true
-    if(this.confirm)this.confirm.hidden=true
+    if(this.confirm){
+      this.confirm.hidden=true
+      this.confirm.classList?.remove("border-rose-500","text-rose-200")
+      this.confirm.classList?.add("border-emerald-500")
+    }
+    if(this.mode){this.mode.hidden=true;this.mode.textContent="Demolish [X]"}
+    if(this.survey)this.survey.textContent="Check placement"
+    if(this.rotate)this.rotate.hidden=false
+    if(this.hint)this.hint.textContent="Aim at grid cells · Scroll to rotate walls · LMB / RT check · Second press builds valid foundation or claim · Esc cancel"
   }
   async start(item,{projector=false,slot=null}={}){
     this.cancel()
@@ -124,6 +136,7 @@ export class EquipmentGhost {
     const token=this.generation
     const state={ctx,rotation:0,entry:item.id,checked:null,projectorClaim:projector,slot}
     this.active=state;this.panel.hidden=false
+    if(this.mode)this.mode.hidden=!projector
     if(this.title)this.title.textContent="Equipment placement preview"
     this.rotate.disabled=this.survey.disabled=true
     this.message("Reading owned equipment revision…")
@@ -174,6 +187,7 @@ export class EquipmentGhost {
     const token=this.generation
     const state={ctx,rotation:0,construction:true,blueprintId:blueprint.id,slot,checked:null}
     this.active=state;this.panel.hidden=false
+    if(this.mode)this.mode.hidden=false
     if(this.title)this.title.textContent=blueprint.name+" · construction projector"
     this.rotate.disabled=this.survey.disabled=true
     this.message("Checking the equipped projector and researched blueprint…")
@@ -196,12 +210,103 @@ export class EquipmentGhost {
       if(token===this.generation)this.message("Projection unavailable: "+(error?.message||String(error)))
     }
   }
+  toggleDemolition(slot){
+    if(this.active?.busy)return false
+    if(this.active?.demolition){this.cancel();this.focus?.();return true}
+    if(!["primary","secondary"].includes(slot)||!this.available())return false
+    this.cancel()
+    const ctx=this.context(),group=new THREE.Group()
+    const geometry=new THREE.BoxGeometry(1,1,1)
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+      color:0xff3d4b,transparent:true,opacity:.24,depthWrite:false
+    }))
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry),
+      new THREE.LineBasicMaterial({color:0xff5967,transparent:true,opacity:.95})))
+    group.add(mesh);group.visible=false;ctx.interior.node.add(group)
+    this.active={ctx,group,slot,demolition:true,target:null,approved:false}
+    this.panel.hidden=false
+    this.title.textContent="Construction projector · Demolition"
+    this.rotate.hidden=true
+    this.survey.textContent="Check target"
+    this.confirm.classList?.remove("border-emerald-500")
+    this.confirm.classList?.add("border-rose-500","text-rose-200")
+    if(this.mode){this.mode.hidden=false;this.mode.textContent="Exit demolition [X]"}
+    if(this.hint)this.hint.textContent="Aim at a built piece · LMB / RT check · Second press demolishes · Esc cancel"
+    this.frame();this.focus?.();return true
+  }
+  frameDemolition(s,ctx){
+    const target=demolitionTarget(ctx.pose,ctx.world)
+    if(s.removedWorld!==ctx.world){s.removedWorld=null;s.removedKey=null}
+    const next=target?.key===s.removedKey?null:target
+    if(s.key!==next?.key){
+      s.key=next?.key;s.approved=false;s.checked=null;s.token=null
+    }
+    s.target=next
+    s.group.visible=!!next
+    if(next){
+      const [a,b]=[next.min,next.max]
+      s.group.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2)
+      s.group.scale.set(b[0]-a[0]+.025,b[1]-a[1]+.025,b[2]-a[2]+.025)
+    }
+    this.survey.disabled=!next?.owned||!!s.busy
+    this.confirm.hidden=!s.approved
+    this.confirm.textContent="Demolish piece"
+    this.confirm.disabled=!next?.owned||!s.approved||!!s.busy
+    if(!s.busy){
+      const name=next?.kind==="claim"?"Territorial Claim":"Granite foundation"
+      this.message(s.checked||(!next?(s.lastReceipt||"Aim at a built piece within 4 m"):
+        !next.owned?"This piece belongs to another pilot":name+" · Check target to demolish"))
+    }
+  }
+  async checkDemolition(){
+    const s=this.active,ctx=this.context()
+    if(!s?.demolition||!s.target?.owned||s.busy||!same(s.ctx,ctx))return
+    const key=s.key,payload=demolitionPayload(s.target,s.slot)
+    s.busy=true;s.approved=false;s.token=null;this.message("Checking demolition…")
+    try{
+      const r=await request(ctx.channel,"construction_demolition_preview",payload)
+      if(this.active!==s||s.key!==key)return
+      if(r.claim_id!==payload.claim_id||r.kind!==payload.kind||!/^([a-f0-9]{64})$/.test(r.token))
+        throw Error("Demolition target changed")
+      s.token=r.token;s.approved=true
+      s.checked="Recover "+r.quantity+" "+(r.item_id==="granite"?"granite":"Territorial Claim kit")+" · LMB / RT confirm demolition"
+    }catch(error){
+      if(this.active===s&&s.key===key)s.checked="Demolition blocked: "+String(error.message||error).replaceAll("_"," ")
+    }finally{
+      if(this.active===s){s.busy=false;this.frame();this.focus?.()}
+    }
+  }
+  async demolish(){
+    this.frame()
+    const s=this.active,ctx=this.context()
+    if(!s?.demolition||!s.approved||!s.token||!s.target?.owned||s.busy||!same(s.ctx,ctx))return
+    const key=s.key,payload=demolitionPayload(s.target,s.slot)
+    s.busy=true;this.message("Demolishing…")
+    try{
+      const r=await request(ctx.channel,"construction_demolish",{...payload,token:s.token})
+      if(r.claim_id!==payload.claim_id||r.kind!==payload.kind)throw Error("Invalid demolition receipt")
+      if(this.active===s){
+        s.approved=false;s.token=null;s.checked=null;s.removedKey=key;s.removedWorld=ctx.world
+        s.lastReceipt="Piece removed · recovered "+r.quantity+" "+(r.item_id==="granite"?"granite":"Territorial Claim kit")
+      }
+      this.onClaimPlaced?.();this.focus?.()
+    }catch(error){
+      if(this.active===s&&s.key===key){
+        s.approved=false;s.token=null;s.checked="Demolition failed: "+String(error.message||error).replaceAll("_"," ")
+      }
+      // A lost response may have committed; refresh before allowing another check.
+      this.onClaimPlaced?.()
+    }finally{
+      if(this.active===s){s.busy=false;this.frame()}
+    }
+  }
   frame(){
     const state=this.active
     if(!state)return
     const ctx=this.context()
     if(!same(state.ctx,ctx)){this.cancel();return}
     if(!state.group)return
+    if(state.demolition)return this.frameDemolition(state,ctx)
     const free=equipmentProposal(ctx.pose,state.rotation)
     const proposed=state.construction?gridAim(ctx.pose,ctx.world,free):free
     const proposal=state.construction?snapClaimFoundation(state.descriptor,proposed,ctx.world):proposed
@@ -250,6 +355,7 @@ export class EquipmentGhost {
   }
   toolAction(){
     this.frame()
+    if(this.active?.demolition)return this.active.approved?this.demolish():this.checkDemolition()
     // An approved claim still needs a separate, deliberate second press.
     if(this.active?.projectorClaim&&this.active.approved)return this.placeClaim()
     if(this.active?.construction&&this.active.foundationTarget&&this.active.approved)return this.placeFoundation()
@@ -299,6 +405,7 @@ export class EquipmentGhost {
     }
   }
   async check(){
+    if(this.active?.demolition){this.frame();return this.checkDemolition()}
     const s=this.active,ctx=this.context()
     if(!s?.pose||s.busy||!same(s.ctx,ctx))return
     const key=s.key;s.busy=true;s.rejected=false;this.survey.disabled=true;this.message("Checking authoritative position…")

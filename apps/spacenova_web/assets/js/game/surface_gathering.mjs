@@ -237,7 +237,7 @@ export class SurfaceGathering {
     const blueprint=this.currentBlueprint(s)
     const projectorLabel=showProjector?(!blueprint?this.missingBlueprint(s):
       !this.projectorReady(s)?String(active?.projector_reason||"power pack required").replaceAll("_"," "):
-      blueprint.name+(blueprint.kind==="territorial_claim"?" · [LMB / RT] Project claim":" · [B] Cycle blueprint · [LMB / RT] Project")):null
+      blueprint.name+(blueprint.kind==="territorial_claim"?" · [LMB / RT] Project claim":" · [B] Cycle blueprint · [LMB / RT] Project · [X] Demolish")):null
     const label = !interactive ? "" : message || (projectorLabel?projectorLabel+power+recharge+held:
       s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
       firing ? "Cutter firing · Aim at a deposit"+power :

@@ -368,6 +368,60 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert :ok = SpaceNova.World.EquipmentRestoration.restore()
     assert {:ok, %{instances: [%{id: ^claim_id, foundation_tiles: [%{i: 1, j: 0, top_y: ^top}]}]}} =
       SpaceNova.World.TerritorialClaim.snapshot(from)
+
+    # Extend once more, then verify that an intermediate slab and the centre
+    # cannot be removed while they support another connected cell.
+    far = %{from | pilot: %{from.pilot | x: 94.0}}
+    assert {:ok, %{foundation_tiles: [_, _]}} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "third-tile", %{adjacent | x: 94.0}, far)
+    assert {:error, :foundation_supports_other_tiles} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {1, 0}, from)
+    assert {:error, :foundation_supports_other_tiles} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {0, 0}, wild)
+    assert {:error, :remove_foundations_first} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "claim", {0, 0}, wild)
+    assert {:error, _} =
+      SurfaceEquipment.demolition_preview(other.id, claim_id, "secondary", "foundation", {2, 0}, %{far | user_id: other.id})
+    assert {:error, _} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "primary", "foundation", {2, 0}, far)
+    assert {:error, :demolition_out_of_reach} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {2, 0}, wild)
+    assert {:error, :demolition_occupied} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {2, 0},
+        %{far | pilot: %{far.pilot | z: 17.5}})
+    assert {:ok, %{token: token, quantity: 6}} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {2, 0}, far)
+    assert {:error, :demolition_target_changed} =
+      Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, String.duplicate("0", 64), far)
+    assert {:ok, %{quantity: 6, item_id: "granite"}} =
+      Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, token, far)
+    assert {:error, :foundation_not_built} =
+      Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, token, far)
+    assert {:ok, %{entries: refunded}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(refunded, &(&1.item_id == "granite")).quantity == 6
+    assert {:ok, raw} = CompiledSurface.ground(94.0, 17.5)
+    assert {:ok, ^raw} = CompiledSurface.walking_ground(94.0, 17.5)
+
+    # A delayed build replay cannot recreate the removed tile.
+    assert {:error, :foundation_request_retired} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "third-tile", %{adjacent | x: 94.0}, far)
+    # Rebuilding the cell cannot reuse an earlier demolition confirmation.
+    assert {:ok, _} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "rebuilt-third-tile", %{adjacent | x: 94.0}, far)
+    assert {:error, :demolition_target_changed} =
+      Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, token, far)
+    for {kind, cell, location} <- [{"foundation", {2, 0}, far}, {"foundation", {1, 0}, from},
+      {"foundation", {0, 0}, wild}, {"claim", {0, 0}, wild}] do
+      assert {:ok, %{token: current_token}} =
+        SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", kind, cell, location)
+      assert {:ok, _} = Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", kind, cell, current_token, location)
+    end
+    assert {:ok, %{entries: cleared}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(cleared, &(&1.item_id == "granite")).quantity == 18
+    assert Enum.find(cleared, &(&1.item_id == "territorial_claim")).quantity == 1
+    assert :ok = SpaceNova.World.EquipmentRestoration.restore()
+    assert {:ok, %{instances: []}} = SpaceNova.World.TerritorialClaim.snapshot(wild)
+    assert {:ok, ^floor_y} = CompiledSurface.walking_ground(90.0, 18.4)
   end
 
   test "claim confirmation is durable, consumes once and protects the whole plot" do

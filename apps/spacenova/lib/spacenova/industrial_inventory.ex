@@ -716,6 +716,8 @@ defmodule SpaceNova.IndustrialInventory do
       claim = unwrap!(TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision))
       unless claim.id == claim_id, do: Repo.rollback(:claim_foundation_snap_required)
       cell = unwrap!(ClaimFoundation.cell(proposal, claim))
+      if Repo.get_by(Grant, user_id: user_id, source_key: retired_foundation_key(claim.id, request_key)),
+        do: Repo.rollback(:foundation_request_retired)
       receipt = ClaimFoundation.receipt(claim, cell)
       if receipt do
         unless receipt == request_key, do: Repo.rollback(:foundation_already_built)
@@ -753,6 +755,64 @@ defmodule SpaceNova.IndustrialInventory do
     end
   end
   def build_claim_foundation(_, _, _, _, _, _), do: {:error, :invalid_placement_request}
+
+  @doc "Remove one currently approved owned piece and recover its materials atomically."
+  def demolish_claim_piece(user_id, claim_id, slot, kind, cell, token, facts)
+      when is_integer(user_id) and is_binary(claim_id) and slot in ["primary", "secondary"] and
+           kind in ["foundation", "claim"] and is_binary(token) and byte_size(token) == 64 do
+    alias SpaceNova.World.{TerritorialClaim, EquipmentRestoration, SurfaceEquipment}
+    alias Core.World.{ClaimFoundation, CompiledSurface}
+
+    result = Repo.transaction(fn ->
+      lock_account!(user_id)
+      Ecto.Adapters.SQL.query!(Repo, "SELECT pg_advisory_xact_lock($1::bigint)", [6_031_251_401])
+      target = unwrap!(SurfaceEquipment.demolition_preview(user_id, claim_id, slot, kind, cell, facts))
+      unless target.token == token, do: Repo.rollback(:demolition_target_changed)
+      claim = unwrap!(TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision))
+      storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
+        Repo.rollback(:storage_unavailable)
+      storage = lock_storage!(user_id, storage.id)
+      before = load(storage)
+      entry = %Entry{id: Ecto.UUID.generate(), item_id: target.item_id, quantity: target.quantity}
+      recovered = unwrap!(Container.add(before, entry, Catalog.all()))
+      recovered = unwrap!(Container.compact_materials(recovered, Catalog.all()))
+
+      # Retire the old build key permanently. A delayed/replayed build must
+      # not silently spend the recovered materials to recreate this slab.
+      if kind == "foundation" do
+        source = retired_foundation_key(claim.id, ClaimFoundation.receipt(claim, cell))
+        credited = Enum.find(recovered.entries, &(&1.id == entry.id)) ||
+          Enum.find(recovered.entries, &(&1.item_id == entry.item_id and &1.condition == entry.condition and is_nil(&1.slot)))
+        Repo.insert!(%Grant{user_id: user_id, source_key: source, entry_id: credited.id,
+          item_id: target.item_id, quantity: target.quantity})
+      end
+
+      case {kind, cell} do
+        {"claim", {0, 0}} -> Repo.delete!(claim)
+        {"foundation", {0, 0}} ->
+          claim |> Ecto.Changeset.change(%{foundation_top_y: nil, foundation_request_key: nil}) |> Repo.update!()
+        {"foundation", _} ->
+          claim |> Ecto.Changeset.change(%{foundation_tiles: Map.delete(claim.foundation_tiles, ClaimFoundation.key(cell))})
+          |> Repo.update!()
+      end
+
+      rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))
+      _ = unwrap!(CompiledSurface.prepare_equipment(facts.surface_revision, rows))
+      persist!(storage, before, recovered)
+      {rows, %{claim_id: claim_id, kind: kind, item_id: target.item_id, quantity: target.quantity}}
+    end)
+
+    with {:ok, {rows, receipt}} <- result,
+         :ok <- CompiledSurface.restore_equipment(facts.surface_revision, rows) do
+      {:ok, receipt}
+    end
+  end
+  def demolish_claim_piece(_, _, _, _, _, _, _), do: {:error, :invalid_demolition_target}
+
+  defp retired_foundation_key(claim_id, request_key) do
+    digest = :crypto.hash(:sha256, :erlang.term_to_binary({claim_id, request_key}))
+    "groundside-demolished-foundation:" <> Base.encode16(digest, case: :lower)
+  end
 
   def approved_placement_binding(%{item_id: item_id, key: key, revision: revision, root: root} = binding)
        when is_binary(item_id) and is_binary(key) and is_binary(revision) and is_binary(root) do

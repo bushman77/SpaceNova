@@ -14,9 +14,10 @@
       <button type="button" id="equipment-preview-rotate" class="rounded border border-slate-600 px-3 py-1">Rotate 15°</button>
       <button type="button" id="equipment-preview-survey" class="rounded border border-cyan-500 px-3 py-1">Check placement</button>
       <button type="button" id="equipment-preview-confirm" hidden class="rounded border border-emerald-500 px-3 py-1">Confirm claim</button>
+      <button type="button" id="equipment-preview-mode" hidden class="rounded border border-rose-500/70 px-3 py-1 text-rose-200">Demolish [X]</button>
       <button type="button" id="equipment-preview-cancel" class="rounded border border-slate-600 px-3 py-1">Cancel</button>
     </div>
-    <p class="mt-2 text-xs text-slate-400">Aim at grid cells · Scroll to rotate walls · LMB / RT check · Second press builds valid foundation or claim · Esc cancel</p>
+    <p id="equipment-preview-hint" class="mt-2 text-xs text-slate-400">Aim at grid cells · Scroll to rotate walls · LMB / RT check · Second press builds valid foundation or claim · Esc cancel</p>
   </section>
   <%!-- Invisible pointer surface, not a 2D renderer. The atlas owns 2D navigation. --%>
   <div

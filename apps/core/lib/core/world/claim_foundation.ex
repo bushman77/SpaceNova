@@ -50,6 +50,21 @@ defmodule Core.World.ClaimFoundation do
     end
   end
 
+  @doc "Only remove a cell if the remaining grid stays anchored to its centre."
+  def removable(claim, cell) do
+    cells = built_cells(claim)
+    remaining = List.delete(cells, cell)
+
+    cond do
+      cell not in cells -> {:error, :foundation_not_built}
+      cell == {0, 0} and remaining != [] -> {:error, :foundation_supports_other_tiles}
+      cell == {0, 0} -> :ok
+      not connected?(List.delete(remaining, {0, 0}), [{0, 0}]) ->
+        {:error, :foundation_supports_other_tiles}
+      true -> :ok
+    end
+  end
+
   # Persisted cells are bounded, connected to the centre and cannot reuse a
   # receipt; coordinates and height are derived, never stored from the client.
   def extensions(claim) do

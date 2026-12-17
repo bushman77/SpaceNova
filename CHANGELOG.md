@@ -1,3 +1,9 @@
+## 2026-12-17 — Construction projector demolition mode
+
+- Equip a charged Construction Projector and press X (or Demolish in the projection panel). Aim at a built piece for a red highlight, press LMB/RT to check, and press again to confirm. Escape or X exits; switching held slots cancels. The mode stays open for successive removals.
+- The server accepts only owned claim consoles and connected granite foundation cells within 4 m; occupied pieces, disconnected remaining slabs and a claim with any foundation are protected. Recover six granite per slab or the claim kit, subject to inventory capacity. Removal, refund and retired build receipts settle together; the complete collision snapshot is rebuilt. No migration required.
+- Verified: 110 available Node tests passed (including new demolition target and confirmation regressions) and client syntax checked. Added ExUnit coverage for ownership, equipped tool, reach, occupancy, connected support, stale/replayed confirmation, recovery, old build replay and restoration. Mix/ExUnit/precommit and native playtesting remain pending because Elixir is unavailable here. Walls and doorways remain survey-only.
+
 ## 2026-12-16 — Claim-centred construction grid and connected foundations
 
 - Construction previews display a terrain-following, world-aligned five-by-five grid of 2 × 2 m cells inside the existing 10 × 10 m claim. The bare claim automatically selects its centre foundation, and subsequent aiming selects a cell (including downward centre-screen terrain targeting); foundations do not rotate. Wall and doorway surveys snap to cardinal grid edges. Placement prompts distinguish occupied, disconnected, out-of-reach and player-obstructed cells.

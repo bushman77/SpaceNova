@@ -191,6 +191,66 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
+  @doc "Authorize a demolition target and bind confirmation to its current persisted state."
+  def demolition_preview(user_id, claim_id, slot, kind, cell, facts) do
+    with true <- facts[:user_id] == user_id and SurfaceGathering.crafting_available?(facts),
+         {:ok, personal} <- Inventory.personal_snapshot(user_id),
+         true <- slot in ["primary", "secondary"] and Enum.any?(personal.entries, fn entry ->
+           entry.item_id == "construction_projector" and entry.slot == slot and entry.condition > 0
+         end),
+         %{} = pack <- CutterPower.equipped_pack(personal.entries),
+         true <- CutterPower.charge(pack) > 0,
+         {:ok, claim} <- TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision),
+         true <- claim.id == claim_id,
+         {:ok, row} <- TerritorialClaim.descriptor(claim, facts.surface_revision),
+         {:ok, target} <- demolition_target(claim, row, kind, cell),
+         :ok <- demolition_reach(target.bounds, facts) do
+      # The token becomes stale after any mutation of this claim, even when
+      # a later foundation occupies the same coordinates.
+      token = :crypto.hash(:sha256, :erlang.term_to_binary(
+        {claim.id, claim.updated_at, claim.foundation_request_key, claim.foundation_tiles, kind, cell}, [:deterministic]))
+        |> Base.encode16(case: :lower)
+      {:ok, Map.merge(target, %{claim_id: claim.id, kind: kind, token: token})}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :demolition_not_authorized}
+    end
+  end
+
+  defp demolition_target(claim, row, "claim", {0, 0}) do
+    if ClaimFoundation.built_cells(claim) == [] do
+      {:ok, %{bounds: row.bounds, item_id: "territorial_claim", quantity: 1}}
+    else
+      {:error, :remove_foundations_first}
+    end
+  end
+
+  defp demolition_target(claim, _row, "foundation", cell) do
+    with :ok <- ClaimFoundation.removable(claim, cell),
+         {:ok, blueprint} <- Core.World.ConstructionBlueprints.fetch("granite_foundation") do
+      pose = ClaimFoundation.proposal(claim, cell)
+      {:ok, %{bounds: ClaimFoundation.bounds(pose.x, pose.z), item_id: "granite", quantity: blueprint.granite}}
+    end
+  end
+
+  defp demolition_target(_, _, _, _), do: {:error, :invalid_demolition_target}
+
+  defp demolition_reach(bounds, %{pilot: %{x: x, z: z}} = facts) do
+    cx = (bounds.min_x + bounds.max_x) / 2
+    cz = (bounds.min_z + bounds.max_z) / 2
+    own = %{min_x: x - 0.30, max_x: x + 0.30, min_z: z - 0.30, max_z: z + 0.30}
+    occupied = [own | Map.get(facts, :occupied_bounds, [])]
+
+    cond do
+      :math.sqrt((x - cx) ** 2 + (z - cz) ** 2) > 4.0 -> {:error, :demolition_out_of_reach}
+      Enum.any?(occupied, fn b ->
+        b.min_x <= bounds.max_x and b.max_x >= bounds.min_x and
+          b.min_z <= bounds.max_z and b.max_z >= bounds.min_z
+      end) -> {:error, :demolition_occupied}
+      true -> :ok
+    end
+  end
+
   # Canonical grid cells are disjoint except for shared edges. Only the
   # centre cell ignores its own pedestal; extensions retain that collision.
   defp foundation_pose(claim, blueprint, cell, facts) do
