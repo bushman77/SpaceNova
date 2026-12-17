@@ -1,7 +1,7 @@
 defmodule SpaceNova.World.SurfaceEquipment do
   @moduledoc """
   Personal holdings, advisory equipment placement and starter territory surveys.
-  The local-playtest claim console and its first snapped foundation can be
+  The local-playtest claim console and its connected foundation grid can be
   settled; other modular structures and general equipment remain survey-only.
   """
   import Ecto.Query
@@ -158,7 +158,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
         {:ok, row} -> row
         _ -> nil
       end
-      anchor = if blueprint.id == "granite_foundation" and not is_nil(claim) and is_nil(claim.foundation_top_y),
+      anchor = if claim,
         do: %{id: claim.id, x: claim.x, z: claim.z, yaw: 0.0}, else: nil
       descriptor = %{blueprint: blueprint, surface_revision: facts.surface_revision, claim_anchor: anchor,
         collision: manifest["collision"], interaction: manifest["interaction"],
@@ -166,8 +166,10 @@ defmodule SpaceNova.World.SurfaceEquipment do
       cond do
         is_nil(proposal) -> {:ok, descriptor}
         is_nil(claim) -> {:error, :territorial_claim_required}
-        anchor && ClaimFoundation.snapped?(proposal, anchor) ->
-          with {:ok, pose} <- first_foundation_pose(claim, blueprint, proposal, facts) do
+        blueprint.id == "granite_foundation" ->
+          with {:ok, cell} <- ClaimFoundation.cell(proposal, claim),
+               :ok <- ClaimFoundation.buildable(claim, cell),
+               {:ok, pose} <- foundation_pose(claim, blueprint, cell, facts) do
             {:ok, Map.merge(descriptor, %{pose: pose, can_confirm: held >= blueprint.granite,
               status: "claim_foundation", claim_id: claim.id})}
           end
@@ -189,18 +191,26 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
-  # Only the single snapped slab may ignore its own pedestal. Nothing else
-  # ignores collisions, occupancy, ownership, supported terrain or reach.
-  defp first_foundation_pose(claim, blueprint, proposal, facts) do
+  # Canonical grid cells are disjoint except for shared edges. Only the
+  # centre cell ignores its own pedestal; extensions retain that collision.
+  defp foundation_pose(claim, blueprint, cell, facts) do
+    proposal = ClaimFoundation.proposal(claim, cell)
     with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
          {:ok, existing} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
+         occupied = Enum.flat_map(existing, fn row ->
+           if row.id == claim.id do
+             if cell == {0, 0}, do: [], else: [row.bounds]
+           else
+             placement_bounds([row])
+           end
+         end),
          {:ok, pose} <- EquipmentPlacement.validate(Core.World.ConstructionBlueprints.manifest(blueprint),
-           proposal, facts.pilot, placement_bounds(Enum.reject(existing, &(&1.id == claim.id))) ++
-             facts.occupied_bounds ++ Territory.protected_bounds(), terrain),
+           proposal, facts.pilot, occupied ++ facts.occupied_bounds ++ Territory.protected_bounds(), Map.put(terrain, :relief, 0.23)),
          true <- Territory.contains?(Territory.bounds(claim.x, claim.z), pose.bounds),
-         top = pose.y + ClaimFoundation.rise(),
-         foundation = ClaimFoundation.descriptor(claim.x, claim.z, top),
-         true <- ClaimFoundation.valid?(foundation, claim.x, claim.y, claim.z),
+         top = claim.foundation_top_y || min(pose.y + ClaimFoundation.rise(), pose.terrain_low + ClaimFoundation.thickness()),
+         foundation = ClaimFoundation.descriptor(proposal.x, proposal.z, top),
+         true <- (cell != {0, 0} or ClaimFoundation.valid?(foundation, claim.x, claim.y, claim.z)),
+         true <- ClaimFoundation.grade_supported?(pose.bounds, top, terrain.ground),
          true <- terrain.clear.(pose.bounds, {top, top + 1.8}) do
       {:ok, Map.merge(pose, %{y: top - ClaimFoundation.thickness(), foundation: foundation})}
     else
@@ -211,10 +221,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
 
   defp placement_bounds(rows) do
     Enum.flat_map(rows, fn row ->
-      case Map.get(row, :foundation) do
-        %{bounds: b} -> [row.bounds, b]
-        _ -> [row.bounds]
-      end
+      [row.bounds | Enum.map(ClaimFoundation.surfaces(row), & &1.bounds)]
     end)
   end
 

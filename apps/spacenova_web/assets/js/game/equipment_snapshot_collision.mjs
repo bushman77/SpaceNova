@@ -1,6 +1,7 @@
 // Restored objects are horizontally solid, matching Core. No model-derived
 // collision, stacking or client-owned transform authority.
 import {claimBounds,validPlot,contains,PROTECTED,TERRITORY_HALF} from "./territorial_claim.mjs"
+import {claimSurfaces,tileBounds,tileKey,sameBounds,adjacent} from "./construction_grid.mjs"
 const LIMIT=512,RADIUS=.30
 const digest=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s)
 export function validBounds(b,half=60){
@@ -39,9 +40,26 @@ export function validateEquipmentSnapshot(snapshot,revision){
       if(f!=null){
         const expectedFoundation={min_x:row.x-1,max_x:row.x+1,min_z:row.z-1,max_z:row.z+1}
         if(!validBounds(f.bounds,TERRITORY_HALF)||!contains(t,f.bounds)||f.thickness_m!==.25||
-           !Number.isFinite(f.top_y)||f.top_y<row.y+.04||f.top_y>row.y+.26||
+           !Number.isFinite(f.top_y)||f.top_y<row.y+.015||f.top_y>row.y+.26||
            Object.keys(expectedFoundation).some(k=>Math.abs(f.bounds[k]-expectedFoundation[k])>1e-6))
           throw Error("Invalid claim foundation")
+      }
+      const tiles=row.foundation_tiles??[]
+      if(!Array.isArray(tiles)||tiles.length>24||(!f&&tiles.length))throw Error("Invalid foundation grid")
+      const tileIds=new Set(["0:0"])
+      for(const tile of tiles){
+        const {i,j}=tile,key=tileKey(i,j)
+        if(!Number.isInteger(i)||!Number.isInteger(j)||Math.abs(i)>2||Math.abs(j)>2||
+           tileIds.has(key)||tile.thickness_m!==.25||tile.top_y!==f.top_y||
+           !sameBounds(tile.bounds,tileBounds(row.x+2*i,row.z+2*j))||!contains(t,tile.bounds))
+          throw Error("Invalid foundation tile")
+        tileIds.add(key)
+      }
+      let pending=tiles.slice(),connected=[{i:0,j:0}]
+      while(pending.length){
+        const next=pending.filter(tile=>adjacent(tile,connected))
+        if(!next.length)throw Error("Disconnected foundation grid")
+        connected.push(...next);pending=pending.filter(tile=>!next.includes(tile))
       }
       plots.push(t)
     }
@@ -51,7 +69,7 @@ export function validateEquipmentSnapshot(snapshot,revision){
 }
 export function withEquipmentCollision(world,snapshot){
   const bounds=snapshot.instances.map(row=>({...row.bounds}))
-  const foundations=snapshot.instances.filter(row=>row.kind==="territorial_claim"&&row.foundation).map(row=>row.foundation)
+  const foundations=snapshot.instances.filter(row=>row.kind==="territorial_claim").flatMap(claimSurfaces)
   const placementBounds=[...bounds,...foundations.map(f=>({...f.bounds})),...snapshot.protected_bounds.map(b=>({...b}))]
   function support(x,z){
     return foundations.find(f=>x>=f.bounds.min_x&&x<=f.bounds.max_x&&z>=f.bounds.min_z&&z<=f.bounds.max_z)

@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
+import {claimRow,gridCell,cellStatus,gridAim,createConstructionGrid,updateConstructionGrid,claimSurfaces} from "./construction_grid.mjs"
 import {claimConsole,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
 
 export function equipmentProposal(pose, rotation=0) {
@@ -111,6 +112,7 @@ export class EquipmentGhost {
   cancel(){
     this.generation++
     disposeEquipmentModel(this.active?.group)
+    disposeEquipmentModel(this.active?.grid?.root)
     this.active=null
     if(this.panel)this.panel.hidden=true
     if(this.confirm)this.confirm.hidden=true
@@ -187,7 +189,8 @@ export class EquipmentGhost {
       const outline=new THREE.LineSegments(new THREE.EdgesGeometry(box),new THREE.LineBasicMaterial({color:0x41de99}))
       box.dispose();outline.position.y=h/2
       group.add(art.model,outline);ctx.interior.node.add(group)
-      Object.assign(state,{descriptor,group,model:art.model,outline,material:art.material,lineMaterial:art.lineMaterial})
+      const grid=createConstructionGrid();ctx.interior.node.add(grid.root)
+      Object.assign(state,{descriptor,group,grid,model:art.model,outline,material:art.material,lineMaterial:art.lineMaterial})
       this.rotate.disabled=false;this.frame()
     }catch(error){
       if(token===this.generation)this.message("Projection unavailable: "+(error?.message||String(error)))
@@ -199,8 +202,12 @@ export class EquipmentGhost {
     const ctx=this.context()
     if(!same(state.ctx,ctx)){this.cancel();return}
     if(!state.group)return
-    const proposed=equipmentProposal(ctx.pose,state.rotation)
+    const free=equipmentProposal(ctx.pose,state.rotation)
+    const proposed=state.construction?gridAim(ctx.pose,ctx.world,free):free
     const proposal=state.construction?snapClaimFoundation(state.descriptor,proposed,ctx.world):proposed
+    const row=state.construction?claimRow(state.descriptor,ctx.world):null
+    const cell=state.construction?gridCell(proposal,row):null
+    if(state.grid)updateConstructionGrid(state.grid,row,ctx.world)
     state.foundationTarget=state.construction?claimFoundationTarget(state.descriptor,proposal,ctx.world):null
     let pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
     const key=JSON.stringify(proposal)
@@ -220,7 +227,7 @@ export class EquipmentGhost {
       this.confirm.textContent=state.foundationTarget?"Build foundation":"Confirm claim"
       this.confirm.disabled=!state.approved||!pose||!enough||!!state.busy
     }
-    this.rotate.disabled=!!state.foundationTarget
+    this.rotate.disabled=state.blueprintId==="granite_foundation"&&!!row
     const tint=pose&&enough&&!state.rejected?0x41de99:0xef5350
     if(state.claim)colorClaimArea(state.claimArea,!!(pose&&enough&&!state.rejected))
     else state.outline.material.color.setHex(tint)
@@ -228,8 +235,17 @@ export class EquipmentGhost {
     this.survey.disabled=!pose||!!state.busy
     if(!state.busy){
       const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+state.descriptor.blueprint.granite:""
-      this.message(state.checked||((state.foundationTarget?"Snapped beneath claim · ":"")+
-        (pose?(enough?"Local candidate valid · check with server":"Insufficient granite · survey only"):"Local placement blocked"+(state.claim?" · leave protected Gateway and avoid other claims":state.construction?" · clear terrain and stay within your claimed land":""))+cost))
+      const gridLabel=state.blueprintId==="granite_foundation"&&row?
+        (cell?"Cell "+(cell.i+3)+", "+(cell.j+3)+" · ":""):""
+      let reason=state.blueprintId==="granite_foundation"&&row?cellStatus(row,cell):""
+      if(!reason&&!pose&&state.blueprintId==="granite_foundation"&&cell){
+        const dx=Math.abs(ctx.pose.x-cell.x),dz=Math.abs(ctx.pose.z-cell.z)
+        reason=Math.hypot(dx,dz)>4?"Move within 4 m of the selected cell":
+          dx<=1.3&&dz<=1.3?"Step outside the selected cell":"Uneven or obstructed ground"
+      }
+      this.message(state.checked||(gridLabel+(pose?(enough?"Ready · check placement":"Insufficient granite"):
+        reason||"Placement blocked"+(state.claim?" · leave protected Gateway and avoid other claims":
+          state.construction?" · move within reach and use supported, clear terrain":""))+cost))
     }
   }
   toolAction(){
@@ -261,16 +277,21 @@ export class EquipmentGhost {
     this.frame()
     const s=this.active,ctx=this.context()
     if(!s?.construction||!s.foundationTarget||!s.approved||!s.pose||s.busy||!same(s.ctx,ctx))return
-    const key=s.key,claim=s.foundationTarget.id
+    const key=s.key,claim=s.foundationTarget.id,cell=s.foundationTarget.cell
     s.requestKey??=crypto.randomUUID()
     s.busy=true;this.confirm.disabled=true;this.survey.disabled=true
     this.message("Building granite foundation…")
     try{
       const row=await request(ctx.channel,"construction_place",{blueprint_id:s.blueprintId,slot:s.slot,
         claim_id:claim,request_key:s.requestKey,...s.proposal})
-      if(row.id!==claim||!row.owned||!row.foundation)throw Error("Invalid foundation receipt")
-      if(this.active===s)this.cancel()
+      if(row.id!==claim||!row.owned||!claimSurfaces(row).some(t=>t.i===cell.i&&t.j===cell.j))
+        throw Error("Invalid foundation receipt")
+      const stillActive=this.active===s
+      if(stillActive)this.cancel()
       this.onClaimPlaced?.();this.focus?.()
+      // Keep building mode open; the refreshed authoritative descriptor and
+      // equipment snapshot determine the next available cell and material count.
+      if(stillActive)this.startConstruction(s.descriptor.blueprint,s.slot)
     }catch(error){
       if(this.active===s&&s.key===key)s.checked="Foundation not confirmed: "+(error?.message||String(error))+" · retry"
     }finally{

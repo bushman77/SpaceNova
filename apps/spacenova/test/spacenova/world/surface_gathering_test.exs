@@ -321,7 +321,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
       SurfaceEquipment.construction_project(pilot.id, "granite_foundation", "secondary", wild, snap)
     assert {:error, _} = Inventory.build_claim_foundation(other.id, claim_id, "secondary", "foreign", snap,
       %{wild | user_id: other.id})
-    assert {:error, :claim_foundation_snap_required} =
+    assert {:error, :foundation_grid_required} =
       Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "off-centre", %{snap | x: 90.1}, wild)
     assert {:error, _} = Inventory.build_claim_foundation(pilot.id, claim_id, "primary", "wrong-tool", snap, wild)
     assert {:error, _} = Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "occupied", snap,
@@ -346,6 +346,28 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, ^top} = CompiledSurface.walking_ground(90.0, 18.4)
     assert {:ok, %{instances: [%{id: ^claim_id, owned: true, foundation: %{top_y: ^top}}]}} =
       SpaceNova.World.TerritorialClaim.snapshot(wild)
+
+    assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, "granite", 12, "grid-granite")
+    adjacent = %{x: 92.0, z: 17.5, yaw: 0.0}
+    from = %{wild | pilot: %{wild.pilot | x: 92.0}}
+    assert {:error, :foundation_needs_neighbor} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "disconnected",
+        %{adjacent | x: 94.0}, from)
+    assert {:error, :request_key_conflict} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "first-foundation", adjacent, from)
+    assert {:ok, %{status: "claim_foundation", can_confirm: true, pose: %{foundation: %{top_y: ^top}}}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_foundation", "secondary", from, adjacent)
+    assert {:ok, %{foundation_tiles: [%{i: 1, j: 0, top_y: ^top}]}} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "second-tile", adjacent, from)
+    assert {:ok, %{foundation_tiles: [%{i: 1, j: 0}]}} =
+      Inventory.build_claim_foundation(pilot.id, claim_id, "secondary", "second-tile", adjacent, from)
+    assert {:ok, %{entries: expanded}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(expanded, &(&1.item_id == "granite")).quantity == 6
+    assert {:ok, ^top} = CompiledSurface.walking_ground(92.0, 17.5)
+    assert CompiledSurface.clear_step?(90.9, 18.3, 91.05, 18.3)
+    assert :ok = SpaceNova.World.EquipmentRestoration.restore()
+    assert {:ok, %{instances: [%{id: ^claim_id, foundation_tiles: [%{i: 1, j: 0, top_y: ^top}]}]}} =
+      SpaceNova.World.TerritorialClaim.snapshot(from)
   end
 
   test "claim confirmation is durable, consumes once and protects the whole plot" do

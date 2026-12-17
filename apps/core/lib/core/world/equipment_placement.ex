@@ -21,7 +21,9 @@ defmodule Core.World.EquipmentPlacement do
              is_number(pz) and is_number(w) and is_number(h) and is_number(d) and
              is_list(existing) and is_function(ground, 2) and is_function(clear, 2) do
     half = Map.get(terrain, :half, 60.0)
-    with true <- abs(x) <= half and abs(z) <= half and abs(px) <= half and abs(pz) <= half,
+    relief = Map.get(terrain, :relief, @relief)
+    with true <- is_number(relief) and relief >= @relief and relief <= 0.23,
+         true <- abs(x) <= half and abs(z) <= half and abs(px) <= half and abs(pz) <= half,
          true <- abs(yaw) <= :math.pi(),
          true <- w >= 0.05 and w <= 30 and h >= 0.05 and h <= 30 and d >= 0.05 and d <= 30,
          true <- distance(x, z, px, pz) <= @reach,
@@ -29,12 +31,12 @@ defmodule Core.World.EquipmentPlacement do
          true <- inside?(bounds, half),
          true <- not contains?(bounds, px, pz, 0.30),
          true <- Enum.all?(existing, &(not overlaps?(bounds, &1))),
-         {:ok, y} <- foundation(bounds, ground),
+         {:ok, y, low} <- foundation(bounds, ground, relief),
          true <- clear.(bounds, {y, y + h}),
          {:ok, anchor} <- interaction_point(interaction, x, y, z, yaw),
          {:ok, anchor_y} <- ground.(anchor.x, anchor.z),
-         true <- abs(anchor_y - y) <= @relief do
-      {:ok, %{x: x, y: y, z: z, yaw: yaw, bounds: bounds, interaction: anchor}}
+         true <- abs(anchor_y - y) <= relief do
+      {:ok, %{x: x, y: y, z: z, yaw: yaw, bounds: bounds, interaction: anchor, terrain_low: low}}
     else
       {:error, _} = error -> error
       _ -> {:error, :placement_blocked}
@@ -71,7 +73,7 @@ defmodule Core.World.EquipmentPlacement do
 
   defp overlaps?(_, _), do: true
 
-  defp foundation(b, ground) do
+  defp foundation(b, ground, relief) do
     nx = max(1, ceil((b.max_x - b.min_x) / @sample_step))
     nz = max(1, ceil((b.max_z - b.min_z) / @sample_step))
 
@@ -87,7 +89,7 @@ defmodule Core.World.EquipmentPlacement do
           lo = if is_nil(low), do: y, else: min(low, y)
           hi = if is_nil(high), do: y, else: max(high, y)
 
-          if hi - lo <= @relief,
+          if hi - lo <= relief + 1.0e-8,
             do: {:cont, {:ok, lo, hi}},
             else: {:halt, {:error, :uneven_foundation}}
 
@@ -96,7 +98,7 @@ defmodule Core.World.EquipmentPlacement do
       end
     end)
     |> case do
-      {:ok, _, high} -> {:ok, high}
+      {:ok, low, high} -> {:ok, high, low}
       error -> error
     end
   end

@@ -66,7 +66,7 @@ test("first foundation snaps to the owned unbuilt pedestal only, without bypassi
   const local={...world,territories:[row],placementBounds:[row.bounds]}
   const proposal=snapClaimFoundation(descriptor,{x:90.4,z:.3,yaw:.9},local)
   assert.deepEqual(proposal,{x:90,z:0,yaw:0})
-  assert.equal(claimFoundationTarget(descriptor,proposal,local),row)
+  assert.deepEqual(claimFoundationTarget(descriptor,proposal,local).cell,{i:0,j:0,x:90,z:0,yaw:0})
   const pose=equipmentPreviewPose(descriptor,proposal,{x:90,z:2.5},local,local.placementBounds)
   assert.ok(pose)
   assert.ok(Math.abs(pose.y-6.9)<1e-8)

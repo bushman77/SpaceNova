@@ -17,6 +17,7 @@ defmodule SpaceNova.World.TerritorialClaim do
     field :yaw, :float
     field :foundation_top_y, :float
     field :foundation_request_key, :string
+    field :foundation_tiles, :map, default: %{}
     timestamps(type: :utc_datetime_usec)
   end
 
@@ -33,11 +34,13 @@ defmodule SpaceNova.World.TerritorialClaim do
       min_z: row.z - extent, max_z: row.z + extent}
     foundation = if is_number(row.foundation_top_y),
       do: ClaimFoundation.descriptor(row.x, row.z, row.foundation_top_y), else: nil
-    if is_number(row.y) and abs(row.yaw) <= :math.pi() and Territory.claimable?(territory, []) and
-        ((is_nil(foundation) and is_nil(row.foundation_request_key)) or
-         (is_binary(row.foundation_request_key) and ClaimFoundation.valid?(foundation, row.x, row.y, row.z))) do
+    with true <- is_number(row.y) and abs(row.yaw) <= :math.pi() and Territory.claimable?(territory, []),
+         true <- (is_nil(foundation) and is_nil(row.foundation_request_key)) or
+           (is_binary(row.foundation_request_key) and ClaimFoundation.valid?(foundation, row.x, row.y, row.z)),
+         {:ok, tiles} <- ClaimFoundation.extensions(row) do
       {:ok, %{id: row.id, kind: "territorial_claim", x: row.x, y: row.y, z: row.z,
-        yaw: row.yaw, bounds: bounds, territory: territory, height_m: 1.2, foundation: foundation}}
+        yaw: row.yaw, bounds: bounds, territory: territory, height_m: 1.2, foundation: foundation,
+        foundation_tiles: tiles}}
     else
       {:error, {:invalid_territorial_claim, row.id}}
     end

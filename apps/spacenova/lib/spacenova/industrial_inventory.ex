@@ -701,7 +701,7 @@ defmodule SpaceNova.IndustrialInventory do
 
   def claim_territory(_, _, _, _, _), do: {:error, :invalid_placement_request}
 
-  @doc "Settle the single foundation below an owned claim, with an atomic material debit."
+  @doc "Settle one connected grid cell below an owned claim, with an atomic material debit."
   def build_claim_foundation(user_id, claim_id, slot, request_key, proposal, facts)
       when is_integer(user_id) and is_binary(claim_id) and slot in ["primary", "secondary"] and
            is_binary(request_key) and byte_size(request_key) in 1..128 and is_map(proposal) and is_map(facts) do
@@ -714,13 +714,19 @@ defmodule SpaceNova.IndustrialInventory do
       unless facts[:user_id] == user_id and SurfaceGathering.crafting_available?(facts),
         do: Repo.rollback(:placement_not_authorized)
       claim = unwrap!(TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision))
-      unless claim.id == claim_id and ClaimFoundation.snapped?(proposal, claim),
-        do: Repo.rollback(:claim_foundation_snap_required)
-
-      if claim.foundation_request_key do
-        unless claim.foundation_request_key == request_key, do: Repo.rollback(:foundation_already_built)
+      unless claim.id == claim_id, do: Repo.rollback(:claim_foundation_snap_required)
+      cell = unwrap!(ClaimFoundation.cell(proposal, claim))
+      receipt = ClaimFoundation.receipt(claim, cell)
+      if receipt do
+        unless receipt == request_key, do: Repo.rollback(:foundation_already_built)
         {claim, unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))}
       else
+        if request_key in [claim.foundation_request_key | Map.values(claim.foundation_tiles)],
+          do: Repo.rollback(:request_key_conflict)
+        case ClaimFoundation.buildable(claim, cell) do
+          :ok -> :ok
+          {:error, reason} -> Repo.rollback(reason)
+        end
         storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
           Repo.rollback(:insufficient_materials)
         storage = lock_storage!(user_id, storage.id)
@@ -729,8 +735,10 @@ defmodule SpaceNova.IndustrialInventory do
         unless descriptor.status == "claim_foundation" and descriptor.claim_id == claim_id and descriptor.can_confirm,
           do: Repo.rollback(:insufficient_materials)
         after_build = unwrap!(Container.consume_materials(before, %{"granite" => descriptor.blueprint.granite}, Catalog.all()))
-        updated = claim |> Ecto.Changeset.change(%{foundation_top_y: descriptor.pose.foundation.top_y,
-          foundation_request_key: request_key}) |> Repo.update!()
+        attrs = if cell == {0, 0},
+          do: %{foundation_top_y: descriptor.pose.foundation.top_y, foundation_request_key: request_key},
+          else: %{foundation_tiles: Map.put(claim.foundation_tiles, ClaimFoundation.key(cell), request_key)}
+        updated = claim |> Ecto.Changeset.change(attrs) |> Repo.update!()
         rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))
         _ = unwrap!(CompiledSurface.prepare_equipment(facts.surface_revision, rows))
         persist!(storage, before, after_build)

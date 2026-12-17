@@ -3,6 +3,7 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"
 import {readEquipmentDigest,disposeEquipmentModel} from "./equipment_ghost.mjs"
 import {validateEquipmentSnapshot,withEquipmentCollision} from "./equipment_snapshot_collision.mjs"
 import {claimConsole,claimHologram} from "./territorial_claim.mjs"
+import {claimSurfaces} from "./construction_grid.mjs"
 
 function request(channel){
   return new Promise((resolve,reject)=>channel.push("surface_equipment_snapshot",{},5000)
@@ -87,13 +88,16 @@ export class SurfaceEquipmentInstances {
           b.max.y>(row.kind==="territorial_claim"?consoleY+row.height_m:2)+e)
           throw Error("Placed model exceeds persisted collision envelope")
         group.add(root)
-        if(row.kind==="territorial_claim"&&row.foundation){
-          // Original stone slab: its top coincides with the walking support.
-          const f=row.foundation
-          const slab=new THREE.Mesh(new THREE.BoxGeometry(2,f.thickness_m,2),
-            new THREE.MeshStandardMaterial({color:0x777b7a,roughness:.96,metalness:0}))
-          slab.position.set(row.x,f.top_y-f.thickness_m/2,row.z)
-          group.add(slab);models.set("foundation:"+row.id,slab)
+        if(row.kind==="territorial_claim"){
+          for(const f of claimSurfaces(row)){
+            const geometry=new THREE.BoxGeometry(2,f.thickness_m,2)
+            const shade=0x777b7a+(((f.i+2)*7+(f.j+2)*3)%3)*0x030303
+            const slab=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:shade,roughness:.96,metalness:0}))
+            const seams=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),
+              new THREE.LineBasicMaterial({color:0x323b3a,transparent:true,opacity:.42}))
+            slab.add(seams);slab.position.set(row.x+f.i*2,f.top_y-f.thickness_m/2,row.z+f.j*2)
+            group.add(slab);models.set("foundation:"+row.id+":"+f.i+":"+f.j,slab)
+          }
         }
         if(row.kind==="territorial_claim"&&row.owned){
           const volume=claimHologram();volume.material.opacity=.28

@@ -1,6 +1,6 @@
 defmodule Core.World.ConstructionBlueprints do
   @moduledoc """
-  First three masonry designs. The initial claim-centred foundation is
+  First three masonry designs. The connected claim foundation grid is
   commissioned as walking support; other shapes remain survey envelopes.
   """
   @technology "construction.basic_masonry"

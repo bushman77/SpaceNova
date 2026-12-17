@@ -37,7 +37,8 @@ defmodule Core.World.EquipmentCollision do
       Core.World.Territory.claimable?(t, []) and Core.World.Territory.contains?(t, b) and
       (is_nil(foundation) or
         (Core.World.ClaimFoundation.valid?(foundation, x, Map.get(row, :y), z) and
-         Core.World.Territory.contains?(t, foundation.bounds)))
+         Core.World.Territory.contains?(t, foundation.bounds))) and
+      Core.World.ClaimFoundation.valid_extensions?(row)
   end
   defp valid_instance_bounds?(%{bounds: b}), do: valid_bounds?(b)
 

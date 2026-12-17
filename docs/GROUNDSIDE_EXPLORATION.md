@@ -160,13 +160,32 @@ snapshot before debiting the backpack. The claim record now persists an
 optional foundation top and replay key. Migrate before restarting.
 
 Both movement implementations use the persisted slab top for walking support;
-the console remains a solid obstacle. The slab is not a horizontal blocking
-collider and raw terrain is unchanged for surveys and resource spawning. Only
-the first snapped tile is permanent: other foundation locations, walls and
-doorways remain survey-only. Steep/unsupported terrain may still block the
-slab. Expansion/removal, building on top of other pieces, resource suppression
-under buildings and native multiplayer verification remain outstanding.
-No taxes, maintenance or offline mining are introduced.
+the console remains a solid obstacle. Slabs are not horizontal blocking
+colliders and raw terrain is unchanged for surveys and resource spawning.
+
+### Connected construction grid
+
+The 10 × 10 m territory is a world-aligned five-by-five grid of 2 m cells
+centred on the claim. The original centre foundation is automatically selected
+until built. Afterwards, aim at the projected grid to select a cell; downward
+aim intersects the terrain and horizontal aim uses the existing preview range.
+Foundation rotation is locked. The cyan grid follows ground and built slab tops.
+Wall and doorway previews snap to cardinal edges but remain survey-only.
+
+A new foundation may be placed only on an unoccupied cell sharing an edge with
+a built cell. The centre sets the level for the entire grid. A slab may embed
+into terrain with up to 0.23 m relief, but every sampled point must fit within
+the 0.25 m slab thickness and leave the top exposed. Each cell costs six granite;
+the server derives the discrete cell/transform and rejects off-grid, duplicate,
+disconnected, unsupported, occupied, unauthorized or out-of-reach placements.
+The additional bounded cell receipts are persisted on the claim; the original
+centre and owner are unchanged. The authenticated collision snapshot restores
+all walkable slabs together. The tool remains in construction mode after each
+successful placement. Run the new database migration before restart.
+
+Walls and doorways, vertical stacking, removal, resource suppression under
+buildings and native multiplayer verification remain outstanding. Steep terrain
+can still block a tile; no floating foundations, taxes or offline mining.
 
 
 ### Crafting interface

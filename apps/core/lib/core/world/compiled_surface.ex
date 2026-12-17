@@ -84,7 +84,7 @@ defmodule Core.World.CompiledSurface do
   @doc """
   The default retains the original settlement survey constraints. The territory
   profile allows local wilderness ground elevations for starter claim consoles
-  and owned construction surveys, including the first claim-centred slab.
+  and owned construction surveys, including the claim-centred foundation grid.
   """
   def equipment_candidate(revision, profile \\ :settlement) do
     case current() do
@@ -108,7 +108,7 @@ defmodule Core.World.CompiledSurface do
   end
 
   # Terrain remains unchanged for resource placement and construction surveys.
-  # Walking sees the raised top of an installed first foundation.
+  # Walking sees the raised top of the installed claim foundation grid.
   def walking_ground(x, z), do: walking_ground(current(), x, z)
   def walking_ground(candidate, x, z) do
     with {:ok, y} <- ground(candidate, x, z) do
@@ -132,7 +132,7 @@ defmodule Core.World.CompiledSurface do
   def clear_step?(x, z, nx, nz) do
     candidate = current()
     rows = Map.get(candidate || %{}, :equipment_instances, [])
-    # A 0.30 m step is allowed only at the new slab, not on ordinary terrain.
+    # A 0.30 m step is allowed only at the new slabs, not on ordinary terrain.
     limit = if ClaimFoundation.support(rows, x, z) || ClaimFoundation.support(rows, nx, nz),
       do: 0.30, else: 0.20
     with {:ok, y} <- walking_ground(candidate, x, z),
