@@ -1,3 +1,9 @@
+## 2026-12-17 — Storage crate construction rules
+
+- Core placement rules for `granite_crate` on the new `fixture` socket, with a server-minted container identity per placement. Not yet placeable or visible in the client — no verification is possible at this commit beyond the Core suite.
+- Next: provision `kind: "base"` storage at build, refuse demolition while a crate holds anything, and add the owner/associate/guild access check behind one function. Then crate rendering, the E prompt and the transfer panel.
+- Core tests pass (11). Server ExUnit and precommit not run here. No migration required.
+
 ## 2026-12-17 — Lossy demolition refunds
 
 - Teardown now returns 75% of granite, so moving a wall costs material. In the desktop client, compare the recovered amount against the projector's build cost for a wall, a reinforced deck on an upper storey and a foundation tile, and confirm the preview and the confirmed removal report the same figure.

@@ -165,6 +165,49 @@ defmodule Core.World.TerritoryTest do
       ClaimPiece.restore(%{built | foundation_tiles: Map.delete(built.foundation_tiles, "1:0")})
   end
 
+  test "a storage crate carries its own identity and stands on a supporting cell" do
+    alias Core.World.{ClaimPiece, ConstructionBlueprints}
+
+    {:ok, crate} = ConstructionBlueprints.fetch("granite_crate")
+    {:ok, wall} = ConstructionBlueprints.fetch("granite_wall")
+    assert {:ok, 500_000, 500_000} = ConstructionBlueprints.capacity(crate)
+    assert {:error, :not_a_container} = ConstructionBlueprints.capacity(wall)
+
+    claim = %{x: 90.0, z: 0.0, foundation_top_y: 1.0, foundation_request_key: "centre",
+      foundation_tiles: %{"1:0" => "tile"}, pieces: %{}}
+    one = "11111111-1111-4111-8111-111111111111"
+    two = "22222222-2222-4222-8222-222222222222"
+    at = fn i, container -> %{x: 90.0 + 2 * i, z: 0.0, yaw: 0.0, container: container} end
+
+    # The crate rests on the cell that supports it and blocks movement.
+    assert {:ok, %{y: y, height: 1.0, solid: [_], container: ^one}, record} =
+      ClaimPiece.project(claim, crate, at.(1, one), %{})
+    assert_in_delta y, 1.0, 1.0e-6
+    assert record["container"] == one
+
+    # Identity is minted per placement, so a rebuilt crate is never the old one.
+    assert {:ok, _, %{"container" => ^two}} = ClaimPiece.project(claim, crate, at.(1, two), %{})
+
+    stored = Map.put(record, "key", "crate")
+    built = %{claim | pieces: %{"1:0:fixture" => stored}}
+    assert {:ok, [%{container: ^one}]} = ClaimPiece.restore(built)
+
+    # A container with no identity, and an identity on a piece that is not a
+    # container, must both refuse to restore rather than load anonymously.
+    assert {:error, :piece_support_required} =
+      ClaimPiece.restore(%{built | pieces: %{"1:0:fixture" => Map.delete(stored, "container")}})
+    assert {:error, :piece_support_required} =
+      ClaimPiece.restore(%{built | pieces: %{"1:0:edge0" =>
+        %{"i" => 1, "j" => 0, "q" => 0, "id" => "granite_wall", "rise" => 0.0,
+          "key" => "wall", "container" => one}}})
+
+    # The console cell is already occupied, and an unsupported cell cannot hold
+    # a crate however the claim is reloaded.
+    assert {:error, _} = ClaimPiece.project(claim, crate, at.(0, one), %{})
+    assert {:error, :piece_support_required} =
+      ClaimPiece.restore(%{built | foundation_tiles: %{}})
+  end
+
   test "demolition recovers three quarters of the build cost and never nothing" do
     alias Core.World.{ClaimPiece, ConstructionBlueprints}
 

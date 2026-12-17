@@ -5,7 +5,7 @@ defmodule Core.World.ClaimPiece do
   @cells Core.World.Territory.cell_range()
   @directions [{0, -1}, {-1, 0}, {0, 1}, {1, 0}]
   @supports ~w(wall doorway wide_passage window slit_wall column pillar)
-  def sockets, do: ~w(edge0 edge1 edge2 edge3 floor roof post access flight)
+  def sockets, do: ~w(edge0 edge1 edge2 edge3 floor roof post access flight fixture)
   @last_level Core.World.Territory.storeys() - 1
   @levels 0..@last_level
   @pitch 2.56
@@ -32,7 +32,8 @@ defmodule Core.World.ClaimPiece do
          true <- abs(yaw - turn * :math.pi() / 2) < 1.0e-6,
          {:ok, {i,j} = cell} <- ClaimFoundation.cell(%{proposal | yaw: 0.0}, claim),
          {:ok, rise} <- rise(claim, b, cell, q, terrain),
-         record = %{"level" => level, "i" => i, "j" => j, "q" => q, "rise" => rise, "id" => b.id},
+         record = put_container(%{"level" => level, "i" => i, "j" => j, "q" => q,
+           "rise" => rise, "id" => b.id}, Map.get(proposal, :container)),
          {:ok, p} <- describe(claim, record),
          false <- Map.has_key?(claim.pieces, key(cell, p.socket, level)),
          {:ok, existing} <- restore(claim),
@@ -103,6 +104,10 @@ defmodule Core.World.ClaimPiece do
             opposite = "edge" <> Integer.to_string(rem(p.q + 2, 4))
             built and not Map.has_key?(slots, {neighbor, opposite})
           "floor" -> built
+          # A crate stands on its own supporting cell. It may not occupy the
+          # console cell or a stair shaft, which are already spoken for.
+          "fixture" ->
+            built and (level > 0 or cell != {0, 0}) and not Map.has_key?(flights, cell)
           "flight" ->
             # Stacked open flights share a direction and keep the shaft clear.
             back = {p.i - p.dx, p.j - p.dz}
@@ -147,6 +152,8 @@ defmodule Core.World.ClaimPiece do
          true <- level < @last_level or b.shape not in ["deck", "flight"],
          open = Map.get(record, "open", true),
          true <- is_boolean(open),
+         container = Map.get(record, "container"),
+         true <- container?(b, container),
          true <- ((b.socket == "access" and rise >= 0.05 and rise <= 2.0) or
                    (b.socket != "access" and rise == 0)) do
       {dx, dz} = Enum.at(@directions, q)
@@ -174,12 +181,21 @@ defmodule Core.World.ClaimPiece do
       piece = %{blueprint: b, level: level, q: q, x: x, y: y, z: z, yaw: q * :math.pi() / 2, i: i, j: j,
         dx: dx, dz: dz, socket: socket, height: if(rise > 0, do: rise, else: h),
         bounds: bounds, solid: solid}
-      {:ok, if(b.shape == "doorway", do: Map.put(piece, :open, open), else: piece)}
+      piece = if b.shape == "doorway", do: Map.put(piece, :open, open), else: piece
+      {:ok, if(is_binary(container), do: Map.put(piece, :container, container), else: piece)}
     else
       _ -> :error
     end
   end
   defp describe(_, _), do: :error
+
+  # Every container carries a server-minted identity so that a crate rebuilt on
+  # the same cell cannot inherit the contents of the one demolished before it.
+  defp container?(%{socket: "fixture"}, id), do: is_binary(id) and byte_size(id) == 36
+  defp container?(_, id), do: is_nil(id)
+
+  defp put_container(record, id) when is_binary(id), do: Map.put(record, "container", id)
+  defp put_container(record, _), do: record
 
   def approach(pieces, x, z) do
     Enum.find_value(pieces, fn

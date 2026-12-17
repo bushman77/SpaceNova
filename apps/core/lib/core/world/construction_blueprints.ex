@@ -45,7 +45,12 @@ defmodule Core.World.ConstructionBlueprints do
     %{id: "granite_stairs", name: "Granite stairs", size_m: [2.0, 2.0, 2.0],
       shape: "stairs", group: "Access", socket: "access", granite: 4},
     %{id: "granite_ramp", name: "Granite ramp", size_m: [2.0, 2.0, 2.0],
-      shape: "ramp", group: "Access", socket: "access", granite: 4}
+      shape: "ramp", group: "Access", socket: "access", granite: 4},
+    # Capacity is server-owned and read from here, never from client input.
+    # A crate holds five times a pilot's pack by mass and volume.
+    %{id: "granite_crate", name: "Granite storage crate", size_m: [1.2, 1.0, 1.2],
+      shape: "crate", group: "Storage", socket: "fixture", granite: 6,
+      mass_limit_g: 500_000, volume_limit_ml: 500_000}
   ]
   def technology, do: @technology
   def all, do: @blueprints
@@ -55,6 +60,10 @@ defmodule Core.World.ConstructionBlueprints do
       item -> {:ok, item}
     end
   end
+  @doc "Server-owned storage limits for a container blueprint."
+  def capacity(%{mass_limit_g: mass, volume_limit_ml: volume}), do: {:ok, mass, volume}
+  def capacity(_), do: {:error, :not_a_container}
+
   def manifest(blueprint) do
     %{"collision" => %{"size_m" => blueprint.size_m},
       "interaction" => %{"position_m" => [0.0, 0.0, 0.0], "radius_m" => 1.0}}

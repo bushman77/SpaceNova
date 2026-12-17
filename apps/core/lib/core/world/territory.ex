@@ -10,7 +10,9 @@ defmodule Core.World.Territory do
   def valid_radius?(r), do: r in [2, @grid_radius]
   def cell_range, do: -@grid_radius..@grid_radius
   def storeys, do: 8
-  def max_pieces, do: storeys() * 7 * (2 * @grid_radius + 1) * (2 * @grid_radius + 1)
+  # Upper bound on restorable records per claim: the sockets that can coexist on
+  # one cell at one storey, across every cell and storey. Raised for fixtures.
+  def max_pieces, do: storeys() * 8 * (2 * @grid_radius + 1) * (2 * @grid_radius + 1)
 
   @setback 15.0
   # Register planned NPC sites here before land opens for claims.

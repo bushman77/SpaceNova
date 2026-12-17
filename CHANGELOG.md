@@ -1,3 +1,11 @@
+## 2026-12-17 — Storage crate construction rules
+
+Groundwork for base storage. A new `fixture` socket holds one piece per cell per storey, independently of floors, walls and roofs, so a crate can stand on a floor rather than replace it. `granite_crate` is a 1.2 m solid box costing six granite, carrying server-owned limits of 500 kg and 500 litres — five times a pilot's pack. It needs the foundation or reinforced deck beneath it, and may not take the console cell or a stair shaft.
+
+Every container carries a server-minted identity stored in the claim's piece record. Loading refuses a container without one, and refuses an identity on a piece that is not a container, so a crate rebuilt on the same cell can never inherit the contents of the one demolished before it. Removing the support under a crate already fails the existing bottom-up validation. The per-claim record ceiling rose from seven sockets per cell to eight.
+
+The crate is deliberately not placeable yet: nothing mints the identity, so placement is refused until the next commit adds storage provisioning and the access check. Do not look for it in the desktop client. Added Core unit coverage for placement, identity, both rejection paths and the console cell; the 11 Core tests pass. ExUnit for the server domain and `mix precommit` were not run here (no Elixir in this workspace). No migration.
+
 ## 2026-12-17 — Lossy demolition refunds
 
 Demolishing a foundation or a construction piece now recovers three quarters of its granite cost, rounded down, with a floor of one block, so rebuilding a base is no longer free. Build costs are unchanged and the territorial claim device is still recovered whole. The projector's "Recover N granite" preview and the removal receipt both read the server's figure, so no client change was needed.
