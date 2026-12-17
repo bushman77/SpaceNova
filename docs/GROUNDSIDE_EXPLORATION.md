@@ -178,13 +178,26 @@ Escape cancels. Stand clear of the piece and within 4 m of its centre.
 | Openings | Doorway, wide passage, window | Wall edge |
 | Supports | Column, pillar | Cell centre away from the console |
 | Floors | Square, triangular, round | One decorative finish on a foundation |
-| Roofs | Flat, pitched, sloped, corner, pyramid | Full wall, opening or post in the same cell |
+| Roofs | Flat, pitched, sloped, corner, pyramid | Direct support or a span between supported cells |
 | Access | Stairs, ramp | Empty adjoining cell with the high end facing a built tile |
 
-Doorways have two solid piers and an open passage. Window walls and railings
-block horizontal movement. Floor finishes use the existing walking plane.
-A roof starts 2.4 m above that plane. This release supports a single storey.
-Moving doors, ladders, upper decks and free stacking remain future work.
+Installed pieces and foundations share a tiled granite surface with recessed
+mortar. The owned claim outline follows the selected Construction Projector.
+Switch to the cutter to hide the outline. All pieces retain collision.
+
+New and existing doorways start open. Exit placement, face your doorway
+from either side within 2.5 m and press E or R3. Only the owner can change
+its state. Step clear before closing. An occupied opening stays open.
+The server saves the open flag in the existing piece record and restores
+collision from that flag. Other pilots see changes on their next equipment
+snapshot. Wide passages stay open. Windows and railings block movement.
+
+A roof snaps 2.4 m above the walking plane. Look up from inside to target
+the ceiling or aim at the foundation from outside. A full wall, opening,
+pillar or column supports its cell. A continuous row or column of foundations
+between two such supports can carry the interior roof tiles too. Removing
+a required support or breaking the span is blocked. Pilots can build and
+remove roofs overhead. Construction remains single-storey.
 
 ### Hillside construction and clearing
 
@@ -225,7 +238,10 @@ Refunds and receipt retirement share the inventory transaction.
 
 Pending desktop check — scroll through all 20 icons in both directions,
 confirm the highlighted piece matches the projection, try rotation and lift,
-then switch tools to check the row disappears.
+then switch tools to check the row and boundary disappear. Check the stone
+finish in sunlight, close the door from both sides, test occupancy with a
+second pilot and verify the saved state after reconnecting. Fit a centre
+roof tile between two perimeter walls while standing underneath it.
 
 Pending live check with two clients — check the protected edge hint, then
 go beyond 256 m and use a wooded slope. Confirm the console sits level, raise the

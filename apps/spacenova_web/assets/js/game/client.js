@@ -1,4 +1,4 @@
-import {nearestGroundDoor,dispatchGroundInteraction} from "./ground_interaction.mjs"
+import {nearestGroundDoor,nearestClaimDoor,dispatchGroundInteraction} from "./ground_interaction.mjs"
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
 import {compiledSurfaceId} from "./compiled_surface_state.mjs"
 import {CompiledPosePlayback} from "./compiled_surface_camera.mjs"
@@ -2526,7 +2526,8 @@ class SpaceClient {
       this.compiledPlayer=null;this.compiledAxes=null;return
     }
     const staticWorld=interior?.compiledSurfaceId===id?interior.localCollision:null
-    const world=this.surfaceEquipment?.sync(staticWorld?{id,interior,channel,world:staticWorld}:null)
+    const showClaims=!!this.surfaceGathering?.selectedProjector()
+    const world=this.surfaceEquipment?.sync(staticWorld?{id,interior,channel,world:staticWorld}:null,showClaims)
     if(!world){this.surfaceGathering?.clear();this.compiledPlayer=null;return}
     if(!this.compiledPlayer||this.compiledPlayer.id!==id||this.compiledPlayer.world!==world){
       try{this.compiledPlayer=new CompiledPlayer(pose,world,id)}
@@ -2554,7 +2555,25 @@ class SpaceClient {
   }
 
   nearbyGroundDoor() {
-    return this.docked ? nearestGroundDoor(this.stationPosition,this.surfaceStructureBoxes) : null
+    if(!this.docked)return null
+    return nearestGroundDoor(this.stationPosition,this.surfaceStructureBoxes)||
+      nearestClaimDoor(this.compiledPlayer?.pose,this.compiledPlayer?.world?.territories)
+  }
+
+  operateClaimDoor(door) {
+    if(this.doorPending)return
+    const channel=this.channel
+    this.doorPending=true
+    const finish=reason=>{
+      this.doorPending=false
+      if(this.channel!==channel)return
+      this.surfaceEquipment?.refresh()
+      if(reason)this.setCombatMessage("Door: "+String(reason).replaceAll("_"," "))
+    }
+    channel.push("construction_door",{...door,open:!door.open},5000)
+      .receive("ok",()=>finish())
+      .receive("error",reply=>finish(reply?.reason||"unavailable"))
+      .receive("timeout",()=>finish("no response"))
   }
 
   groundInteractionAvailable() {
@@ -2569,7 +2588,7 @@ class SpaceClient {
       npc:this.nearbyStationNpc(),
       door:this.nearbyGroundDoor(),
       talk:npc=>this.askStationNpc(npc.id,"greeting"),
-      openDoor:door=>this.channel.push("station_open_door",{facility_id:door.facility_id},5000)
+      openDoor:door=>door.claim_id?this.operateClaimDoor(door):this.channel.push("station_open_door",{facility_id:door.facility_id},5000)
         .receive("error",reply=>this.setCombatMessage("Door: "+String(reply?.reason||"unavailable").replaceAll("_"," ")))
         .receive("timeout",()=>this.setCombatMessage("Door: no response")),
       gather:()=>this.canGatherSurface()&&this.surfaceGathering.interact(source),
@@ -2586,8 +2605,8 @@ class SpaceClient {
     if(npc||door){
       const verb=this.root.querySelector("#station-interaction-verb")
       const label=this.root.querySelector("#station-npc-prompt-name")
-      if(verb)verb.textContent=npc?"to speak with":"to open"
-      if(label)label.textContent=npc?npc.name+" · "+npc.role:"door"
+      if(verb)verb.textContent=npc?"to speak with":door.claim_id&&door.open?"to close":"to open"
+      if(label)label.textContent=npc?npc.name+" · "+npc.role:door.claim_id?"granite door":"door"
     }
   }
 

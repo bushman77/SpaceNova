@@ -91,3 +91,70 @@ test("a wall uses the projector survey and confirmation before saving the select
   assert.equal(refresh,1)
   ghost.cancel()
 })
+
+test("a roof snaps overhead across continuous foundations with opposing supports",async()=>{
+  const {gridAim,snapGrid}=await import("./construction_grid.mjs")
+  const blueprint=design("flat_roof")
+  const supports=[-1,2].map(i=>({i,j:0,socket:"edge0",blueprint:design("wall")}))
+  const claim={...row,foundation_tiles:[{i:-1,j:0},{i:1,j:0},{i:2,j:0}],pieces:supports}
+  const viewer={x:90,y:1,z:.85,yaw:0,pitch:Math.PI/4}
+  const aim=gridAim(viewer,terrain,{x:90,z:-2,yaw:0},3.4)
+  const proposal=snapGrid({blueprint,claim_anchor:row},aim,{territories:[claim]})
+  assert.equal(proposal.z,0)
+  const preview=r=>piecePose(blueprint,r,proposal,viewer,terrain)
+  assert.equal(preview(claim).y,3.4)
+  assert.equal(preview({...claim,pieces:supports.slice(1)}),null)
+  assert.equal(preview({...claim,foundation_tiles:[{i:-1,j:0},{i:2,j:0}]}),null)
+  assert.equal(preview({...claim,pieces:[...supports,{i:0,j:0,socket:"roof"}]}),null)
+})
+
+test("a granite door is accessible from both sides and only blocks the opening when closed",async()=>{
+  const {nearestClaimDoor}=await import("./ground_interaction.mjs")
+  const bounds={min_x:91,max_x:93,min_z:.8,max_z:1}
+  const closed={...place("doorway"),i:1,j:0,dx:0,dz:1,height:2.4,blueprint:design("doorway"),
+    open:false,bounds,solid:[bounds]}
+  const w=world([closed])
+  assert.equal(w.step(92,1.4,92,1.2),null)
+  assert.throws(()=>world([{...closed,open:true}]),/door collision/)
+  const find=pose=>nearestClaimDoor(pose,w.territories)
+  assert.deepEqual(find(pilot),{claim_id:"c",i:1,j:0,socket:"edge2",open:false})
+  assert.deepEqual(find({...pilot,z:0,yaw:Math.PI}),find(pilot))
+  assert.equal(find({...pilot,yaw:Math.PI}),null)
+  assert.equal(find({...pilot,z:4}),null)
+  assert.equal(nearestClaimDoor(pilot,[{...w.territories[0],owned:false}]),null)
+  const {Raycaster}=await import("three")
+  for(const open of [false,true]){
+    const {model}=graniteModel(closed.blueprint,false,open)
+    model.updateMatrixWorld(true)
+    const ray=new Raycaster(new Vector3(0,1,1),new Vector3(0,0,-1))
+    assert.equal(ray.intersectObject(model).length===0,open)
+  }
+})
+
+test("projector boundaries toggle without reloading the world or disposing shared stone early",async()=>{
+  const {SurfaceEquipmentInstances}=await import("./surface_equipment_instances.mjs")
+  const {Group}=await import("three")
+  const equipment=new SurfaceEquipmentInstances()
+  const channel={push:()=>({receive(key,cb){
+    if(key==="ok")cb({surface_revision:"r",protected_bounds:[],instances:[row]})
+    return this
+  }})}
+  const context={id:"r",world:terrain,interior:{node:new Group()},channel}
+  equipment.sync(context,true)
+  equipment.sync(context,false)
+  await new Promise(resolve=>setImmediate(resolve))
+  const s=equipment.state
+  assert.ok(s.world,s.status)
+  assert.equal(s.boundaries.visible,false)
+  assert.equal(equipment.sync(context,true),s.world)
+  assert.equal(s.boundaries.visible,true)
+  assert.equal(equipment.sync(context,false),s.world)
+  assert.equal(s.boundaries.visible,false)
+  const stone=s.models.get("foundation:c:0:0:0").material
+  assert.equal(stone,s.models.get("foundation:c:1:0:0").material)
+  assert.ok(stone.map&&stone.bumpMap)
+  let disposed=0
+  stone.map.addEventListener("dispose",()=>disposed++)
+  equipment.clear()
+  assert.equal(disposed,1)
+})

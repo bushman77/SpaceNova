@@ -176,7 +176,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
         is_number(claim.foundation_top_y) ->
           with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :clearing),
                {:ok, piece, record} <- Core.World.ClaimPiece.project(claim, blueprint, proposal, terrain),
-               :ok <- demolition_reach(piece.bounds, facts),
+               :ok <- demolition_reach(piece.bounds, facts, piece.socket),
                true <- terrain.clear.(piece.bounds, {piece.y, piece.y + piece.height}) do
             {:ok, Map.merge(descriptor, %{pose: piece, record: record, granite_cost: blueprint.granite,
               can_confirm: held >= blueprint.granite, status: "claim_piece", claim_id: claim.id})}
@@ -217,7 +217,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
          true <- claim.id == claim_id,
          {:ok, row} <- TerritorialClaim.descriptor(claim, facts.surface_revision),
          {:ok, target} <- demolition_target(claim, row, kind, cell),
-         :ok <- demolition_reach(target.bounds, facts) do
+         :ok <- demolition_reach(target.bounds, facts, kind) do
       # The token becomes stale after any mutation of this claim, even when
       # a later foundation occupies the same coordinates.
       token = :crypto.hash(:sha256, :erlang.term_to_binary(
@@ -261,19 +261,42 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
-  defp demolition_reach(bounds, %{pilot: %{x: x, z: z}} = facts) do
+  defp demolition_reach(bounds, facts, kind) do
+    cond do
+      not in_reach?(bounds, facts.pilot, 4.0) -> {:error, :demolition_out_of_reach}
+      kind != "roof" and occupied?(bounds, facts) -> {:error, :demolition_occupied}
+      true -> :ok
+    end
+  end
+
+  defp in_reach?(bounds, pilot, distance) do
     cx = (bounds.min_x + bounds.max_x) / 2
     cz = (bounds.min_z + bounds.max_z) / 2
-    own = %{min_x: x - 0.30, max_x: x + 0.30, min_z: z - 0.30, max_z: z + 0.30}
-    occupied = [own | Map.get(facts, :occupied_bounds, [])]
+    (pilot.x - cx) ** 2 + (pilot.z - cz) ** 2 <= distance * distance
+  end
 
-    cond do
-      :math.sqrt((x - cx) ** 2 + (z - cz) ** 2) > 4.0 -> {:error, :demolition_out_of_reach}
-      Enum.any?(occupied, fn b ->
-        b.min_x <= bounds.max_x and b.max_x >= bounds.min_x and
-          b.min_z <= bounds.max_z and b.max_z >= bounds.min_z
-      end) -> {:error, :demolition_occupied}
-      true -> :ok
+  defp occupied?(bounds, %{pilot: %{x: x, z: z}} = facts) do
+    own = %{min_x: x - 0.30, max_x: x + 0.30, min_z: z - 0.30, max_z: z + 0.30}
+
+    Enum.any?([own | Map.get(facts, :occupied_bounds, [])], fn b ->
+      b.min_x <= bounds.max_x and b.max_x >= bounds.min_x and
+        b.min_z <= bounds.max_z and b.max_z >= bounds.min_z
+    end)
+  end
+
+  def door_pieces(claim, {i, j} = cell, socket, open, facts) when is_boolean(open) do
+    with {:ok, pieces} <- Core.World.ClaimPiece.restore(claim),
+         %{blueprint: %{shape: "doorway"}} = door <-
+           Enum.find(pieces, &(&1.i == i and &1.j == j and &1.socket == socket)) do
+      cond do
+        not in_reach?(door.bounds, facts.pilot, 2.5) -> {:error, :door_out_of_reach}
+        not open and occupied?(door.bounds, facts) -> {:error, :doorway_occupied}
+        true ->
+          key = Core.World.ClaimPiece.key(cell, socket)
+          {:ok, Map.update!(claim.pieces, key, &Map.put(&1, "open", open))}
+      end
+    else
+      _ -> {:error, :invalid_door}
     end
   end
 

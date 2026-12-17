@@ -78,6 +78,10 @@ export function validateEquipmentSnapshot(snapshot,revision){
           !p.solid.every(b=>validBounds(b,TERRITORY_HALF)&&inside(p.bounds,b))||
           (p.socket==="access"?tileIds.has(cell)||!tileIds.has(tileKey(p.i+p.dx,p.j+p.dz)):!tileIds.has(cell)))
           throw Error("Invalid installed structure")
+        if(p.blueprint?.shape==="doorway"&&(
+          (p.open!==undefined&&typeof p.open!=="boolean")||
+          (p.open===false?p.solid.length!==1||!sameBounds(p.solid[0],p.bounds):p.solid.length!==2)))
+          throw Error("Invalid door collision")
         used.add(key)
       }
       plots.push(t)

@@ -388,6 +388,30 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert :ok = SpaceNova.World.EquipmentRestoration.restore()
     assert CompiledSurface.valid?(92.0, 16.6)
     refute CompiledSurface.valid?(91.2, 16.6)
+
+    operate = fn open, state ->
+      Inventory.set_claim_door(pilot.id, claim_id, {1, 0}, "edge0", open, state)
+    end
+    inside = %{from | pilot: %{from.pilot | z: 17.5}}
+    assert {:error, :door_out_of_reach} = operate.(false, from)
+    assert {:error, :doorway_occupied} = operate.(false, %{from | pilot: %{from.pilot | z: 16.6}})
+    assert {:error, :doorway_occupied} = operate.(false, %{inside | occupied_bounds: [
+      %{min_x: 91.8, max_x: 92.2, min_z: 16.4, max_z: 16.8}
+    ]})
+    assert {:error, :invalid_door} =
+      Inventory.set_claim_door(pilot.id, claim_id, {1, 0}, "edge1", false, inside)
+    assert {:error, :invalid_door} =
+      Inventory.set_claim_door(pilot.id, Ecto.UUID.generate(), {1, 0}, "edge0", false, inside)
+    assert {:ok, %{open: false}} = operate.(false, inside)
+    assert {:ok, %{open: false}} = operate.(false, inside)
+    assert :ok = SpaceNova.World.EquipmentRestoration.restore()
+    refute CompiledSurface.valid?(92.0, 16.6)
+    assert {:ok, %{instances: [%{pieces: [%{open: false}]}]}} =
+      SpaceNova.World.TerritorialClaim.snapshot(inside)
+    assert {:ok, %{open: true}} = operate.(true, inside)
+    assert CompiledSurface.valid?(92.0, 16.6)
+    refute CompiledSurface.valid?(91.2, 16.6)
+
     assert {:error, :piece_support_required} =
       SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {1, 0}, from)
     assert {:ok, %{token: frame_token, quantity: 5}} =

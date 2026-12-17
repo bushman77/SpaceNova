@@ -1,3 +1,8 @@
+## 2026-12-17 — Granite shelters
+
+- Granite foundations and pieces now use textured stone and mortar. E or R3 operates owned doors. Roofs snap overhead and span supported rows. Switching away from the projector hides the boundary.
+- All 129 available Node tests passed, including overhead snapping, door collision, targeting and boundary visibility. Inspected the generated stone texture. Added server coverage for span integrity and saved door state. Mix was unavailable locally. ExUnit and desktop playtesting remain pending. No new migration or zone assets required.
+
 ## 2026-12-17 — Construction piece selector
 
 - The construction projector now shows a bottom row of selectable icons for all 20 masonry designs. Scroll to choose a piece, use Shift + wheel to rotate and Ctrl + wheel to adjust the first foundation. Claim rotation is unchanged.

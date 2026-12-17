@@ -330,9 +330,10 @@ export class EquipmentGhost {
     if(!state.group)return
     if(state.demolition)return this.frameDemolition(state,ctx)
     const free=equipmentProposal(ctx.pose,state.rotation)
-    const proposed=state.construction?gridAim(ctx.pose,ctx.world,free):free
-    const proposal=state.construction?snapClaimFoundation(state.descriptor,proposed,ctx.world):proposed
     const row=state.construction?claimRow(state.descriptor,ctx.world):null
+    const roofY=row?.foundation&&state.descriptor.blueprint.socket==="roof"?row.foundation.top_y+2.4:null
+    const proposed=state.construction?gridAim(ctx.pose,ctx.world,free,roofY):free
+    const proposal=state.construction?snapClaimFoundation(state.descriptor,proposed,ctx.world):proposed
     const cell=state.construction?gridCell(proposal,row):null
     if(state.blueprintId==="granite_foundation")proposal.lift=row?.foundation?0:(state.lift||0)
     if(state.grid)updateConstructionGrid(state.grid,row,ctx.world)
@@ -350,7 +351,7 @@ export class EquipmentGhost {
     const floor=Number.isFinite(ground)?ground:ctx.pose.y
     const base=state.blueprintId==="granite_foundation"?(row?.foundation?.top_y??(floor+.15+proposal.lift*.1))-2:floor
     state.group.scale.y=pose?.scale??blocks
-    state.group.position.set(pose?.x??proposal.x,pose?.y??base,pose?.z??proposal.z)
+    state.group.position.set(pose?.x??proposal.x,pose?.y??roofY??base,pose?.z??proposal.z)
     state.group.rotation.y=proposal.yaw
     if(state.claim){
       state.claimArea.root.rotation.y=-proposal.yaw
@@ -384,7 +385,7 @@ export class EquipmentGhost {
       let reason=state.blueprintId==="granite_foundation"&&row?cellStatus(row,cell):""
       if(piece&&!pose)reason=!row?.foundation?"Build your centre foundation first":
         state.descriptor.blueprint.socket==="access"?"Aim at an empty cell · rotate the high end toward a raised foundation":
-        state.descriptor.blueprint.socket==="roof"?"Select a clear cell with a full wall or pillar":
+        state.descriptor.blueprint.socket==="roof"?"Aim above a wall or post, or between two supports":
         "Aim at a free position on a built cell · rotate or step back"
       if(!reason&&blocked)reason=blocked
       if(!reason&&!pose&&state.blueprintId==="granite_foundation"&&cell){

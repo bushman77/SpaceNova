@@ -67,9 +67,7 @@ defmodule Core.World.ClaimPiece do
     case p.blueprint.socket do
       "access" -> cell not in cells and neighbor in cells
       "post" -> cell in cells and cell != {0, 0}
-      "roof" -> cell in cells and Enum.any?(pieces, fn other ->
-        {other.i, other.j} == cell and other.blueprint.shape in @supports
-      end)
+      "roof" -> cell in cells and roof_support?(cell, pieces, cells)
       "edge" -> cell in cells and not Enum.any?(pieces, fn other ->
         {other.i, other.j} == neighbor and other.blueprint.socket == "edge" and
           other.dx == -p.dx and other.dz == -p.dz
@@ -78,11 +76,29 @@ defmodule Core.World.ClaimPiece do
     end
   end
 
+  # Only direct supports count as endpoints. Never let roofs support each
+  # other in a cycle, even after demolition or a server restart.
+  defp roof_support?({i, j} = cell, pieces, cells) do
+    supports = for p <- pieces, p.blueprint.shape in @supports, do: {p.i, p.j}
+    supported_side = fn dx, dz ->
+      1..4
+      |> Stream.map(fn n -> {i + n * dx, j + n * dz} end)
+      |> Stream.take_while(&(&1 in cells))
+      |> Enum.any?(&(&1 in supports))
+    end
+
+    cell in supports or
+      (supported_side.(1, 0) and supported_side.(-1, 0)) or
+      (supported_side.(0, 1) and supported_side.(0, -1))
+  end
+
   defp describe(%{foundation_top_y: top} = claim,
-                %{"i" => i, "j" => j, "q" => q, "id" => id, "rise" => rise})
+                %{"i" => i, "j" => j, "q" => q, "id" => id, "rise" => rise} = record)
        when i in -2..2 and j in -2..2 and q in 0..3 and is_number(top) and is_number(rise) do
     with {:ok, b} <- ConstructionBlueprints.fetch(id),
          true <- b.socket != "foundation",
+         open = Map.get(record, "open", true),
+         true <- is_boolean(open),
          true <- ((b.socket == "access" and rise >= 0.05 and rise <= 2.0) or
                    (b.socket != "access" and rise == 0)) do
       {dx, dz} = Enum.at(@directions, q)
@@ -101,14 +117,16 @@ defmodule Core.World.ClaimPiece do
       bounds = box.(0, w)
       solid = cond do
         b.socket in ["floor", "roof", "access"] -> []
+        b.shape == "doorway" and not open -> [bounds]
         b.shape in ["doorway", "wide_passage"] ->
           pier = if b.shape == "doorway", do: 0.40, else: 0.16
           for side <- [-1, 1], do: box.(side * (w-pier)/2, pier)
         true -> [bounds]
       end
-      {:ok, %{blueprint: b, x: x, y: y, z: z, yaw: q * :math.pi() / 2, i: i, j: j,
+      piece = %{blueprint: b, x: x, y: y, z: z, yaw: q * :math.pi() / 2, i: i, j: j,
         dx: dx, dz: dz, socket: socket, height: if(rise > 0, do: rise, else: h),
-        bounds: bounds, solid: solid}}
+        bounds: bounds, solid: solid}
+      {:ok, if(b.shape == "doorway", do: Map.put(piece, :open, open), else: piece)}
     else
       _ -> :error
     end

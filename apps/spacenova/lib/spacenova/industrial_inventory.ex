@@ -772,6 +772,31 @@ defmodule SpaceNova.IndustrialInventory do
   end
   def build_claim_piece(_, _, _, _, _, _, _), do: {:error, :invalid_placement_request}
 
+  @doc "Set an owned doorway to the requested state under the same lock as construction."
+  def set_claim_door(user_id, claim_id, cell, socket, open, facts) when is_boolean(open) do
+    alias SpaceNova.World.{TerritorialClaim, EquipmentRestoration, SurfaceEquipment, SurfaceGathering}
+    alias Core.World.CompiledSurface
+
+    result = Repo.transaction(fn ->
+      lock_account!(user_id)
+      Ecto.Adapters.SQL.query!(Repo, "SELECT pg_advisory_xact_lock($1::bigint)", [6_031_251_401])
+      unless facts[:user_id] == user_id and SurfaceGathering.crafting_available?(facts),
+        do: Repo.rollback(:placement_not_authorized)
+      claim = unwrap!(TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision))
+      unless claim.id == claim_id, do: Repo.rollback(:invalid_door)
+      pieces = unwrap!(SurfaceEquipment.door_pieces(claim, cell, socket, open, facts))
+      claim |> Ecto.Changeset.change(%{pieces: pieces}) |> Repo.update!()
+      rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))
+      _ = unwrap!(CompiledSurface.prepare_equipment(facts.surface_revision, rows))
+      rows
+    end)
+
+    with {:ok, rows} <- result,
+         :ok <- CompiledSurface.restore_equipment(facts.surface_revision, rows) do
+      {:ok, %{open: open}}
+    end
+  end
+
   @doc "Remove one currently approved owned piece and recover its materials atomically."
   def demolish_claim_piece(user_id, claim_id, slot, kind, cell, token, facts)
       when is_integer(user_id) and is_binary(claim_id) and slot in ["primary", "secondary"] and

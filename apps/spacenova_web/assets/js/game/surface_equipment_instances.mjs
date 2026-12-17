@@ -1,8 +1,8 @@
 import * as THREE from "three"
-import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"
 import {readEquipmentDigest,disposeEquipmentModel} from "./equipment_ghost.mjs"
 import {validateEquipmentSnapshot,withEquipmentCollision} from "./equipment_snapshot_collision.mjs"
 import {claimConsole,consoleFooting,claimHologram} from "./territorial_claim.mjs"
+import {graniteMaterial,mapGranite} from "./granite_material.mjs"
 import {graniteModel} from "./granite_pieces.mjs"
 import {claimSurfaces} from "./construction_grid.mjs"
 
@@ -13,8 +13,10 @@ function request(channel){
 }
 function same(a,b){return a&&b&&a.id===b.id&&a.interior===b.interior&&a.channel===b.channel&&a.world===b.world}
 function dispose(group,models){
-  group.removeFromParent();group.clear()
-  for(const model of models.values())disposeEquipmentModel(model)
+  // Dispose shared materials once, including templates that failed validation.
+  for(const model of models.values())if(!model.parent)group.add(model)
+  disposeEquipmentModel(group)
+  group.clear()
   models.clear()
 }
 
@@ -31,13 +33,15 @@ export class SurfaceEquipmentInstances {
   refresh(){
     if(this.state){this.state.next=0;this.poll(this.state)}
   }
-  sync(context){
+  sync(context,showClaims=false){
     if(!context){this.clear();return null}
     if(!same(this.state?.context,context)){
       this.clear()
       this.state={context,group:new THREE.Group(),models:new Map(),status:"Synchronizing surface equipment…",
         world:null,next:0,busy:false,key:null}
     }
+    this.state.showClaims=showClaims
+    if(this.state.boundaries)this.state.boundaries.visible=showClaims
     this.poll(this.state)
     return this.state.world
   }
@@ -57,8 +61,10 @@ export class SurfaceEquipmentInstances {
     const key=JSON.stringify([snapshot.instances,snapshot.recovering,snapshot.territory_protected_bounds,snapshot.protected_bounds])
     if(key===s.key&&s.world){s.status="";return}
     const group=new THREE.Group(),models=new Map()
-    const loader=new GLTFLoader()
-    let total=0,installed=false
+    const boundaries=new THREE.Group()
+    group.add(boundaries)
+    let loader
+    let total=0,installed=false,stone
     try{
       for(const row of snapshot.instances){
         let model
@@ -71,6 +77,10 @@ export class SurfaceEquipmentInstances {
             if(this.state!==s)return
             total+=bytes.byteLength
             if(total>128*1024*1024)throw Error("Equipment preview memory budget exceeded")
+            if(!loader){
+              const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js")
+              loader=new GLTFLoader()
+            }
             const gltf=await loader.parseAsync(bytes,"")
             model=gltf.scene;models.set(row.model_sha256,model)
             if(this.state!==s)return
@@ -95,19 +105,16 @@ export class SurfaceEquipmentInstances {
             root.add(skirt);models.set("footing:"+row.id,skirt)
           }
           for(const p of row.pieces||[]){
-            const {model}=graniteModel(p.blueprint,false)
+            const {model}=graniteModel(p.blueprint,false,p.open,stone??=graniteMaterial())
             model.position.set(p.x,p.y,p.z);model.rotation.y=p.yaw
             model.scale.y=p.height/p.blueprint.size_m[1]
             group.add(model);models.set([row.id,p.i,p.j,p.socket].join(":"),model)
           }
           for(const f of claimSurfaces(row)){
             for(let layer=0;layer<f.thickness_m/2;layer++){
-              const geometry=new THREE.BoxGeometry(2,2,2)
-              const shade=0x777b7a+(((f.i+2)*7+(f.j+2)*3)%3)*0x030303
-              const slab=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:shade,roughness:.96,metalness:0}))
-              const seams=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),
-                new THREE.LineBasicMaterial({color:0x323b3a,transparent:true,opacity:.42}))
-              slab.add(seams);slab.position.set(row.x+f.i*2,f.top_y-1-layer*2,row.z+f.j*2)
+              const geometry=mapGranite(new THREE.BoxGeometry(2,2,2),0,1-layer*2,0)
+              const slab=new THREE.Mesh(geometry,stone??=graniteMaterial())
+              slab.position.set(row.x+f.i*2,f.top_y-1-layer*2,row.z+f.j*2)
               group.add(slab);models.set("foundation:"+row.id+":"+f.i+":"+f.j+":"+layer,slab)
             }
           }
@@ -115,11 +122,13 @@ export class SurfaceEquipmentInstances {
         if(row.kind==="territorial_claim"&&row.owned){
           const volume=claimHologram();volume.material.opacity=.28
           volume.position.set(row.x,row.y+1.5,row.z)
-          group.add(volume);models.set("boundary:"+row.id,volume)
+          boundaries.add(volume);models.set("boundary:"+row.id,volume)
         }
       }
       if(this.state!==s||context.interior.disposed)return
       dispose(s.group,s.models)
+      boundaries.visible=s.showClaims
+      s.boundaries=boundaries
       context.interior.node.add(group)
       const areas=snapshot.instances.filter(row=>row.kind==="territorial_claim")
         .flatMap(row=>[row.bounds,...claimSurfaces(row).map(t=>t.bounds),...(row.pieces||[]).filter(p=>p.socket==="access").map(p=>p.bounds)])

@@ -53,7 +53,14 @@ export function snapGrid(manifest,proposal,world){
 }
 // Centre-screen placement ray. Looking down selects closer ground; the
 // horizontal fallback retains the existing 2.5 m reach when looking ahead.
-export function gridAim(pose,world,fallback){
+export function gridAim(pose,world,fallback,roofY){
+  // Intersect the ceiling plane when looking up. Looking down still
+  // targets the foundation, which is useful from outside the shelter.
+  if(Number.isFinite(roofY)&&pose.pitch>.05){
+    const distance=(roofY-pose.y-1.7)/Math.tan(pose.pitch)
+    if(distance>=0&&distance<=4)return {...fallback,
+      x:pose.x+distance*Math.sin(pose.yaw),z:pose.z-distance*Math.cos(pose.yaw)}
+  }
   if(!Number.isFinite(pose.pitch)||pose.pitch>=-.05)return fallback
   const dy=Math.tan(pose.pitch),sin=Math.sin(pose.yaw),cos=Math.cos(pose.yaw)
   for(let d=.1;d<=4.00001;d+=.1){

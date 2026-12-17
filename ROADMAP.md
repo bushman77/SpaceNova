@@ -1,3 +1,8 @@
+## 2026-12-17 — Granite shelters
+
+- Single-storey shelters now support closable doors and spanning roofs. Check the finish, overhead aiming, tool changes and door state with two desktop clients before expanding to upper floors.
+- All 129 available Node tests passed, including overhead snapping, door collision, targeting and boundary visibility. Inspected the generated stone texture. Added server coverage for span integrity and saved door state. Mix was unavailable locally. ExUnit and desktop playtesting remain pending. No new migration or zone assets required.
+
 ## 2026-12-17 — Construction piece selector
 
 - The bottom construction selector follows researched designs and shows the current group, name and base cost. Verify pointer lock, wheel direction, rotation and foundation lift in the desktop playtest.

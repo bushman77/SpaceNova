@@ -109,4 +109,27 @@ defmodule Core.World.TerritoryTest do
     assert {:ok, approach, _} = ClaimPiece.project(built, stairs, %{p | z: 2.0, yaw: 0.0}, terrain)
     assert_in_delta ClaimPiece.approach([approach], 92.0, 2.0), 0.5, 1.0e-6
   end
+
+  test "an interior roof needs a continuous span even after restoring or removing a support" do
+    alias Core.World.{ClaimPiece, ConstructionBlueprints}
+
+    wall = fn i ->
+      %{"i" => i, "j" => 0, "q" => 0, "id" => "granite_wall", "rise" => 0.0, "key" => "wall#{i}"}
+    end
+
+    claim = %{x: 90.0, z: 0.0, foundation_top_y: 1.0, foundation_request_key: "base",
+      foundation_tiles: %{"-1:0" => "left", "1:0" => "middle", "2:0" => "right"},
+      pieces: %{"-1:0:edge0" => wall.(-1), "2:0:edge0" => wall.(2)}}
+    {:ok, roof} = ConstructionBlueprints.fetch("granite_flat_roof")
+    assert {:ok, %{y: y}, record} =
+      ClaimPiece.project(claim, roof, %{x: 90.0, z: 0.0, yaw: 0.0}, %{})
+    assert_in_delta y, 3.4, 0.001
+    pieces = Map.put(claim.pieces, "0:0:roof", Map.put(record, "key", "roof"))
+    built = %{claim | pieces: pieces}
+    assert {:ok, _} = ClaimPiece.restore(built)
+    assert {:error, :piece_support_required} =
+      ClaimPiece.restore(%{built | pieces: Map.delete(pieces, "-1:0:edge0")})
+    assert {:error, :piece_support_required} =
+      ClaimPiece.restore(%{built | foundation_tiles: Map.delete(built.foundation_tiles, "1:0")})
+  end
 end
