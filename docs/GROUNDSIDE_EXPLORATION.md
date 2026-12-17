@@ -2,7 +2,7 @@
 
 ## Portable research and construction projector (first slice)
 
-Craft the Basic Research Bench and carry it into the Earth settlement; open Inventory → Technology to perform foundation engineering, followed by Basic masonry. Foundation research consumes 2 scrap metal and 1 branch; masonry consumes 3 granite total. The bench deploys for the interaction only and is powered by the salvaged cell in its craft recipe. Craft and equip the Construction Projector and a charged pack. The selected handheld projector is visible in first person even before acquiring masonry, with a HUD explanation. Equipping in primary or secondary automatically selects that slot; switch with 1/2. With researched masonry, press B to cycle the designs and LMB/RT to open the projection (or select a design via the item's inventory actions). A subsequent left click checks the survey; Escape cancels. Walk/turn to move the hologram, scroll or click Rotate to change yaw and click Check placement to validate the conservative envelope with the server. Green indicates a valid local candidate with enough granite; red indicates blockage or insufficient granite. This is a survey of the existing ±60 m placement domain, not permanent construction; no granite or charge is consumed and no world structure is saved. Live settlement, walkable foundations, door openings, stacking, territory and multiplayer collision are follow-up requirements.
+Craft the Basic Research Bench and carry it into the Earth settlement; open Inventory → Technology to perform foundation engineering, followed by Basic masonry. Foundation research consumes 2 scrap metal and 1 branch; masonry consumes 3 granite total. The bench deploys for the interaction only and is powered by the salvaged cell in its craft recipe. Craft and equip the Construction Projector and a charged pack. The selected handheld projector is visible in first person even before acquiring masonry, with a HUD explanation. Equipping in primary or secondary automatically selects that slot; switch with 1/2. With researched masonry, press B to cycle the designs and LMB/RT to open the projection (or select a design via the item's inventory actions). A subsequent left click checks the survey; Escape cancels. Walk/turn to move the hologram, scroll or click Rotate to change yaw and click Check placement to validate the conservative envelope with the server. Green indicates a valid local candidate with enough granite; red indicates blockage or insufficient granite. A separate confirmation builds a valid piece inside your own claim.
 
 **Pilot progression:** The HUD's Progression button opens the Technology / Skills tabs. Successful polymer, power-pack and cutter crafting record practice in chemistry, energy systems and mechanical engineering; a completed powered deposit cut records mining practice. Only newly settled receipts count; failures and replays do not. This does not alter item availability, skill competency or research. Existing starter hand recipes are still ungated. See [Skill progression](SKILL_PROGRESSION.md) and [Technology graph](TECHNOLOGY_GRAPH.md).
 
@@ -120,7 +120,7 @@ horizontal plot edges must clear the protected area and other plots. These
 coordinates are conservative provisional Earth Arrival policy, not a global
 planet-wide zoning system. The strict foundation validator still applies to
 the separate console footprint. The land envelope never affects movement.
-The server permits construction **surveys** only in the pilot's own plot.
+The server permits construction only in the pilot's own plot.
 
 The kit is crafted from three scrap metal, one copper wire, one basic polymer
 and one salvaged energy cell. With a charged power pack, select the equipped
@@ -142,72 +142,72 @@ is a subsequent asset task. Collision updates are serialized by the map and
 polled by clients; movement remains server-authoritative. Migrate before
 starting the updated server.
 
-### First claim foundation
+### Granite building set
 
-Once Basic masonry is researched, select the granite foundation with the
-charged Construction Projector and aim near your own bare claim console.
-The projection snaps to the console centre and world axes within 1.25 m of
-the ordinary aim point. Check placement, then press LMB/RT again or choose
-Build foundation. Six granite is consumed once. The existing 2 × 2 × 0.25 m
-slab is partly embedded (top 0.15 m above the highest sampled ground) and the
-console is raised onto it. The original 10 × 10 m territory is unchanged.
+Run `CI=true mix ecto.migrate` before restarting the development server.
+Existing single-block foundation receipts remain valid. The new claim
+`pieces` map persists socket, design, turn, access rise and request key.
+The server derives dimensions, position, material cost, support and collision.
+Other pilots receive the geometry through the periodic equipment snapshot.
 
-The existing terrain relief, clearance, reach and occupancy checks still apply.
-Only the exact owned, unbuilt console may be excluded from this snapped
-placement's intersection check. The authenticated server revalidates research,
-projector, charge, ownership, position, materials and the complete collision
-snapshot before debiting the backpack. The claim record now persists an
-optional foundation top and replay key. Migrate before restarting.
+Equip a charged pack and Construction Projector. After Basic masonry research,
+choose a group in the equipped projector's inventory actions or cycle designs
+with B. During projection Shift+B cycles backwards. Aim at a cell, scroll
+to rotate in quarter turns, press LMB/RT to check and press again to build.
+Escape cancels. Stand clear of the piece and within 4 m of its centre.
 
-Both movement implementations use the persisted slab top for walking support;
-the console remains a solid obstacle. Slabs are not horizontal blocking
-colliders and raw terrain is unchanged for surveys and resource spawning.
+| Group | Designs | Attachment |
+| --- | --- | --- |
+| Foundations | Granite foundation | Centre first, then shared edges |
+| Walls | Wall, half wall, slit wall, railing | One per shared edge |
+| Openings | Doorway, wide passage, window | Wall edge |
+| Supports | Column, pillar | Cell centre away from the console |
+| Floors | Square, triangular, round | One decorative finish on a foundation |
+| Roofs | Flat, pitched, sloped, corner, pyramid | Full wall, opening or post in the same cell |
+| Access | Stairs, ramp | Empty adjoining cell with the high end facing a built tile |
 
-### Connected construction grid
+Doorways have two solid piers and an open passage. Window walls and railings
+block horizontal movement. Floor finishes use the existing walking plane.
+A roof starts 2.4 m above that plane. This release supports a single storey.
+Moving doors, ladders, upper decks and free stacking remain future work.
 
-The 10 × 10 m territory is a world-aligned five-by-five grid of 2 m cells
-centred on the claim. The original centre foundation is automatically selected
-until built. Afterwards, aim at the projected grid to select a cell; downward
-aim intersects the terrain and horizontal aim uses the existing preview range.
-Foundation rotation is locked. The cyan grid follows ground and built slab tops.
-Wall and doorway previews snap to cardinal edges but remain survey-only.
+### Hillside construction and clearing
 
-A new foundation may be placed only on an unoccupied cell sharing an edge with
-a built cell. The centre sets the level for the entire grid. A slab may embed
-into terrain with up to 0.23 m relief, but every sampled point must fit within
-the 0.25 m slab thickness and leave the top exposed. Each cell costs six granite;
-the server derives the discrete cell/transform and rejects off-grid, duplicate,
-disconnected, unsupported, occupied, unauthorized or out-of-reach placements.
-The additional bounded cell receipts are persisted on the claim; the original
-centre and owner are unchanged. The authenticated collision snapshot restores
-all walkable slabs together. The tool remains in construction mode after each
-successful placement. Run the new database migration before restart.
+The 10 × 10 m territory contains 25 square 2 m cells. The console can span
+up to 0.65 m of relief. The first foundation snaps below it. Ctrl+scroll
+adjusts the first top in 10 cm steps from 5 cm to 1.95 m above the highest
+sample. Keep the bottom embedded. A 30 cm step is the normal limit onto a
+foundation. Leave a free cell inside the claim for stairs or a ramp if needed.
+These connect terrain to a top up to 2 m higher. Turn the high end toward
+the raised foundation and keep the approach clear of rising terrain.
 
-Walls and doorways, vertical stacking, resource suppression under
-buildings and native multiplayer verification remain outstanding. Steep terrain
-can still block a tile; no floating foundations, taxes or offline mining.
+Each downhill extension fills the gap with one to three 2 m cubes at six
+granite each. A cell must share an edge with an existing tile. All tops
+remain level. Excessive drops, steep relief, buried tops, obstructed sites,
+unsupported pieces and duplicate placements are rejected.
 
-    
-### Demolition mode
+Only installed consoles, foundations and access pieces clear their footprints.
+Gateway tree trunks and their matching crossed planes, plus nearby intersecting
+resource nodes, disappear together with their collision. Static scenery remains
+protected. No zone files change. Following demolition, a vacated area recovers
+on an equipment snapshot after 60 seconds with pilots clear. Rebuilding keeps
+the area clear. This grace period is in memory and ends on server restart.
+Harvest cooldowns still apply.
 
-Equip the charged Construction Projector and press **X** (or click Demolish
-in the projector panel). Aim directly at an installed granite foundation or
-Territorial Claim; the targeted piece receives a red outline. LMB/RT first
-checks the selected piece, then a separate press confirms the removal.
-Escape or X exits; switching held slots cancels. Demolition remains open after
-success. Only the authenticated owner within four metres can remove a piece.
-Step clear of the target, and ensure other pilots are not standing on it.
-Remove outer tiles without disconnecting the grid; remove the centre last,
-then reclaim the console to release the territory. Each slab returns six
-granite and a removed console returns its kit. If the inventory cannot accept
-the refund, neither removal nor refund commits. The server rechecks the target
-and retires its build receipt, preventing an old request from rebuilding the
-removed slab. Other clients receive the normal refreshed equipment snapshot.
-No migration is needed beyond the existing foundation-grid migration. Walls
-and doorways do not yet settle, so there is nothing permanent to demolish there.
-The client uses conservative ray/box targeting; native visual playtest remains
-pending.
+### Demolition and playtest
 
+Press X, target a piece, check the displayed refund and press LMB/RT again
+to confirm. Remove the roof before its last support, then clear the pieces
+and any access ramp before removing their foundations. Keep the remaining
+grid connected to its centre. Remove the console last to recover its kit.
+Refunds and receipt retirement share the inventory transaction.
+
+Pending live check with two clients — use a gentle wooded slope, raise the
+centre by 50 cm, add a downhill neighbour, fit a doorway and roof there,
+then approach via stairs. Check walking through the opening and collision with
+the piers. Reconnect, check both clients see the same pieces, demolish and
+move away to verify regrowth. Check that an untouched neighbouring tree
+stays visible and solid throughout.
 
 ### Crafting interface
 

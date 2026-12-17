@@ -39,7 +39,7 @@ export function detectCrossedTrees(mesh){
       if(a&&b&&near(a.x,b.x)&&near(a.z,b.z)&&near(a.low,b.low)&&near(a.high,b.high)&&
           near(a.width,b.width)&&Math.abs(a.dx*b.dx+a.dz*b.dz)<.005){
         const height=(a.height+b.height)/2
-        trees.push({x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.low+b.low)/2+height*(.04/1.08),
+        trees.push({indexStart:t*3,x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.low+b.low)/2+height*(.04/1.08),
           radius:Math.max(.35,Math.min(.70,height*.025))})
         if(trees.length>MAX_TREES)throw Error("Tree collision budget exceeded")
         t+=8
@@ -71,5 +71,32 @@ export function withGatewayTreeCollision(mesh,sha){
     v+=16
   }
   triangleFlags.fill(65536,mesh.triangleFlags.length)
-  return {mesh:{...mesh,positions,indices,triangleFlags,vertexCount:positions.length/3,triangleCount:triangleFlags.length},treeCount:trees.length}
+  return {trees,mesh:{...mesh,trees,treeStart:mesh.triangleFlags.length,positions,indices,triangleFlags,vertexCount:positions.length/3,triangleCount:triangleFlags.length},treeCount:trees.length}
+}
+
+// Every crossed tree owns eight consecutive triangles. Degenerate only
+// those triangles in the runtime index, keeping an untouched copy to regrow.
+export function gatewayClearing(trees,attribute){
+  const local=(trees||[]).filter(t=>Math.abs(t.x)<=257&&Math.abs(t.z)<=257)
+  const original=new Map()
+  return areas=>{
+    for(const tree of local){
+      const start=tree.indexStart
+      const hidden=areas.some(b=>{
+        const dx=Math.max(0,b.min_x-tree.x,tree.x-b.max_x)
+        const dz=Math.max(0,b.min_z-tree.z,tree.z-b.max_z)
+        return dx*dx+dz*dz<=(tree.radius+.001)**2
+      })
+      if(hidden===!!tree.hidden)continue
+      tree.hidden=hidden
+      if(hidden){
+        original.set(start,attribute.array.slice(start,start+24))
+        attribute.array.fill(attribute.array[start],start,start+24)
+      }else{
+        attribute.array.set(original.get(start),start)
+        original.delete(start)
+      }
+      attribute.needsUpdate=true
+    }
+  }
 }

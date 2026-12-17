@@ -17,6 +17,7 @@ defmodule SpaceNova.World.TerritorialClaim do
     field :yaw, :float
     field :foundation_top_y, :float
     field :foundation_request_key, :string
+    field :pieces, :map, default: %{}
     field :foundation_tiles, :map, default: %{}
     timestamps(type: :utc_datetime_usec)
   end
@@ -37,10 +38,11 @@ defmodule SpaceNova.World.TerritorialClaim do
     with true <- is_number(row.y) and abs(row.yaw) <= :math.pi() and Territory.claimable?(territory, []),
          true <- (is_nil(foundation) and is_nil(row.foundation_request_key)) or
            (is_binary(row.foundation_request_key) and ClaimFoundation.valid?(foundation, row.x, row.y, row.z)),
-         {:ok, tiles} <- ClaimFoundation.extensions(row) do
+         {:ok, tiles} <- ClaimFoundation.extensions(row),
+         {:ok, pieces} <- Core.World.ClaimPiece.restore(row) do
       {:ok, %{id: row.id, kind: "territorial_claim", x: row.x, y: row.y, z: row.z,
         yaw: row.yaw, bounds: bounds, territory: territory, height_m: 1.2, foundation: foundation,
-        foundation_tiles: tiles}}
+        foundation_tiles: tiles, pieces: pieces}}
     else
       _ -> {:error, {:invalid_territorial_claim, row.id}}
     end
@@ -51,9 +53,9 @@ defmodule SpaceNova.World.TerritorialClaim do
     with true <- SpaceNova.World.SurfaceGathering.crafting_available?(facts),
          false <- Enum.any?(claims, &(&1.user_id == facts.user_id)),
          true <- Enum.all?(claims, &(&1.surface_revision == facts.surface_revision)),
-         {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
+         {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :clearing),
          {:ok, pose} <- EquipmentPlacement.validate(Territory.manifest(), proposal, facts.pilot,
-           Enum.map(equipment, & &1.bounds) ++ facts.occupied_bounds, terrain),
+           Enum.map(equipment, & &1.bounds) ++ facts.occupied_bounds, Map.put(terrain, :relief, 0.65)),
          plot = Territory.bounds(pose.x, pose.z),
          true <- Territory.claimable?(plot, Enum.map(claims, &Territory.bounds(&1.x, &1.z)) ++
            Enum.map(equipment, & &1.bounds)),
@@ -77,6 +79,7 @@ defmodule SpaceNova.World.TerritorialClaim do
   end
 
   def snapshot(facts) do
+    CompiledSurface.regrow(facts)
     with {:ok, snapshot} <- CompiledSurface.equipment_snapshot(facts.surface_revision) do
       own = Repo.get_by(__MODULE__, user_id: facts.user_id, region_id: facts.region_id)
       instances = Enum.map(snapshot.instances, fn row ->

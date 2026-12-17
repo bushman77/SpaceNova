@@ -3,6 +3,7 @@
 import {claimBounds,validPlot,contains,PROTECTED,TERRITORY_HALF} from "./territorial_claim.mjs"
 import {claimSurfaces,tileBounds,tileKey,sameBounds,adjacent} from "./construction_grid.mjs"
 const LIMIT=512,RADIUS=.30
+const inside=(a,b)=>a.min_x<=b.min_x+1e-6&&a.max_x>=b.max_x-1e-6&&a.min_z<=b.min_z+1e-6&&a.max_z>=b.max_z-1e-6
 const digest=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s)
 export function validBounds(b,half=60){
   return b&&[b.min_x,b.max_x,b.min_z,b.max_z].every(Number.isFinite)&&
@@ -17,6 +18,8 @@ export function validateEquipmentSnapshot(snapshot,revision){
      snapshot.instances.length>LIMIT||!Array.isArray(snapshot.protected_bounds)||
      snapshot.protected_bounds.length>LIMIT||!snapshot.protected_bounds.every(b=>validBounds(b)))
     throw Error("Invalid equipment snapshot")
+  if(snapshot.recovering!=null&&(!Array.isArray(snapshot.recovering)||
+    snapshot.recovering.some(b=>!validBounds(b,TERRITORY_HALF))))throw Error("Invalid recovering footprint")
   const ids=new Set(),bounds=[],plots=[]
   for(const row of snapshot.instances){
     const claim=row?.kind==="territorial_claim"
@@ -39,8 +42,8 @@ export function validateEquipmentSnapshot(snapshot,revision){
       const f=row.foundation
       if(f!=null){
         const expectedFoundation={min_x:row.x-1,max_x:row.x+1,min_z:row.z-1,max_z:row.z+1}
-        if(!validBounds(f.bounds,TERRITORY_HALF)||!contains(t,f.bounds)||f.thickness_m!==.25||
-           !Number.isFinite(f.top_y)||f.top_y<row.y+.015||f.top_y>row.y+.26||
+        if(!validBounds(f.bounds,TERRITORY_HALF)||!contains(t,f.bounds)||f.thickness_m!==2||
+           !Number.isFinite(f.top_y)||f.top_y<row.y+.015||f.top_y>row.y+2.000001||
            Object.keys(expectedFoundation).some(k=>Math.abs(f.bounds[k]-expectedFoundation[k])>1e-6))
           throw Error("Invalid claim foundation")
       }
@@ -50,7 +53,7 @@ export function validateEquipmentSnapshot(snapshot,revision){
       for(const tile of tiles){
         const {i,j}=tile,key=tileKey(i,j)
         if(!Number.isInteger(i)||!Number.isInteger(j)||Math.abs(i)>2||Math.abs(j)>2||
-           tileIds.has(key)||tile.thickness_m!==.25||tile.top_y!==f.top_y||
+           tileIds.has(key)||![2,4,6].includes(tile.thickness_m)||tile.top_y!==f.top_y||
            !sameBounds(tile.bounds,tileBounds(row.x+2*i,row.z+2*j))||!contains(t,tile.bounds))
           throw Error("Invalid foundation tile")
         tileIds.add(key)
@@ -61,6 +64,19 @@ export function validateEquipmentSnapshot(snapshot,revision){
         if(!next.length)throw Error("Disconnected foundation grid")
         connected.push(...next);pending=pending.filter(tile=>!next.includes(tile))
       }
+      const pieces=row.pieces??[],used=new Set()
+      if(!Array.isArray(pieces)||pieces.length>175)throw Error("Invalid structure list")
+      for(const p of pieces){
+        const cell=tileKey(p.i,p.j),key=cell+":"+p.socket
+        if(!f||!Number.isInteger(p.i)||!Number.isInteger(p.j)||Math.abs(p.i)>2||Math.abs(p.j)>2||
+          used.has(key)||!["edge0","edge1","edge2","edge3","floor","post","roof","access"].includes(p.socket)||
+          ![p.x,p.y,p.z,p.height,p.yaw,p.dx,p.dz].every(Number.isFinite)||p.height<=0||p.height>2.4||
+          !validBounds(p.bounds,TERRITORY_HALF)||!inside(t,p.bounds)||!Array.isArray(p.solid)||p.solid.length>2||
+          !p.solid.every(b=>validBounds(b,TERRITORY_HALF)&&inside(p.bounds,b))||
+          (p.socket==="access"?tileIds.has(cell)||!tileIds.has(tileKey(p.i+p.dx,p.j+p.dz)):!tileIds.has(cell)))
+          throw Error("Invalid installed structure")
+        used.add(key)
+      }
       plots.push(t)
     }
     ids.add(row.id);bounds.push(row.bounds)
@@ -70,8 +86,15 @@ export function validateEquipmentSnapshot(snapshot,revision){
 export function withEquipmentCollision(world,snapshot){
   const bounds=snapshot.instances.map(row=>({...row.bounds}))
   const foundations=snapshot.instances.filter(row=>row.kind==="territorial_claim").flatMap(claimSurfaces)
+  const pieces=snapshot.instances.flatMap(r=>r.pieces||[]),access=pieces.filter(p=>p.socket==="access")
   const placementBounds=[...bounds,...foundations.map(f=>({...f.bounds})),...snapshot.protected_bounds.map(b=>({...b}))]
+  bounds.push(...pieces.flatMap(p=>p.solid))
   function support(x,z){
+    const p=access.find(p=>Math.abs(x-p.x)<=1&&Math.abs(z-p.z)<=1)
+    if(p){
+      const t=(1+(x-p.x)*p.dx+(z-p.z)*p.dz)/2
+      return {top_y:p.y+p.height*(p.blueprint.shape==="stairs"?Math.ceil(t*8)/8:t)}
+    }
     return foundations.find(f=>x>=f.bounds.min_x&&x<=f.bounds.max_x&&z>=f.bounds.min_z&&z<=f.bounds.max_z)
   }
   function ground(x,z){

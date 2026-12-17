@@ -3,6 +3,7 @@ import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"
 import {readEquipmentDigest,disposeEquipmentModel} from "./equipment_ghost.mjs"
 import {validateEquipmentSnapshot,withEquipmentCollision} from "./equipment_snapshot_collision.mjs"
 import {claimConsole,claimHologram} from "./territorial_claim.mjs"
+import {graniteModel} from "./granite_pieces.mjs"
 import {claimSurfaces} from "./construction_grid.mjs"
 
 function request(channel){
@@ -53,7 +54,7 @@ export class SurfaceEquipmentInstances {
     const {context}=s
     const snapshot=validateEquipmentSnapshot(await request(context.channel),context.id)
     if(this.state!==s)return
-    const key=JSON.stringify(snapshot.instances)
+    const key=JSON.stringify([snapshot.instances,snapshot.recovering])
     if(key===s.key&&s.world){s.status="";return}
     const group=new THREE.Group(),models=new Map()
     const loader=new GLTFLoader()
@@ -89,14 +90,22 @@ export class SurfaceEquipmentInstances {
           throw Error("Placed model exceeds persisted collision envelope")
         group.add(root)
         if(row.kind==="territorial_claim"){
+          for(const p of row.pieces||[]){
+            const {model}=graniteModel(p.blueprint,false)
+            model.position.set(p.x,p.y,p.z);model.rotation.y=p.yaw
+            model.scale.y=p.height/p.blueprint.size_m[1]
+            group.add(model);models.set([row.id,p.i,p.j,p.socket].join(":"),model)
+          }
           for(const f of claimSurfaces(row)){
-            const geometry=new THREE.BoxGeometry(2,f.thickness_m,2)
-            const shade=0x777b7a+(((f.i+2)*7+(f.j+2)*3)%3)*0x030303
-            const slab=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:shade,roughness:.96,metalness:0}))
-            const seams=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),
-              new THREE.LineBasicMaterial({color:0x323b3a,transparent:true,opacity:.42}))
-            slab.add(seams);slab.position.set(row.x+f.i*2,f.top_y-f.thickness_m/2,row.z+f.j*2)
-            group.add(slab);models.set("foundation:"+row.id+":"+f.i+":"+f.j,slab)
+            for(let layer=0;layer<f.thickness_m/2;layer++){
+              const geometry=new THREE.BoxGeometry(2,2,2)
+              const shade=0x777b7a+(((f.i+2)*7+(f.j+2)*3)%3)*0x030303
+              const slab=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:shade,roughness:.96,metalness:0}))
+              const seams=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),
+                new THREE.LineBasicMaterial({color:0x323b3a,transparent:true,opacity:.42}))
+              slab.add(seams);slab.position.set(row.x+f.i*2,f.top_y-1-layer*2,row.z+f.j*2)
+              group.add(slab);models.set("foundation:"+row.id+":"+f.i+":"+f.j+":"+layer,slab)
+            }
           }
         }
         if(row.kind==="territorial_claim"&&row.owned){
@@ -108,6 +117,9 @@ export class SurfaceEquipmentInstances {
       if(this.state!==s||context.interior.disposed)return
       dispose(s.group,s.models)
       context.interior.node.add(group)
+      const areas=snapshot.instances.filter(row=>row.kind==="territorial_claim")
+        .flatMap(row=>[row.bounds,...claimSurfaces(row).map(t=>t.bounds),...(row.pieces||[]).filter(p=>p.socket==="access").map(p=>p.bounds)])
+      context.world.setClearing?.([...areas,...(snapshot.recovering||[])])
       s.group=group;s.models=models;s.world=withEquipmentCollision(context.world,snapshot)
       s.key=key;s.status="";installed=true
     }finally{

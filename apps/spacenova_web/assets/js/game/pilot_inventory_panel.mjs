@@ -423,12 +423,20 @@ export class PilotInventoryPanel {
           const hint=document.createElement("p");hint.className="text-xs text-slate-400"
           hint.textContent="Research Basic masonry to unlock construction blueprints.";actions.append(hint)
         }
+        const sections=new Map()
         for(const design of blueprints){
+          const category=design.group||"Construction"
+          if(!sections.has(category)){
+            const section=document.createElement("details"),title=document.createElement("summary")
+            title.textContent=category;title.className="cursor-pointer text-xs text-cyan-200 py-2"
+            section.className="w-full";section.open=category==="Foundations"
+            section.append(title);sections.set(category,section);actions.append(section)
+          }
           const button=document.createElement("button")
           button.type="button";button.className="nav-button w-full text-xs"
           button.textContent="Project "+design.name+" ("+design.granite+" granite)"
           button.disabled=this.busy||this.mutating
-          button.addEventListener("click",()=>this.onConstruction(item,design));actions.append(button)
+          button.addEventListener("click",()=>this.onConstruction(item,design));sections.get(category).append(button)
         }
       }
       actions.hidden=!actions.childElementCount

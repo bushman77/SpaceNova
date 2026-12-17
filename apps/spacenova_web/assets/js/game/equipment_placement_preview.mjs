@@ -36,7 +36,8 @@ export function equipmentPreviewPose(manifest, proposal, pilot, world, existing=
     return b.min_x<=a.max_x&&b.max_x>=a.min_x&&b.min_z<=a.max_z&&b.max_z>=a.min_z
   }))return null
   const nx=Math.max(1,Math.ceil((b.max_x-b.min_x)/.25)),nz=Math.max(1,Math.ceil((b.max_z-b.min_z)/.25))
-  const relief=foundation ? .23 : .10
+  const clearing=!!foundation||manifest.kind==="territorial_claim"
+  const relief=foundation ? 2 : clearing ? .65 : .10
   let low=Infinity,y=-Infinity
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
     const height=terrainGround(b.min_x+(b.max_x-b.min_x)*i/nx,b.min_z+(b.max_z-b.min_z)*j/nz)
@@ -44,17 +45,20 @@ export function equipmentPreviewPose(manifest, proposal, pilot, world, existing=
     low=Math.min(low,height);y=Math.max(y,height)
     if(y-low>relief+1e-8)return null
   }
-  if((half===60&&(y<-.2||y+h>2))||!world.clearBox(b.min_x,b.max_x,b.min_z,b.max_z,Math.min(y+h,y+.22),y+h))return null
+  if((half===60&&(y<-.2||y+h>2))||!world.clearBox(b.min_x,b.max_x,b.min_z,b.max_z,Math.min(y+h,y+.22),y+h,clearing))return null
   const [ax,ay,az]=manifest.interaction.position_m
   const anchor={x:x+c*ax+s*az,y:y+ay,z:z-s*ax+c*az,radius_m:manifest.interaction.radius_m}
   const ground=terrainGround(anchor.x,anchor.z)
   if(!Number.isFinite(ground)||Math.abs(ground-y)>relief+1e-8)return null
   if(foundation){
-    const top=foundation.foundation?.top_y??Math.min(y+.15,low+.25)
-    if((!foundation.foundation&&(top<foundation.y+.015||top>foundation.y+.26))||
-       low<top-.25-1e-6||y>top-.02+1e-6||
-       !world.clearBox(b.min_x,b.max_x,b.min_z,b.max_z,top+.22,top+1.8))return null
-    return {x,y:top-.25,z,yaw,bounds:b,anchor,foundation:{top_y:top}}
+    const lift=proposal.lift??0
+    if(!Number.isInteger(lift)||lift< -1||lift>18||(foundation.foundation&&lift!==0))return null
+    const top=foundation.foundation?.top_y??(y+.15+lift*.1)
+    const blocks=Math.max(1,Math.ceil((top-low-1e-6)/2))
+    if((!foundation.foundation&&(top<foundation.y+.015||top>foundation.y+2.000001))||
+       blocks>(foundation.foundation?3:1)||y>top-.02+1e-6||
+       !world.clearBox(b.min_x,b.max_x,b.min_z,b.max_z,top+.22,top+1.8,true))return null
+    return {x,y:top-2*blocks,z,yaw,bounds:b,anchor,foundation:{top_y:top,blocks}}
   }
   return {x,y,z,yaw,bounds:b,anchor}
 }

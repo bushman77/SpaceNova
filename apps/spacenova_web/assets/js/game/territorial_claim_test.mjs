@@ -62,18 +62,18 @@ test("first foundation snaps to the owned unbuilt pedestal only, without bypassi
   const row={id:"claim",kind:"territorial_claim",owned:true,x:90,y:7,z:0,yaw:.5,height_m:1.2,
     bounds:{min_x:89.5,max_x:90.5,min_z:-.5,max_z:.5},territory:claimBounds(90,0),foundation:null}
   const descriptor={half:256,blueprint:{id:"granite_foundation"},claim_anchor:{id:"claim",x:90,z:0,yaw:0},
-    collision:{size_m:[2,.25,2]},interaction:{position_m:[0,0,0],radius_m:1}}
+    collision:{size_m:[2,2,2]},interaction:{position_m:[0,0,0],radius_m:1}}
   const local={...world,territories:[row],placementBounds:[row.bounds]}
   const proposal=snapClaimFoundation(descriptor,{x:90.4,z:.3,yaw:.9},local)
   assert.deepEqual(proposal,{x:90,z:0,yaw:0})
   assert.deepEqual(claimFoundationTarget(descriptor,proposal,local).cell,{i:0,j:0,x:90,z:0,yaw:0})
   const pose=equipmentPreviewPose(descriptor,proposal,{x:90,z:2.5},local,local.placementBounds)
   assert.ok(pose)
-  assert.ok(Math.abs(pose.y-6.9)<1e-8)
+  assert.ok(Math.abs(pose.y-5.15)<1e-8)
   assert.ok(Math.abs(pose.foundation.top_y-7.15)<1e-8)
   assert.equal(equipmentPreviewPose(descriptor,proposal,{x:90,z:1.1},local,local.placementBounds),null)
   assert.equal(equipmentPreviewPose(descriptor,proposal,{x:90,z:5},local,local.placementBounds),null)
-  assert.equal(equipmentPreviewPose(descriptor,proposal,{x:90,z:2.5},{...local,ground:(x)=>x<90?6:7},local.placementBounds),null)
+  assert.equal(equipmentPreviewPose(descriptor,proposal,{x:90,z:2.5},{...local,ground:(x)=>x<90?4:7},local.placementBounds),null)
   assert.equal(equipmentPreviewPose(descriptor,proposal,{x:90,z:2.5},local,[...local.placementBounds,{min_x:89,max_x:89.2,min_z:-1,max_z:1}]),null)
   for(const changed of [{...row,owned:false},{...row,foundation:{top_y:7.15}}]){
     const modified={...local,territories:[changed]}
@@ -85,7 +85,7 @@ test("first foundation snaps to the owned unbuilt pedestal only, without bypassi
 test("installed slab supports walking and preserves the pedestal obstacle",()=>{
   const row={id:"claim",kind:"territorial_claim",owned:true,x:90,y:7,z:0,yaw:0,height_m:1.2,
     bounds:{min_x:89.6,max_x:90.4,min_z:-.4,max_z:.4},territory:claimBounds(90,0),
-    foundation:{bounds:{min_x:89,max_x:91,min_z:-1,max_z:1},top_y:7.15,thickness_m:.25}}
+    foundation:{bounds:{min_x:89,max_x:91,min_z:-1,max_z:1},top_y:7.15,thickness_m:2}}
   const snapshot=validateEquipmentSnapshot({surface_revision:"r",instances:[row],protected_bounds:[]},"r")
   const real={...world,step:()=>7}
   const combined=withEquipmentCollision(real,snapshot)

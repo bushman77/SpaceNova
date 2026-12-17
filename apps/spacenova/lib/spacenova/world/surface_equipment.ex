@@ -1,8 +1,7 @@
 defmodule SpaceNova.World.SurfaceEquipment do
   @moduledoc """
   Personal holdings, advisory equipment placement and starter territory surveys.
-  The local-playtest claim console and its connected foundation grid can be
-  settled; other modular structures and general equipment remain survey-only.
+  Claim structures are settled on grid sockets. General equipment remains survey-only.
   """
   import Ecto.Query
   alias Core.Inventory.{Catalog, CutterPower}
@@ -169,9 +168,23 @@ defmodule SpaceNova.World.SurfaceEquipment do
         blueprint.id == "granite_foundation" ->
           with {:ok, cell} <- ClaimFoundation.cell(proposal, claim),
                :ok <- ClaimFoundation.buildable(claim, cell),
-               {:ok, pose} <- foundation_pose(claim, blueprint, cell, facts) do
-            {:ok, Map.merge(descriptor, %{pose: pose, can_confirm: held >= blueprint.granite,
+               {:ok, pose} <- foundation_pose(claim, blueprint, cell, facts, Map.get(proposal, :lift, 0)) do
+            cost = blueprint.granite * round(pose.foundation.thickness_m / ClaimFoundation.thickness())
+            {:ok, Map.merge(descriptor, %{pose: pose, granite_cost: cost, can_confirm: held >= cost,
               status: "claim_foundation", claim_id: claim.id})}
+          end
+        is_number(claim.foundation_top_y) ->
+          with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :clearing),
+               {:ok, piece, record} <- Core.World.ClaimPiece.project(claim, blueprint, proposal, terrain),
+               :ok <- demolition_reach(piece.bounds, facts),
+               true <- terrain.clear.(piece.bounds, {piece.y, piece.y + piece.height}) do
+            {:ok, Map.merge(descriptor, %{pose: piece, record: record, granite_cost: blueprint.granite,
+              can_confirm: held >= blueprint.granite, status: "claim_piece", claim_id: claim.id})}
+          else
+            {:error, :demolition_occupied} -> {:error, :placement_blocked}
+            {:error, :demolition_out_of_reach} -> {:error, :placement_out_of_reach}
+            {:error, _} = error -> error
+            _ -> {:error, :placement_blocked}
           end
         true ->
           with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
@@ -208,7 +221,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
       # The token becomes stale after any mutation of this claim, even when
       # a later foundation occupies the same coordinates.
       token = :crypto.hash(:sha256, :erlang.term_to_binary(
-        {claim.id, claim.updated_at, claim.foundation_request_key, claim.foundation_tiles, kind, cell}, [:deterministic]))
+        {claim.id, claim.updated_at, claim.foundation_request_key, claim.foundation_tiles, claim.pieces, kind, cell}, [:deterministic]))
         |> Base.encode16(case: :lower)
       {:ok, Map.merge(target, %{claim_id: claim.id, kind: kind, token: token})}
     else
@@ -226,14 +239,27 @@ defmodule SpaceNova.World.SurfaceEquipment do
   end
 
   defp demolition_target(claim, _row, "foundation", cell) do
+    remaining = if cell == {0, 0}, do: %{claim | foundation_top_y: nil, foundation_request_key: nil},
+      else: %{claim | foundation_tiles: Map.delete(claim.foundation_tiles, ClaimFoundation.key(cell))}
     with :ok <- ClaimFoundation.removable(claim, cell),
+         {:ok, _} <- Core.World.ClaimPiece.restore(remaining),
          {:ok, blueprint} <- Core.World.ConstructionBlueprints.fetch("granite_foundation") do
       pose = ClaimFoundation.proposal(claim, cell)
-      {:ok, %{bounds: ClaimFoundation.bounds(pose.x, pose.z), item_id: "granite", quantity: blueprint.granite}}
+      {:ok, %{bounds: ClaimFoundation.bounds(pose.x, pose.z), item_id: "granite", quantity: blueprint.granite * ClaimFoundation.blocks(claim, cell)}}
     end
   end
 
-  defp demolition_target(_, _, _, _), do: {:error, :invalid_demolition_target}
+  defp demolition_target(claim, row, socket, {i, j} = cell) do
+    key = Core.World.ClaimPiece.key(cell, socket)
+    with true <- socket in Core.World.ClaimPiece.sockets(),
+         %{} = piece <- Enum.find(row.pieces, &(&1.socket == socket and &1.i == i and &1.j == j)),
+         {:ok, _} <- Core.World.ClaimPiece.restore(%{claim | pieces: Map.delete(claim.pieces, key)}) do
+      {:ok, %{bounds: piece.bounds, item_id: "granite", quantity: piece.blueprint.granite}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_demolition_target}
+    end
+  end
 
   defp demolition_reach(bounds, %{pilot: %{x: x, z: z}} = facts) do
     cx = (bounds.min_x + bounds.max_x) / 2
@@ -253,9 +279,9 @@ defmodule SpaceNova.World.SurfaceEquipment do
 
   # Canonical grid cells are disjoint except for shared edges. Only the
   # centre cell ignores its own pedestal; extensions retain that collision.
-  defp foundation_pose(claim, blueprint, cell, facts) do
+  defp foundation_pose(claim, blueprint, cell, facts, lift) do
     proposal = ClaimFoundation.proposal(claim, cell)
-    with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
+    with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :clearing),
          {:ok, existing} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
          occupied = Enum.flat_map(existing, fn row ->
            if row.id == claim.id do
@@ -265,14 +291,13 @@ defmodule SpaceNova.World.SurfaceEquipment do
            end
          end),
          {:ok, pose} <- EquipmentPlacement.validate(Core.World.ConstructionBlueprints.manifest(blueprint),
-           proposal, facts.pilot, occupied ++ facts.occupied_bounds ++ Territory.protected_bounds(), Map.put(terrain, :relief, 0.23)),
+           proposal, facts.pilot, occupied ++ facts.occupied_bounds ++ Territory.protected_bounds(), Map.put(terrain, :relief, 2.0)),
          true <- Territory.contains?(Territory.bounds(claim.x, claim.z), pose.bounds),
-         top = claim.foundation_top_y || min(pose.y + ClaimFoundation.rise(), pose.terrain_low + ClaimFoundation.thickness()),
-         foundation = ClaimFoundation.descriptor(proposal.x, proposal.z, top),
+         {:ok, foundation} <- ClaimFoundation.column(claim, cell, pose.y, pose.terrain_low, lift),
+         top = foundation.top_y,
          true <- (cell != {0, 0} or ClaimFoundation.valid?(foundation, claim.x, claim.y, claim.z)),
-         true <- ClaimFoundation.grade_supported?(pose.bounds, top, terrain.ground),
          true <- terrain.clear.(pose.bounds, {top, top + 1.8}) do
-      {:ok, Map.merge(pose, %{y: top - ClaimFoundation.thickness(), foundation: foundation})}
+      {:ok, Map.merge(pose, %{y: top - foundation.thickness_m, foundation: foundation})}
     else
       {:error, _} = error -> error
       _ -> {:error, :placement_blocked}

@@ -35,7 +35,8 @@ export function createLocalCollision(mesh){
     const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az
     const det=ux*vz-uz*vx,nx=uy*vz-uz*vy,nz=ux*vy-uy*vx
     const support=Math.abs(det)>1e-8&&nx*nx+nz*nz<=.64*det*det
-    return {minX,maxX,minZ,maxZ,minY,maxY,ax,ay,az,ux,uy,uz,vx,vy,vz,det,support}
+    const tree=t>=mesh.treeStart?mesh.trees[Math.floor((t-mesh.treeStart)/16)]:null
+    return {tree,minX,maxX,minZ,maxZ,minY,maxY,ax,ay,az,ux,uy,uz,vx,vy,vz,det,support}
   }
   function insert(grid,key,value){
     let cell=grid.get(key);if(!cell){cell=[];grid.set(key,cell)}
@@ -85,8 +86,9 @@ export function createLocalCollision(mesh){
     const low=Math.min(y,ny)+.22,high=Math.max(y,ny)+HEIGHT
     return clearBox(a,b,c,d,low,high)
   }
-  function clearBox(a,b,c,d,low,high){
+  function clearBox(a,b,c,d,low,high,clearing=false){
     for(const q of candidates(a,b,c,d)){
+          if(q.tree&&(clearing||q.tree.hidden))continue
           const floor=q.support?low+.25:low
           if(q.maxX>=a&&q.minX<=b&&q.maxZ>=c&&q.minZ<=d&&q.maxY>=floor&&q.minY<=high&&
             intersects([[q.ax,q.ay,q.az],[q.ax+q.ux,q.ay+q.uy,q.az+q.uz],[q.ax+q.vx,q.ay+q.vy,q.az+q.vz]],

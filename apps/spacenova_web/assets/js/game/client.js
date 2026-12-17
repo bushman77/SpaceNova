@@ -616,6 +616,17 @@ class SpaceClient {
           event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
           gameplayTypingTarget(event.target)) return
       const projection=this.equipmentGhost?.active
+      if(event.code==="KeyB"&&projection?.construction){
+        event.preventDefault();event.stopImmediatePropagation()
+        if(projection.busy)return
+        const s=this.surfaceGathering.state
+        if(!s?.blueprints?.length)return
+        const i=s.blueprints.findIndex(b=>b.id===projection.blueprintId)
+        const next=s.blueprints[(i+(event.shiftKey?-1:1)+s.blueprints.length)%s.blueprints.length]
+        s.blueprintId=next.id
+        this.equipmentGhost.startConstruction(next,projection.slot)
+        return
+      }
       if(event.code==="KeyX"){
         if(projection?.demolition||projection?.projectorClaim||projection?.construction||
            (this.canGatherSurface()&&this.surfaceGathering.projectorReady())){

@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import {graniteModel,piecePose} from "./granite_pieces.mjs"
 import {demolitionTarget,demolitionPayload} from "./construction_demolition.mjs"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
 import {claimRow,gridCell,cellStatus,gridAim,createConstructionGrid,updateConstructionGrid,claimSurfaces} from "./construction_grid.mjs"
@@ -52,36 +53,7 @@ export function disposeEquipmentModel(object){
   for(const m of materials)m.dispose()
   for(const t of textures)t.dispose()
 }
-// Transparent modular previews are original simple masonry geometry. The outer
-// survey envelope is intentionally conservative (door openings and walkable
-// floors require a later movement/settlement geometry implementation).
-export function constructionPreviewModel(blueprint){
-  const [w,h,d]=blueprint.size_m||[]
-  if(![w,h,d].every(v=>Number.isFinite(v)&&v>=.05&&v<=30)||
-     !["foundation","wall","doorway"].includes(blueprint.shape))throw Error("Invalid construction blueprint")
-  const model=new THREE.Group()
-  const material=new THREE.MeshBasicMaterial({color:0x41de99,transparent:true,opacity:.32,depthWrite:false})
-  const lineMaterial=new THREE.LineBasicMaterial({color:0x41de99,transparent:true,opacity:.8})
-  function part(width,height,depth,x,y,z){
-    const geometry=new THREE.BoxGeometry(width,height,depth)
-    const mesh=new THREE.Mesh(geometry,material)
-    mesh.position.set(x,y,z)
-    const lines=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),lineMaterial)
-    mesh.add(lines);model.add(mesh)
-  }
-  if(blueprint.shape==="foundation"){
-    part(w,h,d,0,h/2,0)
-  }else if(blueprint.shape==="wall"){
-    const courses=5
-    for(let i=0;i<courses;i++)part(w,h/courses-.012,d,0,(i+.5)*h/courses,0)
-  }else{
-    const pier=w*.22,lintel=h*.13
-    part(pier,h-lintel,d,-(w-pier)/2,(h-lintel)/2,0)
-    part(pier,h-lintel,d,(w-pier)/2,(h-lintel)/2,0)
-    part(w,lintel,d,0,h-lintel/2,0)
-  }
-  return {model,material,lineMaterial}
-}
+export const constructionPreviewModel=graniteModel
 
 function same(a,b){return a&&b&&a.id===b.id&&a.interior===b.interior&&a.channel===b.channel}
 
@@ -93,7 +65,7 @@ export class EquipmentGhost {
     this.title=root.querySelector("#equipment-preview-title")
     this.rotate=root.querySelector("#equipment-preview-rotate")
     this.survey=root.querySelector("#equipment-preview-survey")
-    this.rotate?.addEventListener("click",()=>{if(this.active?.model){this.active.rotation+=Math.PI/12;this.active.checked=null;this.frame()}this.focus?.()})
+    this.rotate?.addEventListener("click",()=>{if(this.active?.model){this.active.rotation+=this.active.construction?Math.PI/2:Math.PI/12;this.active.checked=null;this.frame()}this.focus?.()})
     this.survey?.addEventListener("click",()=>this.check())
     this.mode=root.querySelector("#equipment-preview-mode")
     this.hint=root.querySelector("#equipment-preview-hint")
@@ -104,7 +76,11 @@ export class EquipmentGhost {
     window.addEventListener("wheel",e=>{
       if((this.active?.construction||this.active?.projectorClaim)&&this.active.model&&e.deltaY!==0){
         e.preventDefault();e.stopImmediatePropagation()
-        this.active.rotation+=Math.sign(e.deltaY)*Math.PI/12;this.active.checked=null;this.frame()
+        const s=this.active
+        if(s.blueprintId==="granite_foundation"){
+          if(e.ctrlKey&&!s.foundationTarget?.foundation)s.lift=Math.max(-1,Math.min(18,(s.lift||0)-Math.sign(e.deltaY)))
+        }else s.rotation+=Math.sign(e.deltaY)*Math.PI/(s.construction?2:12)
+        s.checked=null;this.frame()
       }
     },{capture:true,passive:false})
     window.addEventListener("keydown",e=>{
@@ -127,7 +103,7 @@ export class EquipmentGhost {
     if(this.mode){this.mode.hidden=true;this.mode.textContent="Demolish [X]"}
     if(this.survey)this.survey.textContent="Check placement"
     if(this.rotate)this.rotate.hidden=false
-    if(this.hint)this.hint.textContent="Aim at grid cells · Scroll to rotate walls · LMB / RT check · Second press builds valid foundation or claim · Esc cancel"
+    if(this.hint)this.hint.textContent="B / Shift+B cycle · Scroll rotates · LMB / RT checks, press again to build · X demolish · Esc cancel"
   }
   async start(item,{projector=false,slot=null}={}){
     this.cancel()
@@ -253,7 +229,7 @@ export class EquipmentGhost {
     this.confirm.textContent="Demolish piece"
     this.confirm.disabled=!next?.owned||!s.approved||!!s.busy
     if(!s.busy){
-      const name=next?.kind==="claim"?"Territorial Claim":"Granite foundation"
+      const name=next?.name||(next?.kind==="claim"?"Territorial Claim":"Granite foundation")
       this.message(s.checked||(!next?(s.lastReceipt||"Aim at a built piece within 4 m"):
         !next.owned?"This piece belongs to another pilot":name+" · Check target to demolish"))
     }
@@ -312,37 +288,54 @@ export class EquipmentGhost {
     const proposal=state.construction?snapClaimFoundation(state.descriptor,proposed,ctx.world):proposed
     const row=state.construction?claimRow(state.descriptor,ctx.world):null
     const cell=state.construction?gridCell(proposal,row):null
+    if(state.blueprintId==="granite_foundation")proposal.lift=row?.foundation?0:(state.lift||0)
     if(state.grid)updateConstructionGrid(state.grid,row,ctx.world)
     state.foundationTarget=state.construction?claimFoundationTarget(state.descriptor,proposal,ctx.world):null
-    let pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
+    const piece=state.construction&&state.blueprintId!=="granite_foundation"
+    let pose=piece?piecePose(state.descriptor.blueprint,row,proposal,ctx.pose,ctx.world):
+      equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
+    if(piece)state.foundationTarget=pose?{id:row.id,cell:pose.cell}:null
     const key=JSON.stringify(proposal)
+    if(!pose){state.checked=null;state.approved=false}
     if(state.key!==key){state.key=key;state.checked=null;state.approved=false;state.rejected=false;state.requestKey=null}
     state.proposal=proposal
     const ground=ctx.world.ground(proposal.x,proposal.z)
-    state.group.position.set(proposal.x,pose?.y??(Number.isFinite(ground)?ground:ctx.pose.y),proposal.z)
+    const blocks=pose?.foundation?.blocks||1
+    const floor=Number.isFinite(ground)?ground:ctx.pose.y
+    const base=state.blueprintId==="granite_foundation"?(row?.foundation?.top_y??(floor+.15+proposal.lift*.1))-2:floor
+    state.group.scale.y=pose?.scale??blocks
+    state.group.position.set(pose?.x??proposal.x,pose?.y??base,pose?.z??proposal.z)
     state.group.rotation.y=proposal.yaw
     if(state.claim){
       state.claimArea.root.rotation.y=-proposal.yaw
       if(!updateClaimAreaProjection(state.claimArea,ctx.world,proposal.x,state.group.position.y,proposal.z))pose=null
     }
     state.pose=pose
-    const enough=!state.construction||state.descriptor.granite_held>=state.descriptor.blueprint.granite
+    const required=state.construction?blocks*state.descriptor.blueprint.granite:0
+    const enough=!state.construction||state.descriptor.granite_held>=required
     if(this.confirm){
       this.confirm.hidden=!state.claim&&!state.foundationTarget
-      this.confirm.textContent=state.foundationTarget?"Build foundation":"Confirm claim"
+      this.confirm.textContent=state.construction?"Build "+state.descriptor.blueprint.name:"Confirm claim"
       this.confirm.disabled=!state.approved||!pose||!enough||!!state.busy
     }
-    this.rotate.disabled=state.blueprintId==="granite_foundation"&&!!row
+    this.rotate.textContent=piece?"Rotate 90°":"Rotate 15°"
+    this.rotate.disabled=state.blueprintId==="granite_foundation"
     const tint=pose&&enough&&!state.rejected?0x41de99:0xef5350
     if(state.claim)colorClaimArea(state.claimArea,!!(pose&&enough&&!state.rejected))
     else state.outline.material.color.setHex(tint)
     if(state.construction){state.material.color.setHex(tint);state.lineMaterial.color.setHex(tint)}
     this.survey.disabled=!pose||!!state.busy
     if(!state.busy){
-      const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+state.descriptor.blueprint.granite:""
+      const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+required+
+        (state.blueprintId==="granite_foundation"?(row?.foundation?" · "+blocks+" block"+(blocks===1?"":"s"):
+        " · Ctrl + scroll · lift "+(.15+proposal.lift*.1).toFixed(2)+" m"):""):""
       const gridLabel=state.blueprintId==="granite_foundation"&&row?
         (cell?"Cell "+(cell.i+3)+", "+(cell.j+3)+" · ":""):""
       let reason=state.blueprintId==="granite_foundation"&&row?cellStatus(row,cell):""
+      if(piece&&!pose)reason=!row?.foundation?"Build your centre foundation first":
+        state.descriptor.blueprint.socket==="access"?"Aim at an empty cell · rotate the high end toward a raised foundation":
+        state.descriptor.blueprint.socket==="roof"?"Select a clear cell with a full wall or pillar":
+        "Aim at a free position on a built cell · rotate or step back"
       if(!reason&&!pose&&state.blueprintId==="granite_foundation"&&cell){
         const dx=Math.abs(ctx.pose.x-cell.x),dz=Math.abs(ctx.pose.z-cell.z)
         reason=Math.hypot(dx,dz)>4?"Move within 4 m of the selected cell":
@@ -386,12 +379,14 @@ export class EquipmentGhost {
     const key=s.key,claim=s.foundationTarget.id,cell=s.foundationTarget.cell
     s.requestKey??=crypto.randomUUID()
     s.busy=true;this.confirm.disabled=true;this.survey.disabled=true
-    this.message("Building granite foundation…")
+    const socket=s.pose.socket
+    this.message("Building "+s.descriptor.blueprint.name+"…")
     try{
       const row=await request(ctx.channel,"construction_place",{blueprint_id:s.blueprintId,slot:s.slot,
         claim_id:claim,request_key:s.requestKey,...s.proposal})
-      if(row.id!==claim||!row.owned||!claimSurfaces(row).some(t=>t.i===cell.i&&t.j===cell.j))
-        throw Error("Invalid foundation receipt")
+      const installed=socket?row.pieces?.filter(p=>p.socket===socket&&p.blueprint.id===s.blueprintId):claimSurfaces(row)
+      if(row.id!==claim||!row.owned||!installed?.some(t=>t.i===cell.i&&t.j===cell.j))
+        throw Error("Invalid construction receipt")
       const stillActive=this.active===s
       if(stillActive)this.cancel()
       this.onClaimPlaced?.();this.focus?.()
@@ -415,13 +410,18 @@ export class EquipmentGhost {
         :await request(ctx.channel,"equipment_placement_preview",{entry_id:s.entry,...s.proposal})
       if(this.active!==s||s.key!==key)return
       if(s.construction){
-        if(r.blueprint?.id!==s.blueprintId||r.surface_revision!==ctx.id||
-          (r.can_confirm!==false&&!(s.foundationTarget&&r.status==="claim_foundation"&&r.claim_id===s.foundationTarget.id)))
+        const expected=s.blueprintId==="granite_foundation"?"claim_foundation":"claim_piece"
+        if(!s.pose||r.status!==expected||r.blueprint?.id!==s.blueprintId||r.surface_revision!==ctx.id||
+          (r.can_confirm!==false&&!(s.foundationTarget&&r.status===expected&&r.claim_id===s.foundationTarget.id)))
           throw Error("Construction context changed")
         s.descriptor.granite_held=r.granite_held
-        s.approved=r.can_confirm===true&&r.status==="claim_foundation"&&r.claim_id===s.foundationTarget?.id
-        s.checked=s.approved?"Server survey passed · LMB / RT or Build foundation":
-          "Server survey passed · granite "+r.granite_held+"/"+r.blueprint.granite+
+        if(r.status==="claim_foundation"&&(r.granite_cost!==s.pose.foundation.blocks*r.blueprint.granite||
+          Math.abs(r.pose.foundation.top_y-s.pose.foundation.top_y)>.005))throw Error("Foundation survey changed")
+        if(expected==="claim_piece"&&(r.pose?.socket!==s.pose.socket||r.granite_cost!==r.blueprint.granite||
+          Math.abs(r.pose.y-s.pose.y)>.005))throw Error("Piece survey changed")
+        s.approved=r.can_confirm===true&&r.status===expected&&r.claim_id===s.foundationTarget?.id
+        s.checked=s.approved?"Server survey passed · LMB / RT to build":
+          "Server survey passed · granite "+r.granite_held+"/"+(r.granite_cost??r.blueprint.granite)+
           (s.foundationTarget?" · insufficient granite":" · building not enabled")
       }else if(s.claim){
         if(r.kind!=="territorial_claim"||r.surface_revision!==ctx.id||r.can_confirm!==true)

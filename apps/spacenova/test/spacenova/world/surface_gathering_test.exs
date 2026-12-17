@@ -278,9 +278,9 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert Research.researched?(pilot.id, masonry)
     refute Research.researched?(other.id, masonry)
     assert SurfaceEquipment.construction_blueprints(other.id) == []
-    assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 3
+    assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 20
     assert {:ok, %{construction_blueprints: designs}} = SurfaceGathering.snapshot(near)
-    assert Enum.map(designs, & &1.id) == ["granite_foundation", "granite_wall", "granite_doorway"]
+    assert designs == Core.World.ConstructionBlueprints.all()
     assert SpaceNova.Skills.practice_counts(pilot.id) == %{mechanical_engineering: 1, construction: 1}
     assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries, &(&1.item_id == "granite")).quantity == 5
@@ -374,6 +374,26 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert :ok = SpaceNova.World.EquipmentRestoration.restore()
     assert {:ok, %{instances: [%{id: ^claim_id, foundation_tiles: [%{i: 1, j: 0, top_y: ^top}]}]}} =
       SpaceNova.World.TerritorialClaim.snapshot(from)
+
+    # A permanent door frame must leave a walkable opening and protect its support.
+    assert {:ok, %{status: "claim_piece", can_confirm: true, granite_cost: 5}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_doorway", "secondary", from, adjacent)
+    for _ <- 1..2 do
+      assert {:ok, %{pieces: [%{socket: "edge0"}]}} =
+        Inventory.build_claim_piece(pilot.id, claim_id, "secondary", "frame", "granite_doorway", adjacent, from)
+    end
+    assert :ok = SpaceNova.World.EquipmentRestoration.restore()
+    assert CompiledSurface.valid?(92.0, 16.6)
+    refute CompiledSurface.valid?(91.2, 16.6)
+    assert {:error, :piece_support_required} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {1, 0}, from)
+    assert {:ok, %{token: frame_token, quantity: 5}} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "edge0", {1, 0}, from)
+    assert {:ok, %{quantity: 5}} =
+      Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "edge0", {1, 0}, frame_token, from)
+    assert {:error, :foundation_request_retired} =
+      Inventory.build_claim_piece(pilot.id, claim_id, "secondary", "frame", "granite_doorway", adjacent, from)
+    assert CompiledSurface.valid?(91.2, 16.6)
 
     # Extend once more, then verify that an intermediate slab and the centre
     # cannot be removed while they support another connected cell.

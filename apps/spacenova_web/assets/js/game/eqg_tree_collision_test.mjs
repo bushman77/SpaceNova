@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {withGatewayTreeCollision,GATEWAY_TREE_SHA,detectCrossedTrees} from "./eqg_tree_collision.mjs"
+import {withGatewayTreeCollision,GATEWAY_TREE_SHA,detectCrossedTrees,gatewayClearing} from "./eqg_tree_collision.mjs"
 import {createLocalCollision} from "./compiled_local_collision.mjs"
 import {compileCollision} from "./eqg_collision.mjs"
 function fixture(){
@@ -35,4 +35,22 @@ test("one cutout plane or mismatched pair is not treated as a tree",()=>{
   mesh.groups[1].count=12
   assert.deepEqual(detectCrossedTrees(mesh),[])
   assert.throws(()=>withGatewayTreeCollision(mesh,GATEWAY_TREE_SHA),/did not match/)
+})
+
+test("cleared trunk and render indices disappear and regrow together",()=>{
+  const original=fixture(),indices=original.indices.slice(),render={array:original.indices}
+  const {trees,mesh}=withGatewayTreeCollision(original,GATEWAY_TREE_SHA)
+  const world=createLocalCollision(mesh),update=gatewayClearing(trees,render)
+  const area={min_x:-1,max_x:1,min_z:-1,max_z:1}
+  assert.equal(world.clearBox(-1,1,-1,1,.2,2),false)
+  assert.equal(world.clearBox(-1,1,-1,1,.2,2,true),true)
+  update([{...area,min_x:3,max_x:4}])
+  assert.deepEqual(render.array,indices)
+  update([area]);update([area])
+  assert.equal(world.step(-.9,0,-.6,0),0)
+  assert.equal(new Set(render.array.slice(6)).size,1)
+  assert.deepEqual(render.array.slice(0,6),indices.slice(0,6))
+  update([])
+  assert.deepEqual(render.array,indices)
+  assert.equal(world.step(-.9,0,-.6,0),null)
 })

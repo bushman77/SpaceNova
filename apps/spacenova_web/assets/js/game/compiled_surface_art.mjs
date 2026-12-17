@@ -2,7 +2,7 @@ import {createEqgScene} from "./eqg_scene.mjs"
 import {unzlibSync} from "three/addons/libs/fflate.module.js"
 import {readStaticEqg} from "./eqg_archive.mjs"
 import {createLocalCollision} from "./compiled_local_collision.mjs"
-import {withGatewayTreeCollision} from "./eqg_tree_collision.mjs"
+import {withGatewayTreeCollision,gatewayClearing} from "./eqg_tree_collision.mjs"
 import {retainCompiledSurface} from "./compiled_surface_state.mjs"
 
 import {readInstalledWorld,worldAssetError} from "./world_assets.mjs"
@@ -54,6 +54,7 @@ export function buildCompiledSurface(interior,id){
     status("Loading world textures…");await nextPaint()
     const scene=await createEqgScene(decoded,{onProgress:(done,total)=>status("Loading world textures · "+done+"/"+total)})
     if(interior.disposed||controller.signal.aborted){scene.dispose();return}
+    collision.setClearing=gatewayClearing(collisionMesh.trees,scene.mesh.geometry.index)
     loaded=scene;group.add(scene.group);interior.localCollision=collision;release=retainCompiledSurface(id)
     interior.compiledStatus="Compiled EQG verified"
   }

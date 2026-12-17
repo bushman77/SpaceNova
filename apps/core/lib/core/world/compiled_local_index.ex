@@ -8,7 +8,49 @@ defmodule Core.World.CompiledLocalIndex do
   @extent 256.30
   @vertical_limit 10_000.0
 
-  def build(index), do: %{near: build_near(index), source: index}
+  def build(index) do
+    near = build_near(index)
+    trunks = case Map.get(index, :without_trees) do
+      nil -> %{}
+      base ->
+        original = build_near(base)
+        Enum.reduce(near, %{}, fn {cell, tris}, acc ->
+          static = MapSet.new(Map.get(original, cell, []))
+          Enum.reduce(tris, acc, fn tri, trees ->
+            if MapSet.member?(static, tri), do: trees, else: add_trunk(tri, trees)
+          end)
+        end)
+    end
+    %{near: near, source: Map.delete(index, :without_trees), trunks: trunks, hidden: MapSet.new()}
+  end
+
+  # Each Gateway trunk face is emitted as (A,B,A') and (B,B',A').
+  # Recover the octagon centre from its directed lower edge. Match only
+  # profile-added vertical faces, allowing for float32 rounding.
+  defp add_trunk({_, _, _, _, low, high, ax, ay, az, ux, uy, uz, vx, vy, vz, _, false} = tri, acc)
+       when abs(high - low - 3.5) < 0.002 do
+    {x, z, dx, dz} = if abs(uy) < 0.001 and vy > 0 do
+      {ax, az, ux, uz}
+    else
+      {ax + vx, az + vz, -vx, -vz}
+    end
+    k = (1 + :math.sqrt(2)) / 2
+    cx = x + dx / 2 - dz * k
+    cz = z + dz / 2 + dx * k
+    radius = :math.sqrt(dx * dx + dz * dz) / (2 * :math.sin(:math.pi() / 8))
+    if radius >= 0.349 and radius <= 0.701 and abs(ay - low) < 0.001 do
+      Map.put(acc, tri, {cx, cz, radius})
+    else
+      acc
+    end
+  end
+  defp add_trunk(_, acc), do: acc
+
+  def clear_footprints(index, areas) do
+    hidden = for {tri, {x, z, r}} <- index.trunks,
+      Core.World.ConstructionClearing.covered?(areas, x, z, r + 0.001), into: MapSet.new(), do: tri
+    %{index | hidden: hidden}
+  end
 
   defp build_near(index) do
     a = max(0, floor(-@extent / index.cell) - index.min_x)
@@ -131,13 +173,14 @@ defmodule Core.World.CompiledLocalIndex do
   defp preferred?(y, best) when abs(y) <= 0.2 and abs(best) <= 0.2, do: y > best
   defp preferred?(y, best), do: abs(y) < abs(best) or (abs(y) == abs(best) and y > best)
 
-  def clear?(index, x0, x1, z0, z1, low, high) do
-    Enum.all?(candidates(index,x0,x1,z0,z1), fn {a, b, c, d, e, f, ax, ay, az, ux, uy, uz, vx, vy, vz, _, support} ->
+  def clear?(index, x0, x1, z0, z1, low, high, clearing \\ false) do
+    Enum.all?(candidates(index,x0,x1,z0,z1), fn {a, b, c, d, e, f, ax, ay, az, ux, uy, uz, vx, vy, vz, _, support} = tri ->
           # A sloped terrain triangle may have a large AABB. Clip the actual
           # triangle against the swept body box, not just its global bounds.
           # Extra sole clearance applies only to walkable support triangles.
           floor = if support, do: low + 0.25, else: low
-          b < x0 or a > x1 or d < z0 or c > z1 or f < floor or e > high or
+          MapSet.member?(index.hidden, tri) or (clearing and Map.has_key?(index.trunks, tri)) or
+            b < x0 or a > x1 or d < z0 or c > z1 or f < floor or e > high or
             not intersects?([{ax, ay, az}, {ax + ux, ay + uy, az + uz},
               {ax + vx, ay + vy, az + vz}], x0, x1, floor, high, z0, z1)
     end)

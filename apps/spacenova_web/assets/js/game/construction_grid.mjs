@@ -22,6 +22,7 @@ export function adjacent(cell,tiles){return tiles.some(t=>Math.abs(t.i-cell.i)+M
 export function cellStatus(row,cell){
   if(!row||!cell)return "Aim inside your claim grid"
   const tiles=claimSurfaces(row)
+  if(row.pieces?.some(p=>p.socket==="access"&&p.i===cell.i&&p.j===cell.j))return "Remove ramp or stairs first"
   if(tiles.some(t=>t.i===cell.i&&t.j===cell.j))return "Foundation already built"
   if(!tiles.length)return cell.i===0&&cell.j===0?"":"Build the centre foundation first"
   return adjacent(cell,tiles)?"":"Select a cell touching an existing foundation"
@@ -37,6 +38,11 @@ export function snapGrid(manifest,proposal,world){
     const i=Math.max(-2,Math.min(2,Math.round(dx/2)))
     const j=Math.max(-2,Math.min(2,Math.round(dz/2)))
     return {x:row.x+2*i,z:row.z+2*j,yaw:0}
+  }
+  if(manifest.blueprint?.socket&&Math.abs(dx)<=5.001&&Math.abs(dz)<=5.001){
+    const q=Math.round(proposal.yaw/(Math.PI/2))
+    const center=v=>Math.max(-4,Math.min(4,2*Math.round(v/2)))
+    return {x:row.x+center(dx),z:row.z+center(dz),yaw:Math.atan2(Math.sin(q*Math.PI/2),Math.cos(q*Math.PI/2))}
   }
   if(!["wall","doorway"].includes(manifest.blueprint?.shape)||Math.abs(dx)>5.001||Math.abs(dz)>5.001)return proposal
   const q=Math.round(proposal.yaw/(Math.PI/2)),yaw=Math.atan2(Math.sin(q*Math.PI/2),Math.cos(q*Math.PI/2))

@@ -21,8 +21,9 @@ defmodule SpaceNova.World.CompiledZone do
              verify_file(dir, manifest["archive"], zone <> ".eqg", 256 * 1024 * 1024),
            {:ok, _collision_digest, collision} <-
              verify_file(dir, manifest["collision"], "collision.bin", 128 * 1024 * 1024),
-           {:ok, collision} <- tree_profile(dir, zone, archive_digest, collision),
-           {:ok, index} <- CompiledCollision.decode(collision, archive_digest),
+           {:ok, enhanced} <- tree_profile(dir, zone, archive_digest, collision),
+           {:ok, index} <- CompiledCollision.decode(enhanced, archive_digest),
+           {:ok, index} <- attach_original(index, collision, enhanced, archive_digest),
            {:ok, habitats} <- resource_habitats(dir, archive_digest) do
         {:ok, %{manifest: manifest, collision: index, resource_habitats: habitats}}
       else
@@ -35,6 +36,15 @@ defmodule SpaceNova.World.CompiledZone do
   end
 
   def load(_, _, _, _, _), do: {:error, :invalid_zone_address}
+
+  # Keep the verified original only long enough to distinguish the added
+  # octagonal trunk triangles from scenery when building the local index.
+  defp attach_original(index, same, same, _), do: {:ok, index}
+  defp attach_original(index, original, _, digest) do
+    with {:ok, base} <- CompiledCollision.decode(original, digest) do
+      {:ok, Map.put(index, :without_trees, base)}
+    end
+  end
 
   # The exact Gateway archive uses the same deterministic client-side trunk
   # derivation. Refuse commissioning with an old collision sidecar.

@@ -78,10 +78,12 @@ defmodule SpaceNova.World.SurfaceGathering do
       |> Enum.sort_by(fn {id,_,_,x,z} -> {(px-x)*(px-x)+(pz-z)*(pz-z),id} end)
     Enum.flat_map(candidates, fn {id, item_id, quantity, x, z} ->
       with {:ok, item} <- Catalog.fetch(item_id),
+           profile = resource_profile(id, item_id, item.name),
+           false <- CompiledSurface.suppressed?(x, z, Map.get(profile, :collision_radius, 0.25)),
            true <- CompiledSurface.valid?(x, z),
            {:ok, y} <- CompiledSurface.ground(x, z) do
         [%{id: id, item_id: item_id, name: item.name, quantity: quantity, x: x, y: y, z: z}
-          |> Map.merge(resource_profile(id, item_id, item.name))]
+          |> Map.merge(profile)]
       else
         _ -> []
       end

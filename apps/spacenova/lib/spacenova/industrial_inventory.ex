@@ -702,7 +702,10 @@ defmodule SpaceNova.IndustrialInventory do
   def claim_territory(_, _, _, _, _), do: {:error, :invalid_placement_request}
 
   @doc "Settle one connected grid cell below an owned claim, with an atomic material debit."
-  def build_claim_foundation(user_id, claim_id, slot, request_key, proposal, facts)
+  def build_claim_foundation(user_id, claim_id, slot, request_key, proposal, facts),
+    do: build_claim_piece(user_id, claim_id, slot, request_key, "granite_foundation", proposal, facts)
+
+  def build_claim_piece(user_id, claim_id, slot, request_key, id, proposal, facts)
       when is_integer(user_id) and is_binary(claim_id) and slot in ["primary", "secondary"] and
            is_binary(request_key) and byte_size(request_key) in 1..128 and is_map(proposal) and is_map(facts) do
     alias SpaceNova.World.{TerritorialClaim, EquipmentRestoration, SurfaceEquipment, SurfaceGathering}
@@ -715,36 +718,49 @@ defmodule SpaceNova.IndustrialInventory do
         do: Repo.rollback(:placement_not_authorized)
       claim = unwrap!(TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision))
       unless claim.id == claim_id, do: Repo.rollback(:claim_foundation_snap_required)
-      cell = unwrap!(ClaimFoundation.cell(proposal, claim))
+      blueprint = unwrap!(Core.World.ConstructionBlueprints.fetch(id))
+      base = blueprint.socket == "foundation"
+      cell = unwrap!(ClaimFoundation.cell(if(base, do: proposal, else: Map.put(proposal, :yaw, 0.0)), claim))
       if Repo.get_by(Grant, user_id: user_id, source_key: retired_foundation_key(claim.id, request_key)),
         do: Repo.rollback(:foundation_request_retired)
-      receipt = ClaimFoundation.receipt(claim, cell)
-      if receipt do
-        unless receipt == request_key, do: Repo.rollback(:foundation_already_built)
-        {claim, unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))}
-      else
-        if request_key in [claim.foundation_request_key | Map.values(claim.foundation_tiles)],
-          do: Repo.rollback(:request_key_conflict)
-        case ClaimFoundation.buildable(claim, cell) do
-          :ok -> :ok
-          {:error, reason} -> Repo.rollback(reason)
-        end
-        storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
-          Repo.rollback(:insufficient_materials)
-        storage = lock_storage!(user_id, storage.id)
-        before = load(storage)
-        descriptor = unwrap!(SurfaceEquipment.construction_project(user_id, "granite_foundation", slot, facts, proposal))
-        unless descriptor.status == "claim_foundation" and descriptor.claim_id == claim_id and descriptor.can_confirm,
-          do: Repo.rollback(:insufficient_materials)
-        after_build = unwrap!(Container.consume_materials(before, %{"granite" => descriptor.blueprint.granite}, Catalog.all()))
-        attrs = if cell == {0, 0},
-          do: %{foundation_top_y: descriptor.pose.foundation.top_y, foundation_request_key: request_key},
-          else: %{foundation_tiles: Map.put(claim.foundation_tiles, ClaimFoundation.key(cell), request_key)}
-        updated = claim |> Ecto.Changeset.change(attrs) |> Repo.update!()
-        rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))
-        _ = unwrap!(CompiledSurface.prepare_equipment(facts.surface_revision, rows))
-        persist!(storage, before, after_build)
-        {updated, rows}
+      previous = Enum.find_value(claim.pieces, fn {_, r} -> if r["key"] == request_key, do: r end)
+      receipt = if base, do: ClaimFoundation.receipt(claim, cell)
+      cond do
+        previous != nil ->
+          unless previous["id"] == id and {previous["i"], previous["j"]} == cell and
+                   is_number(proposal[:yaw]) and abs(proposal.yaw) <= :math.pi() and
+                   abs(:math.cos(proposal.yaw - previous["q"] * :math.pi()/2) - 1) < 1.0e-9,
+            do: Repo.rollback(:request_key_conflict)
+          {claim, unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))}
+        receipt != nil ->
+          unless receipt == request_key, do: Repo.rollback(:foundation_already_built)
+          {claim, unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))}
+        true ->
+          if Enum.any?(ClaimFoundation.built_cells(claim), &(ClaimFoundation.receipt(claim, &1) == request_key)),
+            do: Repo.rollback(:request_key_conflict)
+          storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
+            Repo.rollback(:insufficient_materials)
+          storage = lock_storage!(user_id, storage.id)
+          before = load(storage)
+          descriptor = unwrap!(SurfaceEquipment.construction_project(user_id, id, slot, facts, proposal))
+          unless descriptor.status in ["claim_foundation", "claim_piece"] and descriptor.claim_id == claim_id and descriptor.can_confirm,
+            do: Repo.rollback(:insufficient_materials)
+          after_build = unwrap!(Container.consume_materials(before, %{"granite" => descriptor.granite_cost}, Catalog.all()))
+          attrs = if base do
+            count = round(descriptor.pose.foundation.thickness_m / ClaimFoundation.thickness())
+            record = if count == 1, do: request_key, else: %{"key" => request_key, "blocks" => count}
+            if cell == {0, 0},
+              do: %{foundation_top_y: descriptor.pose.foundation.top_y, foundation_request_key: request_key},
+              else: %{foundation_tiles: Map.put(claim.foundation_tiles, ClaimFoundation.key(cell), record)}
+          else
+            k = Core.World.ClaimPiece.key(cell, descriptor.pose.socket)
+            %{pieces: Map.put(claim.pieces, k, Map.put(descriptor.record, "key", request_key))}
+          end
+          updated = claim |> Ecto.Changeset.change(attrs) |> Repo.update!()
+          rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))
+          _ = unwrap!(CompiledSurface.prepare_equipment(facts.surface_revision, rows))
+          persist!(storage, before, after_build)
+          {updated, rows}
       end
     end)
 
@@ -754,12 +770,12 @@ defmodule SpaceNova.IndustrialInventory do
       {:ok, Map.put(descriptor, :owned, true)}
     end
   end
-  def build_claim_foundation(_, _, _, _, _, _), do: {:error, :invalid_placement_request}
+  def build_claim_piece(_, _, _, _, _, _, _), do: {:error, :invalid_placement_request}
 
   @doc "Remove one currently approved owned piece and recover its materials atomically."
   def demolish_claim_piece(user_id, claim_id, slot, kind, cell, token, facts)
       when is_integer(user_id) and is_binary(claim_id) and slot in ["primary", "secondary"] and
-           kind in ["foundation", "claim"] and is_binary(token) and byte_size(token) == 64 do
+           is_binary(kind) and byte_size(kind) in 1..16 and is_binary(token) and byte_size(token) == 64 do
     alias SpaceNova.World.{TerritorialClaim, EquipmentRestoration, SurfaceEquipment}
     alias Core.World.{ClaimFoundation, CompiledSurface}
 
@@ -779,8 +795,10 @@ defmodule SpaceNova.IndustrialInventory do
 
       # Retire the old build key permanently. A delayed/replayed build must
       # not silently spend the recovered materials to recreate this slab.
-      if kind == "foundation" do
-        source = retired_foundation_key(claim.id, ClaimFoundation.receipt(claim, cell))
+      if kind != "claim" do
+        receipt = if kind == "foundation", do: ClaimFoundation.receipt(claim, cell),
+          else: Map.fetch!(claim.pieces, Core.World.ClaimPiece.key(cell, kind))["key"]
+        source = retired_foundation_key(claim.id, receipt)
         credited = Enum.find(recovered.entries, &(&1.id == entry.id)) ||
           Enum.find(recovered.entries, &(&1.item_id == entry.item_id and &1.condition == entry.condition and is_nil(&1.slot)))
         Repo.insert!(%Grant{user_id: user_id, source_key: source, entry_id: credited.id,
@@ -794,6 +812,9 @@ defmodule SpaceNova.IndustrialInventory do
         {"foundation", _} ->
           claim |> Ecto.Changeset.change(%{foundation_tiles: Map.delete(claim.foundation_tiles, ClaimFoundation.key(cell))})
           |> Repo.update!()
+        _ ->
+          pieces = Map.delete(claim.pieces, Core.World.ClaimPiece.key(cell, kind))
+          claim |> Ecto.Changeset.change(%{pieces: pieces}) |> Repo.update!()
       end
 
       rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))

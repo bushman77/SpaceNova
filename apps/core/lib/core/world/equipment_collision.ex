@@ -14,7 +14,7 @@ defmodule Core.World.EquipmentCollision do
   def protected_bounds, do: [@protected]
 
   def build(rows) when is_list(rows) and length(rows) <= @limit do
-    Enum.reduce_while(rows, {:ok, %{}}, fn
+    result = Enum.reduce_while(rows, {:ok, %{}}, fn
       %{id: id, bounds: bounds} = row, {:ok, acc} when is_binary(id) and byte_size(id) > 0 ->
         if valid_instance_bounds?(row) and not Map.has_key?(acc, id) and
              not overlaps?(bounds, @protected) and
@@ -27,6 +27,13 @@ defmodule Core.World.EquipmentCollision do
       _, _ ->
         {:halt, {:error, :invalid_equipment_collision_snapshot}}
     end)
+
+    with {:ok, index} <- result do
+      solids = for row <- rows, piece <- Map.get(row, :pieces, []), box <- piece.solid, do: box
+      {:ok, Enum.reduce(Enum.with_index(solids), index, fn {box, i}, acc ->
+        Map.put(acc, {:structure, i}, box)
+      end)}
+    end
   end
 
   def build(_), do: {:error, :invalid_equipment_collision_snapshot}

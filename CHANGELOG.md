@@ -1,3 +1,9 @@
+## 2026-12-17 — Granite shelter construction and hillside access
+
+- Basic masonry now supplies 20 original designs in seven groups. Build and dismantle single-storey shelters with walk-through doorways, supported roofs and terrain-height stairs or ramps. The new claim pieces migration is required.
+- First-foundation height adjustment and downhill columns keep one walking level. Each 2 m cube costs and refunds six granite. Built footprints suppress Gateway trees and resource nodes until a 60-second, occupancy-aware recovery period after removal. Pending recovery resets on server restart.
+- Tested with 118 available Node tests covering preview and installed envelopes, projector confirmation, collision, walking, support, columns and regrowth. Added ExUnit coverage for structural support, placement replay, refunds and recovery. Mix, migration, ExUnit, precommit and native multiplayer checks remain unverified in this workspace because Elixir and the game runtime are unavailable. See docs/GROUNDSIDE_EXPLORATION.md for the playtest.
+
 ## 2026-12-17 — Construction projector demolition mode
 
 - Equip a charged Construction Projector and press X (or Demolish in the projection panel). Aim at a built piece for a red highlight, press LMB/RT to check, and press again to confirm. Escape or X exits; switching held slots cancels. The mode stays open for successive removals.

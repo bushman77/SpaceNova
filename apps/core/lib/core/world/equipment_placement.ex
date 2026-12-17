@@ -22,7 +22,7 @@ defmodule Core.World.EquipmentPlacement do
              is_list(existing) and is_function(ground, 2) and is_function(clear, 2) do
     half = Map.get(terrain, :half, 60.0)
     relief = Map.get(terrain, :relief, @relief)
-    with true <- is_number(relief) and relief >= @relief and relief <= 0.23,
+    with true <- is_number(relief) and relief >= @relief and relief <= 2.0,
          true <- abs(x) <= half and abs(z) <= half and abs(px) <= half and abs(pz) <= half,
          true <- abs(yaw) <= :math.pi(),
          true <- w >= 0.05 and w <= 30 and h >= 0.05 and h <= 30 and d >= 0.05 and d <= 30,

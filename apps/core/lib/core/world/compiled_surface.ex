@@ -4,7 +4,7 @@ defmodule Core.World.CompiledSurface do
   No legacy terrain or wall geometry is consulted while commissioned.
   Not a published zone, multi-level solver, or moving-door implementation.
   """
-  alias Core.World.{ClaimFoundation, CompiledLocalIndex, EquipmentCollision, ResourceCollision}
+  alias Core.World.{ClaimFoundation, ConstructionClearing, CompiledLocalIndex, EquipmentCollision, ResourceCollision}
   @key {__MODULE__, :active}
   @half 8_000.0
   @radius 0.30
@@ -16,7 +16,7 @@ defmodule Core.World.CompiledSurface do
 
   def commission(%{manifest: %{"region_id" => "sol:surface:earth:arrival_site",
                               "archive" => %{"sha256" => sha}}, collision: index} = zone) do
-    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}, equipment_instances: [],
+    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}, equipment_instances: [], footprints: [], recovering: %{},
       resource_habitats: Map.get(zone,:resource_habitats,%{})}
     if valid?(candidate, 0.0, 8.0) and valid?(candidate, 0.0, 0.0) do
       :persistent_term.put(@key, candidate)
@@ -42,7 +42,11 @@ defmodule Core.World.CompiledSurface do
   def prepare_equipment(revision, rows) do
     with %{id: ^revision} = candidate <- current(),
          {:ok, equipment} <- EquipmentCollision.build(rows),
-         updated = Map.merge(candidate, %{equipment: equipment, equipment_instances: Enum.sort_by(rows, & &1.id)}),
+         areas = ConstructionClearing.footprints(rows),
+         pending = ConstructionClearing.change(candidate.footprints, areas, candidate.recovering, System.monotonic_time(:millisecond)),
+         index = CompiledLocalIndex.clear_footprints(candidate.index, areas ++ Map.keys(pending)),
+         updated = %{candidate | equipment: equipment, equipment_instances: Enum.sort_by(rows, & &1.id),
+           footprints: areas, recovering: pending, index: index},
          true <- valid?(updated, 0.0, 8.0) and valid?(updated, 0.0, 0.0) do
       {:ok, updated}
     else
@@ -51,11 +55,37 @@ defmodule Core.World.CompiledSurface do
     end
   end
 
+  def suppressed?(x, z, radius) do
+    case current() do
+      %{footprints: areas, recovering: pending} ->
+        ConstructionClearing.covered?(areas, x, z, radius) or
+          ConstructionClearing.covered?(Map.keys(pending), x, z, radius)
+      _ -> false
+    end
+  end
+
+  # Called in the serialized map snapshot callback. No independent timers
+  # can overwrite a more recent commission or restore a tree around a pilot.
+  def regrow(%{pilot: %{x: x, z: z}, surface_revision: revision} = facts) do
+    case current() do
+      %{id: ^revision, recovering: pending} = surface when map_size(pending) > 0 ->
+        own = %{min_x: x - 0.3, max_x: x + 0.3, min_z: z - 0.3, max_z: z + 0.3}
+        remaining = ConstructionClearing.expire(pending, System.monotonic_time(:millisecond),
+          [own | Map.get(facts, :occupied_bounds, [])])
+        if remaining != pending do
+          index = CompiledLocalIndex.clear_footprints(surface.index, surface.footprints ++ Map.keys(remaining))
+          :persistent_term.put(@key, %{surface | index: index, recovering: remaining})
+        end
+      _ -> :ok
+    end
+  end
+  def regrow(_), do: :ok
+
   @doc "Read the same immutable revision-scoped snapshot used by movement."
   def equipment_snapshot(revision) do
     case current() do
-      %{id: ^revision, equipment_instances: instances} ->
-        {:ok, %{surface_revision: revision, instances: instances,
+      %{id: ^revision, equipment_instances: instances, recovering: pending} ->
+        {:ok, %{surface_revision: revision, instances: instances, recovering: Map.keys(pending),
           protected_bounds: EquipmentCollision.protected_bounds()}}
       _ ->
         {:error, :equipment_collision_revision_unavailable}
@@ -91,13 +121,13 @@ defmodule Core.World.CompiledSurface do
       %{id: ^revision, index: index} = candidate ->
         {:ok,
          %{
-           half: if(profile == :territory, do: Core.World.Territory.half(), else: 60.0),
+           half: if(profile in [:territory, :clearing], do: Core.World.Territory.half(), else: 60.0),
            ground: fn x, z -> ground(candidate, x, z) end,
            clear: fn b, {low, high} ->
-             (profile == :territory or (low >= -0.2 and high <= 2.0)) and
+             (profile in [:territory, :clearing] or (low >= -0.2 and high <= 2.0)) and
                CompiledLocalIndex.clear?(
                  index, b.min_x, b.max_x, b.min_z, b.max_z,
-                 min(high, low + 0.22), high
+                 min(high, low + 0.22), high, profile == :clearing
                )
            end
          }}
