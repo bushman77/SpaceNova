@@ -1,3 +1,9 @@
+## 2026-12-16 — Dedicated crafting tab
+
+- Moved personal recipes out of the backpack into **Crafting**, a full-width top-level inventory tab beside Personal. Recipes use a responsive card grid; the selected-item inspector is hidden while crafting, and the top tab bar stays accessible when scrolling.
+- Merge stacks remains in Personal / Backpack. Material availability, server-authorized crafting, request-key retries and inventory refresh semantics are unchanged. An unavailable crafting context displays an explicit message.
+- Verified: 96 available Node game tests passed, including two new regressions for pane separation, inventory selection/scroll, recipe availability, mutation and timeout retry. Mix/precommit and manual native layout verification are pending; no server changes or migration required.
+
 ## 2026-12-16 — Starter Territorial Claim and protected Gateway
 
 - Added a craftable Territorial Claim kit (3 scrap metal, 1 copper wire, 1 basic polymer, 1 salvaged energy cell). Select it in personal inventory and preview placement, check with the server, then Confirm claim. The independently authored built-in console is a placeholder for the existing AI3D GLB, not a substitute asset installation.

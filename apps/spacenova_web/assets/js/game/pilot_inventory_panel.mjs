@@ -131,13 +131,14 @@ export class PilotInventoryPanel {
     if (!this.root || this.opened) return
     this.previousFocus = typeof document !== "undefined" ? document.activeElement : null
     this.opened = true
-    this.tab = ["technology","skills"].includes(tab)?tab:"personal"
+    this.tab = ["crafting","technology","skills"].includes(tab)?tab:"personal"
     this.selectedTechnology = null
     this.selectedId = null
     this.data = null
     this.syncTabs()
     this.clearContents()
     this.root.style.display = "flex"
+    this.resetScroll()
     this.onOpen?.()
     this.root.querySelector("#pilot-inventory-close")?.focus({preventScroll: true})
     this.refresh()
@@ -207,23 +208,31 @@ export class PilotInventoryPanel {
     const area = this.root?.querySelector("#pilot-personal-crafting")
     if (!area) return
     const crafting = this.data?.personal?.crafting
-    area.hidden = !crafting?.enabled
     const list = this.root.querySelector("#pilot-craft-recipes")
     const compact = this.root.querySelector("#pilot-inventory-compact")
-    if (compact) compact.disabled = this.mutating || this.busy
+    if (compact) {
+      compact.hidden = !crafting?.enabled
+      compact.disabled = !crafting?.enabled || this.mutating || this.busy
+    }
+    const recipes = crafting?.recipes || []
+    const unavailable = this.root.querySelector("#pilot-craft-unavailable")
+    if (unavailable) {
+      unavailable.hidden = !this.data || (!!crafting?.enabled && recipes.length > 0)
+      unavailable.textContent = crafting?.enabled ? "No recipes available." : "Personal crafting is unavailable here."
+    }
     if (!list) return
-    if (!crafting?.enabled) return list.replaceChildren()
+    if (!crafting?.enabled || this.tab !== "crafting") return list.replaceChildren()
     const held = new Map()
     for (const item of personalBag(this.data.personal.entries)) {
       if (item.condition > 0) held.set(item.item_id, (held.get(item.item_id) || 0) + item.quantity)
     }
-    list.replaceChildren(...crafting.recipes.map(recipe => {
+    list.replaceChildren(...recipes.map(recipe => {
       const card = document.createElement("div")
-      card.className = "rounded border border-slate-700 p-2 text-xs"
+      card.className = "pilot-craft-card"
       const name = document.createElement("strong")
       name.textContent = recipe.name
       const requirements = document.createElement("p")
-      requirements.className = "my-1 text-slate-300"
+      requirements.className = "pilot-craft-requirements"
       requirements.textContent = recipe.inputs.map(input =>
         input.name + " " + (held.get(input.item_id) || 0) + "/" + input.quantity).join(" · ")
       const button = document.createElement("button")
@@ -253,19 +262,25 @@ export class PilotInventoryPanel {
   }
 
   selectTab(tab) {
-    if (!["personal", "cargo", "equipment", "configs", "technology", "skills"].includes(tab)) return
+    if (!["personal", "crafting", "cargo", "equipment", "configs", "technology", "skills"].includes(tab)) return
     this.tab = tab
     this.selectedId = null
     this.syncTabs()
     this.render()
+    this.resetScroll()
+  }
+
+  resetScroll() {
+    const window = this.root?.querySelector(".mmo-inventory-window")
+    if (window) window.scrollTop = 0
   }
 
   syncTabs() {
     const progression=["technology","skills"].includes(this.tab)
     const title=this.root?.querySelector("#pilot-inventory-title")
-    if(title)title.textContent=progression?"Pilot progression":"Inventory"
+    if(title)title.textContent=progression?"Pilot progression":this.tab==="crafting"?"Crafting":"Inventory"
     const details=this.root?.querySelector("#pilot-inventory-details")
-    if(details)details.hidden=progression||this.tab==="configs"
+    if(details)details.hidden=progression||["crafting","configs"].includes(this.tab)
     for (const button of this.root?.querySelectorAll?.("[data-inventory-tab]") || []) {
       button.setAttribute("aria-pressed", String(button.dataset.inventoryTab === this.tab))
     }
@@ -513,6 +528,11 @@ export class PilotInventoryPanel {
       return
     }
     this.renderCrafting()
+    if (this.tab === "crafting") {
+      const count = target("#pilot-inventory-stack-count")
+      if (count) count.textContent = ""
+      return
+    }
     this.renderWearables()
     for (const tab of ["personal", "cargo", "equipment"]) this.renderGrid(tab)
     const details = target("#pilot-inventory-details")

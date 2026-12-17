@@ -137,3 +137,12 @@ starting the updated server.
 
 Permanent structures, claim expansion/removal and native multiplayer testing
 remain outstanding. No taxes, maintenance or offline mining are introduced.
+
+
+### Crafting interface
+
+Open inventory and select the top-level **Crafting** tab for personal recipes.
+The recipe grid uses the authenticated backpack quantities and the existing
+personal-craft request/receipt protocol. Stack merging remains in Personal /
+Backpack; equipment inspection is separate from crafting. Craft availability
+still comes from the server's current surface context.

@@ -1931,8 +1931,9 @@
           <button id="pilot-inventory-close" type="button" class="nav-button text-xs">Close [I / Esc]</button>
         </div>
       </div>
-      <div class="mmo-inventory-tabs" role="group" aria-label="Inventory containers">
+      <div class="mmo-inventory-tabs" role="group" aria-label="Inventory and crafting sections">
         <button type="button" data-inventory-tab="personal" aria-pressed="true">Personal</button>
+        <button type="button" data-inventory-tab="crafting" aria-pressed="false">Crafting</button>
         <button type="button" data-inventory-tab="cargo" aria-pressed="false">Ship cargo</button>
         <button type="button" data-inventory-tab="equipment" aria-pressed="false">Ship gear</button>
         <button type="button" data-inventory-tab="configs" aria-pressed="false">Loadouts</button>
@@ -1965,16 +1966,16 @@
               </div>
             </section>
             <section class="pilot-backpack" aria-label="Backpack">
-              <h3>Backpack</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h3>Backpack</h3>
+                <button type="button" id="pilot-inventory-compact" class="nav-button text-xs" hidden>Merge stacks</button>
+              </div>
               <ul id="pilot-inventory-personal" class="mmo-inventory-grid"></ul>
-              <section id="pilot-personal-crafting" class="mt-3" hidden>
-                <div class="flex items-center justify-between gap-2 mb-2">
-                  <h3>Personal crafting</h3>
-                  <button type="button" id="pilot-inventory-compact" class="nav-button text-xs">Merge stacks</button>
-                </div>
-                <div id="pilot-craft-recipes" class="grid gap-2"></div>
-              </section>
             </section>
+          </section>
+          <section id="pilot-personal-crafting" data-inventory-pane="crafting" aria-label="Personal crafting" hidden>
+            <p id="pilot-craft-unavailable" class="rounded border border-slate-700 p-3 text-xs text-slate-300" hidden></p>
+            <div id="pilot-craft-recipes" class="pilot-crafting-recipes"></div>
           </section>
           <section data-inventory-pane="cargo" aria-label="Ship cargo" hidden>
             <p class="mb-2 text-xs text-slate-300">Cargo hold: <span id="pilot-inventory-capacity" class="text-emerald-300">—</span></p>

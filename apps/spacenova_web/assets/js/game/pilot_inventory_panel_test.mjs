@@ -79,7 +79,7 @@ test("MMO inventory keeps distinct stacks and grows beyond the visual minimum", 
   assert.equal(inventoryCondition(8750),"87.5%")
   assert.equal(inventoryCondition(null),null)
   const markup = source("../../../lib/spacenova_web/controllers/game_html/show.html.heex")
-  for (const tab of ["personal","cargo","equipment","configs"]) {
+  for (const tab of ["personal","crafting","cargo","equipment","configs"]) {
     assert.match(markup,new RegExp('data-inventory-tab="'+tab+'"'))
     assert.match(markup,new RegExp('data-inventory-pane="'+tab+'"'))
   }
@@ -165,6 +165,84 @@ test("depleted and charged packs have distinct names, charge badges and wear det
     assert.match(nodes.get("#pilot-inventory-item-charge").textContent,/Charge: 100%/)
     panel.renderDetails(null)
     assert.equal(nodes.get("#pilot-inventory-item-charge").textContent,"")
+  }finally{
+    if(previousDocument===undefined)delete globalThis.document
+    else globalThis.document=previousDocument
+  }
+})
+
+
+test("crafting has a dedicated top-level pane and merge stacks stays in the backpack", () => {
+  const markup=source("../../../lib/spacenova_web/controllers/game_html/show.html.heex")
+  assert.match(markup,/data-inventory-tab="personal"[^>]*>Personal<\/button>\s*<button[^>]*data-inventory-tab="crafting"[^>]*>Crafting<\/button>/)
+  const personal=markup.slice(markup.indexOf('data-inventory-pane="personal"'),markup.indexOf('id="pilot-personal-crafting"'))
+  assert.match(personal,/id="pilot-inventory-compact"/)
+  assert.doesNotMatch(personal,/id="pilot-craft-recipes"/)
+  assert.match(markup,/id="pilot-personal-crafting" data-inventory-pane="crafting"/)
+})
+
+test("crafting hides equipment details, preserves authenticated recipe state and retries safely", () => {
+  const nodes=new Map()
+  const doc={createElement:tag=>({tag,children:[],dataset:{},textContent:"",hidden:false,
+    addEventListener(event,fn){this[event]=fn},
+    setAttribute(key,value){this[key]=value},
+    append(...children){this.children.push(...children)},
+    replaceChildren(...children){this.children=children},
+    focus(){},
+  })}
+  for(const id of ["#pilot-inventory-title","#pilot-inventory-details","#pilot-inventory-message",
+    "#pilot-personal-crafting","#pilot-craft-recipes","#pilot-craft-unavailable","#pilot-inventory-compact",
+    "#pilot-inventory-stack-count",".mmo-inventory-window"])nodes.set(id,doc.createElement("div"))
+  const panes=["personal","crafting","cargo"].map(tab=>({dataset:{inventoryPane:tab},hidden:false}))
+  const tabs=["personal","crafting","cargo"].map(tab=>({...doc.createElement("button"),dataset:{inventoryTab:tab}}))
+  const root={style:{},querySelector:id=>nodes.get(id)||null,
+    querySelectorAll:selector=>selector==="[data-inventory-pane]"?panes:selector==="[data-inventory-tab]"?tabs:[]}
+  const sent=[]
+  let nextFetch
+  const panel=new PilotInventoryPanel({root,fetch:done=>{nextFetch=done},
+    mutate:(event,payload,done)=>{sent.push({event,payload,done})}})
+  const previousDocument=globalThis.document
+  globalThis.document=doc
+  try{
+    panel.open("crafting")
+    assert.equal(panel.tab,"crafting")
+    assert.equal(nodes.get("#pilot-inventory-title").textContent,"Crafting")
+    assert.equal(nodes.get("#pilot-inventory-details").hidden,true)
+    assert.deepEqual(panes.map(p=>p.hidden),[true,false,true])
+    const reply={personal:{entries:[{id:"f",item_id:"plant_fibre",quantity:5,condition:10000}],
+      crafting:{enabled:true,recipes:[{id:"ready",name:"Ready",inputs:[{item_id:"plant_fibre",name:"Plant fibre",quantity:2}]},
+        {id:"missing",name:"Missing",inputs:[{item_id:"granite",name:"Granite",quantity:3}]}]}}}
+    nextFetch(true,reply)
+    const list=nodes.get("#pilot-craft-recipes")
+    assert.equal(list.children.length,2)
+    assert.equal(list.children[0].children[1].textContent,"Plant fibre 5/2")
+    assert.equal(list.children[0].children[2].disabled,false)
+    assert.equal(list.children[1].children[2].disabled,true)
+    list.children[0].children[2].click()
+    assert.equal(sent[0].event,"personal_craft")
+    assert.equal(sent[0].payload.recipe_id,"ready")
+    assert.equal(list.children[0].children[2].disabled,true)
+    sent[0].done(false,{reason:"timeout"})
+    assert.equal(list.children[0].children[2].textContent,"Retry craft")
+    list.children[0].children[2].click()
+    assert.equal(sent[1].payload.request_key,sent[0].payload.request_key)
+    sent[1].done(true,{})
+    nextFetch(true,reply)
+    assert.equal(list.children[0].children[2].textContent,"Craft")
+    nodes.get(".mmo-inventory-window").scrollTop=100
+    panel.selectTab("personal")
+    assert.equal(nodes.get(".mmo-inventory-window").scrollTop,0)
+    assert.equal(nodes.get("#pilot-inventory-details").hidden,false)
+    assert.equal(list.children.length,0)
+    assert.equal(nodes.get("#pilot-inventory-compact").hidden,false)
+    panel.selectTab("crafting")
+    assert.equal(nodes.get("#pilot-inventory-details").hidden,true)
+    assert.equal(list.children.length,2)
+    panel.data={personal:{crafting:{enabled:false},entries:[]}}
+    panel.render()
+    assert.equal(list.children.length,0)
+    assert.equal(nodes.get("#pilot-craft-unavailable").hidden,false)
+    assert.equal(nodes.get("#pilot-inventory-compact").hidden,true)
   }finally{
     if(previousDocument===undefined)delete globalThis.document
     else globalThis.document=previousDocument

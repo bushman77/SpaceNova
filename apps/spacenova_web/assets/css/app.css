@@ -2396,7 +2396,7 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
   background: rgb(3 9 22 / 0.97);
   box-shadow: 0 20px 60px rgb(0 0 0 / 0.55);
 }
-.mmo-inventory-tabs {display:flex; flex-wrap:wrap; gap:0.35rem; margin-top:1rem}
+.mmo-inventory-tabs {display:flex; flex-wrap:wrap; gap:0.35rem; margin-top:1rem; position:sticky; top:0; z-index:2; padding-block:.35rem; background:#030916;}
 .mmo-inventory-tabs button {
   border:1px solid #334155; border-radius:.35rem; padding:.45rem .7rem;
   color:#94a3b8; background:#101a2c; font-size:.75rem; cursor:pointer;
@@ -2420,6 +2420,14 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 .mmo-inventory-details {min-width:0; padding:.8rem; border:1px solid #283a50; border-radius:.45rem; background:#0b1526; overflow-wrap:anywhere;}
 .mmo-inventory-detail-glyph {display:grid; place-items:center; aspect-ratio:1; max-width:4.8rem; background:#102c3e; color:#a5f3fc; font-size:2.7rem; border:1px solid #325269; border-radius:.4rem;}
 @media(max-width:620px) {.mmo-inventory-body {grid-template-columns:minmax(0,1fr)} .mmo-inventory-details {min-height:0} .mmo-inventory-detail-glyph {display:none}}
+
+/* Crafting has its own full-width pane, separate from carried equipment. */
+.mmo-inventory-window:has([data-inventory-pane="crafting"]:not([hidden])) {max-width:70rem}
+.pilot-crafting-recipes {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:.75rem;}
+.pilot-craft-card {display:flex; flex-direction:column; align-items:flex-start; gap:.55rem; min-width:0; padding:.85rem; border:1px solid #334155; border-radius:.45rem; background:#0b1526; font-size:.78rem;}
+.pilot-craft-card strong {color:#cffafe; overflow-wrap:anywhere;}
+.pilot-craft-requirements {color:#cbd5e1; line-height:1.5; overflow-wrap:anywhere; flex:1;}
+.pilot-craft-card .nav-button {margin-top:auto;}
 
 /* Personal inventory: wearable paper doll plus carried items. All slot
    bindings come from server entries; empty slots do not fabricate equipment. */
