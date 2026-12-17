@@ -436,16 +436,16 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     refute CompiledSurface.valid?(CompiledSurface.current(), 92.0, 16.6, top + 2.56)
     assert {:error, :piece_support_required} =
       SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "roof", {1, 0}, from)
-    for {kind, amount, state} <- [{"roof", 10, upper}, {"edge0", 5, upper}, {"roof", 8, from}] do
+    for {kind, amount, state} <- [{"roof", 7, upper}, {"edge0", 3, upper}, {"roof", 6, from}] do
       assert {:ok, %{token: removal, quantity: ^amount}} =
         SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", kind, {1, 0}, state)
       assert {:ok, %{quantity: ^amount}} =
         Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", kind, {1, 0}, removal, state)
     end
 
-    assert {:ok, %{token: frame_token, quantity: 5}} =
+    assert {:ok, %{token: frame_token, quantity: 3}} =
       SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "edge0", {1, 0}, from)
-    assert {:ok, %{quantity: 5}} =
+    assert {:ok, %{quantity: 3}} =
       Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "edge0", {1, 0}, frame_token, from)
     assert {:error, :foundation_request_retired} =
       Inventory.build_claim_piece(pilot.id, claim_id, "secondary", "frame", "granite_doorway", adjacent, from)
@@ -471,16 +471,18 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:error, :demolition_occupied} =
       SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {2, 0},
         %{far | pilot: %{far.pilot | z: 17.5}})
-    assert {:ok, %{token: token, quantity: 6}} =
+    assert {:ok, %{token: token, quantity: 4}} =
       SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {2, 0}, far)
     assert {:error, :demolition_target_changed} =
       Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, String.duplicate("0", 64), far)
-    assert {:ok, %{quantity: 6, item_id: "granite"}} =
+    assert {:ok, %{quantity: 4, item_id: "granite"}} =
       Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, token, far)
     assert {:error, :foundation_not_built} =
       Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, token, far)
     assert {:ok, %{entries: refunded}} = Inventory.personal_snapshot(pilot.id)
-    assert Enum.find(refunded, &(&1.item_id == "granite")).quantity == 6 + 23
+    # Teardown is lossy: 1 held, then +7 +3 +6 +3 recovered, -6 to rebuild the
+    # third tile and +4 for removing it again.
+    assert Enum.find(refunded, &(&1.item_id == "granite")).quantity == 18
     assert {:ok, raw} = CompiledSurface.ground(94.0, 17.5)
     assert {:ok, ^raw} = CompiledSurface.walking_ground(94.0, 17.5)
 

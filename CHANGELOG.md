@@ -1,3 +1,9 @@
+## 2026-12-17 — Lossy demolition refunds
+
+Demolishing a foundation or a construction piece now recovers three quarters of its granite cost, rounded down, with a floor of one block, so rebuilding a base is no longer free. Build costs are unchanged and the territorial claim device is still recovered whole. The projector's "Recover N granite" preview and the removal receipt both read the server's figure, so no client change was needed.
+
+Added a Core unit test asserting the fraction and that no blueprint, at any storey, can be torn down for more granite than it consumed, and updated the construction ExUnit refund expectations. Elixir and Mix were unavailable in this workspace, so ExUnit and `mix precommit` were not run and remain pending. The client suite passed 920 of 921 Node tests, reproducing only the known published-asset failure. No migration; existing bases and saved pieces are unaffected. Desktop verification of the recovered amounts is pending.
+
 ## 2026-12-17 — Eight-storey construction
 
 Construction now supports eight storeys. Reinforced decks and open stair flights get more expensive at each rise. The projector shows the current floor and cost. The HUD marks the first visit to the top deck in a session. Existing buildings remain on storey one.

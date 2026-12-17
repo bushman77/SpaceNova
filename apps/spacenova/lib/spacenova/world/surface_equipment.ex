@@ -251,7 +251,8 @@ defmodule SpaceNova.World.SurfaceEquipment do
          {:ok, _} <- Core.World.ClaimPiece.restore(remaining),
          {:ok, blueprint} <- Core.World.ConstructionBlueprints.fetch("granite_foundation") do
       pose = ClaimFoundation.proposal(claim, cell)
-      {:ok, %{bounds: ClaimFoundation.bounds(pose.x, pose.z), item_id: "granite", quantity: blueprint.granite * ClaimFoundation.blocks(claim, cell)}}
+      recovered = Core.World.ClaimPiece.refund(blueprint.granite * ClaimFoundation.blocks(claim, cell))
+      {:ok, %{bounds: ClaimFoundation.bounds(pose.x, pose.z), item_id: "granite", quantity: recovered}}
     end
   end
 
@@ -260,7 +261,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
     with true <- socket in Core.World.ClaimPiece.sockets(),
          %{} = piece <- Enum.find(row.pieces, &(&1.level == level and &1.socket == socket and &1.i == i and &1.j == j)),
          {:ok, _} <- Core.World.ClaimPiece.restore(%{claim | pieces: Map.delete(claim.pieces, key)}) do
-      {:ok, %{bounds: piece.bounds, item_id: "granite", bottom: piece.y, top: piece.y + piece.height, quantity: Core.World.ClaimPiece.cost(piece.blueprint, level)}}
+      {:ok, %{bounds: piece.bounds, item_id: "granite", bottom: piece.y, top: piece.y + piece.height, quantity: Core.World.ClaimPiece.refund(Core.World.ClaimPiece.cost(piece.blueprint, level))}}
     else
       {:error, _} = error -> error
       _ -> {:error, :invalid_demolition_target}

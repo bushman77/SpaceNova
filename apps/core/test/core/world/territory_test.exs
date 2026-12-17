@@ -164,4 +164,25 @@ defmodule Core.World.TerritoryTest do
     assert {:error, :piece_support_required} =
       ClaimPiece.restore(%{built | foundation_tiles: Map.delete(built.foundation_tiles, "1:0")})
   end
+
+  test "demolition recovers three quarters of the build cost and never nothing" do
+    alias Core.World.{ClaimPiece, ConstructionBlueprints}
+
+    assert ClaimPiece.refund(6) == 4
+    assert ClaimPiece.refund(4) == 3
+    assert ClaimPiece.refund(8) == 6
+    assert ClaimPiece.refund(10) == 7
+    # The cheapest piece still returns a single block rather than rounding away.
+    assert ClaimPiece.refund(1) == 1
+
+    # No blueprint may ever be torn down for more granite than it consumed,
+    # at any storey, or rebuilding would mint material.
+    for blueprint <- ConstructionBlueprints.all(),
+        level <- 0..(Core.World.Territory.storeys() - 1) do
+      cost = ClaimPiece.cost(blueprint, level)
+      refund = ClaimPiece.refund(cost)
+      assert refund >= 1
+      assert refund <= cost
+    end
+  end
 end

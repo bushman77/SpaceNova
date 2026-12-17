@@ -12,6 +12,14 @@ defmodule Core.World.ClaimPiece do
   def pitch, do: @pitch
   def cost(%{shape: shape, granite: base}, level) when shape in ["deck", "flight"], do: base + 2 * level
   def cost(b, _level), do: b.granite
+
+  @doc """
+  Granite returned by demolishing a piece or foundation: three quarters of what
+  it cost to build, rounded down, but never nothing. Teardown is deliberately
+  lossy so that rebuilding a base is not free; the territorial claim device
+  itself is still recovered whole.
+  """
+  def refund(granite) when is_integer(granite) and granite > 0, do: max(1, div(granite * 3, 4))
   def key(cell, socket, 0), do: key(cell, socket)
   def key(cell, socket, level), do: "#{key(cell, socket)}:#{level}"
   def key({i, j}, socket), do: "#{i}:#{j}:#{socket}"

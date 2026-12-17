@@ -1,3 +1,8 @@
+## 2026-12-17 — Lossy demolition refunds
+
+- Teardown now returns 75% of granite, so moving a wall costs material. In the desktop client, compare the recovered amount against the projector's build cost for a wall, a reinforced deck on an upper storey and a foundation tile, and confirm the preview and the confirmed removal report the same figure.
+- Added `Core.World.ClaimPiece.refund/1` with unit coverage and updated the construction ExUnit expectations. ExUnit and precommit were not run here (no Elixir in this workspace). Node suite unchanged at 920 of 921. No migration required.
+
 ## 2026-12-17 — Eight-storey construction
 
 Eight-storey construction is ready for desktop playtesting. Follow the 2 × 3 stairwell example in [Groundside exploration](docs/GROUNDSIDE_EXPLORATION.md). Check real terrain, stair visibility, controller aiming, an upstairs logout and two pilots using doors on different floors. Large, densely furnished towers still need a performance pass.
