@@ -1,3 +1,9 @@
+## 2026-12-17 — Eight-storey construction
+
+Eight-storey construction is ready for desktop playtesting. Follow the 2 × 3 stairwell example in [Groundside exploration](docs/GROUNDSIDE_EXPLORATION.md). Check real terrain, stair visibility, controller aiming, an upstairs logout and two pilots using doors on different floors. Large, densely furnished towers still need a performance pass.
+
+New tests cover a seven-flight ascent and descent, saved elevation, unsupported pieces, the height cap, independent doors, material charges and refunds. All 35 focused Node tests and 13 surface gathering and construction ExUnit tests passed. Full runs passed 920 of 921 Node tests and 977 of 979 ExUnit tests. The unchanged branch reproduced the published asset, research eligibility and game content controller failures. Precommit compiled, then stopped on the same 107 files flagged by the baseline formatter. Live desktop and multiplayer checks are pending.
+
 ## 2026-12-17 — Larger territorial claims
 
 - The 11 × 11 claim grid now covers snapping, walking support, doors and demolition. Verify a migrated base in the desktop client and build out to an outer corner. Check that two close neighbours retain their original plots.

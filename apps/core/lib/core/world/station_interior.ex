@@ -71,7 +71,7 @@ defmodule Core.World.StationInterior do
       abs(yaw) <= 2 * @pi and valid_pitch?(Map.get(pose, :pitch, 0.0)) and
       room_at(x, z, station_id) == name and
       (station_id != "sol:surface:earth:arrival_site" or not Core.World.CompiledSurface.active?() or
-         Core.World.CompiledSurface.valid?(x, z))
+         Core.World.CompiledSurface.valid?(Core.World.CompiledSurface.current(), x, z, Map.get(pose, :walk_y)))
   end
 
   def valid_pose?(_, _), do: false
@@ -80,6 +80,7 @@ defmodule Core.World.StationInterior do
 
   def from_saved(%{"room_id" => name, "x" => x, "z" => z, "yaw" => yaw} = saved, station_id) do
     pose = %{room_id: name, x: x, z: z, yaw: yaw}
+    pose = if name == "earth_surface" and is_number(saved["walk_y"]), do: Map.put(pose, :walk_y, saved["walk_y"]), else: pose
     pose = if Map.has_key?(saved, "pitch"), do: Map.put(pose, :pitch, saved["pitch"]), else: pose
     if valid_pose?(pose, station_id), do: {:ok, pose}, else: :error
   end
@@ -89,6 +90,7 @@ defmodule Core.World.StationInterior do
   def dump(pose, station_id \\ nil) do
     if valid_pose?(pose, station_id) do
       saved = %{"room_id" => pose.room_id, "x" => pose.x, "z" => pose.z, "yaw" => pose.yaw}
+      saved = if pose.room_id == "earth_surface" and is_number(Map.get(pose, :walk_y)), do: Map.put(saved, "walk_y", pose.walk_y), else: saved
       if Map.has_key?(pose, :pitch), do: Map.put(saved, "pitch", pose.pitch), else: saved
     end
   end

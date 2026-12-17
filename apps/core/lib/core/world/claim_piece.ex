@@ -5,18 +5,28 @@ defmodule Core.World.ClaimPiece do
   @cells Core.World.Territory.cell_range()
   @directions [{0, -1}, {-1, 0}, {0, 1}, {1, 0}]
   @supports ~w(wall doorway wide_passage window slit_wall column pillar)
-  def sockets, do: ~w(edge0 edge1 edge2 edge3 floor roof post access)
+  def sockets, do: ~w(edge0 edge1 edge2 edge3 floor roof post access flight)
+  @last_level Core.World.Territory.storeys() - 1
+  @levels 0..@last_level
+  @pitch 2.56
+  def pitch, do: @pitch
+  def cost(%{shape: shape, granite: base}, level) when shape in ["deck", "flight"], do: base + 2 * level
+  def cost(b, _level), do: b.granite
+  def key(cell, socket, 0), do: key(cell, socket)
+  def key(cell, socket, level), do: "#{key(cell, socket)}:#{level}"
   def key({i, j}, socket), do: "#{i}:#{j}:#{socket}"
 
   def project(claim, b, %{yaw: yaw} = proposal, terrain) when is_number(yaw) and abs(yaw) <= 3.141592654 do
     turn = round(yaw / (:math.pi() / 2))
     q = Integer.mod(turn, 4)
-    with true <- abs(yaw - turn * :math.pi() / 2) < 1.0e-6,
+    level = Map.get(proposal, :level, 0)
+    with true <- level in @levels,
+         true <- abs(yaw - turn * :math.pi() / 2) < 1.0e-6,
          {:ok, {i,j} = cell} <- ClaimFoundation.cell(%{proposal | yaw: 0.0}, claim),
          {:ok, rise} <- rise(claim, b, cell, q, terrain),
-         record = %{"i" => i, "j" => j, "q" => q, "rise" => rise, "id" => b.id},
+         record = %{"level" => level, "i" => i, "j" => j, "q" => q, "rise" => rise, "id" => b.id},
          {:ok, p} <- describe(claim, record),
-         false <- Map.has_key?(claim.pieces, key(cell, p.socket)),
+         false <- Map.has_key?(claim.pieces, key(cell, p.socket, level)),
          {:ok, existing} <- restore(claim),
          :ok <- check_support(p, existing, claim) do
       {:ok, p, record}
@@ -52,36 +62,60 @@ defmodule Core.World.ClaimPiece do
     cells = ClaimFoundation.built_cells(claim)
     pieces = for {k, %{"key" => receipt} = r} <- Enum.sort(records),
                  is_binary(receipt) and byte_size(receipt) in 1..128,
-                 {:ok, p} <- [describe(claim, r)], k == key({p.i, p.j}, p.socket), do: p
-    if length(pieces) == map_size(records) and Enum.all?(pieces, &supported?(&1, pieces, cells)),
+                 {:ok, p} <- [describe(claim, r)], k == key({p.i, p.j}, p.socket, p.level), do: p
+    if length(pieces) == map_size(records) and supported?(pieces, cells),
       do: {:ok, pieces}, else: {:error, :piece_support_required}
   end
   def restore(_), do: {:error, :invalid_claim_pieces}
 
   defp check_support(piece, pieces, claim) do
-    if supported?(piece, pieces, ClaimFoundation.built_cells(claim)),
+    if supported?([piece | pieces], ClaimFoundation.built_cells(claim)),
       do: :ok, else: {:error, :piece_support_required}
   end
 
-  defp supported?(p, pieces, cells) do
-    cell = {p.i, p.j}
-    neighbor = {p.i + p.dx, p.j + p.dz}
-    case p.blueprint.socket do
-      "access" -> cell not in cells and neighbor in cells
-      "post" -> cell in cells and cell != {0, 0}
-      "roof" -> cell in cells and roof_support?(cell, pieces, cells)
-      "edge" -> cell in cells and not Enum.any?(pieces, fn other ->
-        {other.i, other.j} == neighbor and other.blueprint.socket == "edge" and
-          other.dx == -p.dx and other.dz == -p.dz
+  # Validate every dependency bottom-up, including when removing a lower piece.
+  # Only reinforced decks carry another storey. Ordinary roofs are terminal.
+  defp supported?(pieces, foundations) do
+    by_level = Enum.group_by(pieces, & &1.level)
+    Enum.reduce_while(@levels, {MapSet.new(foundations), %{}}, fn level, {floor, shafts} ->
+      layer = Map.get(by_level, level, [])
+      slots = Map.new(layer, &{{{&1.i, &1.j}, &1.socket}, &1})
+      supports = MapSet.new(for p <- layer, p.blueprint.shape in @supports, do: {p.i, p.j})
+      decks = MapSet.new(for p <- layer, p.blueprint.shape == "deck", do: {p.i, p.j})
+      flights = for p <- layer, p.socket == "flight", into: %{}, do: {{p.i, p.j}, {p.dx, p.dz}}
+      valid = Enum.all?(layer, fn p ->
+        cell = {p.i, p.j}
+        neighbor = {p.i + p.dx, p.j + p.dz}
+        built = MapSet.member?(floor, cell)
+        case p.blueprint.socket do
+          "access" -> level == 0 and not built and MapSet.member?(floor, neighbor)
+          "post" -> built and (level > 0 or cell != {0, 0}) and not Map.has_key?(flights, cell)
+          "roof" -> built and not Map.has_key?(flights, cell) and roof_support?(cell, supports, floor)
+          "edge" ->
+            opposite = "edge" <> Integer.to_string(rem(p.q + 2, 4))
+            built and not Map.has_key?(slots, {neighbor, opposite})
+          "floor" -> built
+          "flight" ->
+            # Stacked open flights share a direction and keep the shaft clear.
+            back = {p.i - p.dx, p.j - p.dz}
+            (built or shafts[cell] == {p.dx, p.dz}) and (level > 0 or cell != {0, 0}) and
+              MapSet.member?(floor, back) and MapSet.member?(decks, neighbor) and
+              not Map.has_key?(flights, back) and
+              not Map.has_key?(slots, {back, "edge#{p.q}"}) and
+              not Map.has_key?(slots, {cell, "edge#{rem(p.q+2,4)}"}) and
+              not Map.has_key?(slots, {cell, "edge#{p.q}"}) and
+              not Enum.any?(Map.get(by_level, level+1, []), fn other ->
+                {other.i,other.j} == neighbor and other.socket == "edge#{rem(p.q+2,4)}"
+              end)
+        end
       end)
-      "floor" -> cell in cells
-    end
+      if valid, do: {:cont, {decks, flights}}, else: {:halt, false}
+    end) != false
   end
 
   # Only direct supports count as endpoints. Never let roofs support each
   # other in a cycle, even after demolition or a server restart.
-  defp roof_support?({i, j} = cell, pieces, cells) do
-    supports = for p <- pieces, p.blueprint.shape in @supports, do: {p.i, p.j}
+  defp roof_support?({i, j} = cell, supports, cells) do
     supported_side = fn dx, dz ->
       1..4
       |> Stream.map(fn n -> {i + n * dx, j + n * dz} end)
@@ -97,9 +131,12 @@ defmodule Core.World.ClaimPiece do
   defp describe(%{foundation_top_y: top} = claim,
                 %{"i" => i, "j" => j, "q" => q, "id" => id, "rise" => rise} = record)
        when i in @cells and j in @cells and q in 0..3 and is_number(top) and is_number(rise) do
-    with true <- ClaimFoundation.inside?(claim, {i, j}),
+    level = Map.get(record, "level", 0)
+    with true <- level in @levels,
+         true <- ClaimFoundation.inside?(claim, {i, j}),
          {:ok, b} <- ConstructionBlueprints.fetch(id),
          true <- b.socket != "foundation",
+         true <- level < @last_level or b.shape not in ["deck", "flight"],
          open = Map.get(record, "open", true),
          true <- is_boolean(open),
          true <- ((b.socket == "access" and rise >= 0.05 and rise <= 2.0) or
@@ -109,7 +146,7 @@ defmodule Core.World.ClaimPiece do
       offset = if b.socket == "edge", do: 1 - d/2, else: 0
       x = claim.x + 2*i + dx*offset
       z = claim.z + 2*j + dz*offset
-      y = top + (if b.socket == "roof", do: 2.4, else: -rise)
+      y = top + level * @pitch + (if b.socket == "roof", do: 2.4, else: -rise)
       socket = if b.socket == "edge", do: "edge#{q}", else: b.socket
       box = fn shift, width ->
         cx = x + dz*shift
@@ -119,14 +156,14 @@ defmodule Core.World.ClaimPiece do
       end
       bounds = box.(0, w)
       solid = cond do
-        b.socket in ["floor", "roof", "access"] -> []
+        b.socket in ["floor", "roof", "access", "flight"] -> []
         b.shape == "doorway" and not open -> [bounds]
         b.shape in ["doorway", "wide_passage"] ->
           pier = if b.shape == "doorway", do: 0.40, else: 0.16
           for side <- [-1, 1], do: box.(side * (w-pier)/2, pier)
         true -> [bounds]
       end
-      piece = %{blueprint: b, x: x, y: y, z: z, yaw: q * :math.pi() / 2, i: i, j: j,
+      piece = %{blueprint: b, level: level, q: q, x: x, y: y, z: z, yaw: q * :math.pi() / 2, i: i, j: j,
         dx: dx, dz: dz, socket: socket, height: if(rise > 0, do: rise, else: h),
         bounds: bounds, solid: solid}
       {:ok, if(b.shape == "doorway", do: Map.put(piece, :open, open), else: piece)}

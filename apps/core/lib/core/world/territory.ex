@@ -9,7 +9,8 @@ defmodule Core.World.Territory do
   def grid_radius(row), do: Map.get(row, :grid_radius, @grid_radius)
   def valid_radius?(r), do: r in [2, @grid_radius]
   def cell_range, do: -@grid_radius..@grid_radius
-  def max_pieces, do: 7 * (2 * @grid_radius + 1) * (2 * @grid_radius + 1)
+  def storeys, do: 8
+  def max_pieces, do: storeys() * 7 * (2 * @grid_radius + 1) * (2 * @grid_radius + 1)
 
   @setback 15.0
   # Register planned NPC sites here before land opens for claims.

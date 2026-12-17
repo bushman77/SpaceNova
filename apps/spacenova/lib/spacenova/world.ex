@@ -756,7 +756,7 @@ defmodule SpaceNova.World do
       when is_binary(id) and byte_size(id) in 1..64 and slot in ["primary", "secondary"] and
            is_number(x) and is_number(z) and is_number(yaw) do
     Simulation.surface_equipment_preview(session_id, fn facts ->
-      SpaceNova.World.SurfaceEquipment.construction_project(facts.user_id, id, slot, facts, %{x: x, z: z, yaw: yaw, lift: Map.get(input, "lift", 0)})
+      SpaceNova.World.SurfaceEquipment.construction_project(facts.user_id, id, slot, facts, %{x: x, z: z, yaw: yaw, lift: Map.get(input, "lift", 0), level: Map.get(input, "level", 0)})
     end)
   end
   def construction_survey(_, _), do: {:error, :invalid_blueprint}
@@ -767,39 +767,39 @@ defmodule SpaceNova.World do
            is_binary(key) and byte_size(key) in 1..128 and is_number(x) and is_number(z) and is_number(yaw) do
     Simulation.surface_equipment_preview(session_id, fn facts ->
       SpaceNova.IndustrialInventory.build_claim_piece(facts.user_id, claim_id, slot, key, id,
-        %{x: x, z: z, yaw: yaw, lift: Map.get(input, "lift", 0)}, facts)
+        %{x: x, z: z, yaw: yaw, lift: Map.get(input, "lift", 0), level: Map.get(input, "level", 0)}, facts)
     end)
   end
   def construction_place(_, _), do: {:error, :invalid_placement_request}
 
   @claim_cells Core.World.Territory.cell_range()
   def construction_door(session_id, %{"claim_id" => claim_id, "socket" => socket,
-        "i" => i, "j" => j, "open" => open})
+        "i" => i, "j" => j, "open" => open} = input)
       when is_binary(claim_id) and byte_size(claim_id) == 36 and is_boolean(open) and
            socket in ["edge0", "edge1", "edge2", "edge3"] and i in @claim_cells and j in @claim_cells do
     Simulation.surface_equipment_preview(session_id, fn facts ->
-      SpaceNova.IndustrialInventory.set_claim_door(facts.user_id, claim_id, {i, j}, socket, open, facts)
+      SpaceNova.IndustrialInventory.set_claim_door(facts.user_id, claim_id, {i, j}, socket, open, Map.put(facts, :level, Map.get(input, "level", 0)))
     end)
   end
   def construction_door(_, _), do: {:error, :invalid_door}
 
   def construction_demolition_preview(session_id, %{"claim_id" => claim_id, "slot" => slot,
-        "kind" => kind, "i" => i, "j" => j})
+        "kind" => kind, "i" => i, "j" => j} = input)
       when is_binary(claim_id) and byte_size(claim_id) == 36 and slot in ["primary", "secondary"] and
            is_binary(kind) and byte_size(kind) in 1..16 and is_integer(i) and i in @claim_cells and is_integer(j) and j in @claim_cells do
     Simulation.surface_equipment_preview(session_id, fn facts ->
-      SpaceNova.World.SurfaceEquipment.demolition_preview(facts.user_id, claim_id, slot, kind, {i, j}, facts)
+      SpaceNova.World.SurfaceEquipment.demolition_preview(facts.user_id, claim_id, slot, kind, {i, j}, Map.put(facts, :level, Map.get(input, "level", 0)))
     end)
   end
   def construction_demolition_preview(_, _), do: {:error, :invalid_demolition_target}
 
   def construction_demolish(session_id, %{"claim_id" => claim_id, "slot" => slot,
-        "kind" => kind, "i" => i, "j" => j, "token" => token})
+        "kind" => kind, "i" => i, "j" => j, "token" => token} = input)
       when is_binary(claim_id) and byte_size(claim_id) == 36 and slot in ["primary", "secondary"] and
            is_binary(kind) and byte_size(kind) in 1..16 and is_integer(i) and i in @claim_cells and is_integer(j) and j in @claim_cells and
            is_binary(token) and byte_size(token) == 64 do
     Simulation.surface_equipment_preview(session_id, fn facts ->
-      SpaceNova.IndustrialInventory.demolish_claim_piece(facts.user_id, claim_id, slot, kind, {i, j}, token, facts)
+      SpaceNova.IndustrialInventory.demolish_claim_piece(facts.user_id, claim_id, slot, kind, {i, j}, token, Map.put(facts, :level, Map.get(input, "level", 0)))
     end)
   end
   def construction_demolish(_, _), do: {:error, :invalid_demolition_target}

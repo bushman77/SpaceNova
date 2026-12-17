@@ -11,9 +11,9 @@ defmodule Core.World.EarthArrival do
 
   alias Core.World.CompiledSurface
 
-  def elevation(%{room_id: "earth_surface", x: x, z: z}) do
+  def elevation(%{room_id: "earth_surface", x: x, z: z} = pose) do
     if CompiledSurface.active?() do
-      case CompiledSurface.ground(x, z) do
+      case CompiledSurface.walking_ground(CompiledSurface.current(), x, z, Map.get(pose, :walk_y)) do
         {:ok, y} -> y
         _ -> nil
       end
@@ -32,7 +32,7 @@ defmodule Core.World.EarthArrival do
     if CompiledSurface.active?() do
       case pose do
         %{room_id: "earth_surface", x: x, z: z} ->
-          if CompiledSurface.valid?(x, z), do: pose, else: arrival()
+          if CompiledSurface.valid?(CompiledSurface.current(), x, z, Map.get(pose, :walk_y)), do: pose, else: arrival()
         _ -> pose
       end
     else

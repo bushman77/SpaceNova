@@ -23,19 +23,19 @@ export function demolitionTarget(pose,world){
     return near
   }
   let closest=null
-  function candidate(row,kind,i,j,bounds,bottom,top,name){
+  function candidate(row,kind,i,j,bounds,bottom,top,name,level=0){
     const min=[bounds.min_x,bottom,bounds.min_z],max=[bounds.max_x,top,bounds.max_z]
     const distance=intersection(min,max)
     if(distance===null||closest&&distance>=closest.distance)return
     const x=(min[0]+max[0])/2,z=(min[2]+max[2])/2
-    closest={name,claim_id:row.id,kind,i,j,owned:row.owned,min,max,distance,
+    closest={name,level,claim_id:row.id,kind,i,j,owned:row.owned,min,max,distance,
       inReach:Math.hypot(x-pose.x,z-pose.z)<=REACH,
-      key:row.id+":"+kind+":"+i+":"+j}
+      key:row.id+":"+kind+":"+i+":"+j+":"+level}
   }
   for(const row of world.territories||[]){
     const base=row.foundation?.top_y??row.y
     candidate(row,"claim",0,0,row.bounds,base,base+row.height_m)
-    for(const p of row.pieces||[])candidate(row,p.socket,p.i,p.j,p.bounds,p.y,p.y+p.height,p.blueprint.name)
+    for(const p of row.pieces||[])candidate(row,p.socket,p.i,p.j,p.bounds,p.y,p.y+p.height,p.blueprint.name,p.level)
     for(const f of claimSurfaces(row))candidate(row,"foundation",f.i,f.j,f.bounds,f.top_y-f.thickness_m,f.top_y)
   }
   if(!closest||!closest.inReach)return null
@@ -52,5 +52,5 @@ export function demolitionTarget(pose,world){
 }
 
 export function demolitionPayload(target,slot){
-  return {claim_id:target.claim_id,kind:target.kind,i:target.i,j:target.j,slot}
+  return {claim_id:target.claim_id,kind:target.kind,i:target.i,j:target.j,slot,...(target.level?{level:target.level}:{})}
 }

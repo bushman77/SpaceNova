@@ -3055,7 +3055,7 @@ class SpaceClient {
     const resourceInterior = this.stereoView?.hangar
     this.surfaceGathering?.sync(resourcePlayer && !resourcePlayer.failed && resourceInterior?.node &&
       resourceInterior.compiledSurfaceId === resourcePlayer.id && this.channel?.state === "joined"
-      ? {id:resourcePlayer.id,interior:resourceInterior,channel:this.channel} : null,
+      ? {id:resourcePlayer.id,interior:resourceInterior,channel:this.channel,territories:resourcePlayer.world.territories} : null,
       resourcePlayer?.view(), this.canGatherSurface(), time, !!(this.equipmentGhost?.active?.construction||this.equipmentGhost?.active?.projectorClaim||this.equipmentGhost?.active?.demolition))
     const projection=this.equipmentGhost?.active
     this.surfaceGathering?.gamepadTrigger(this.nativeFlightGamepad?.isWalkingFiring(),this.canGatherSurface(),

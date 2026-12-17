@@ -1,3 +1,9 @@
+## 2026-12-17 — Eight-storey construction
+
+Construction now supports eight storeys. Reinforced decks and open stair flights get more expensive at each rise. The projector shows the current floor and cost. The HUD marks the first visit to the top deck in a session. Existing buildings remain on storey one.
+
+New tests cover a seven-flight ascent and descent, saved elevation, unsupported pieces, the height cap, independent doors, material charges and refunds. All 35 focused Node tests and 13 surface gathering and construction ExUnit tests passed. Full runs passed 920 of 921 Node tests and 977 of 979 ExUnit tests. The unchanged branch reproduced the published asset, research eligibility and game content controller failures. Precommit compiled, then stopped on the same 107 files flagged by the baseline formatter. Live desktop and multiplayer checks are pending.
+
 ## 2026-12-17 — Larger territorial claims
 
 - Expanded standard claims to 22 × 22 m with 121 foundation positions. The migration keeps existing structures in place and retains 10 × 10 m plots where expansion would conflict. The projector displays actual plot dimensions.

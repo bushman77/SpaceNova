@@ -24,7 +24,7 @@ function world(pieces){
 const pilot={x:92,y:0,z:2.5,pitch:0,yaw:0}
 const place=(s,pieces=[],yaw=Math.PI)=>piecePose(design(s),{...row,pieces},{x:92,z:0,yaw},pilot,terrain)
 test("all researched granite pieces fit their declared envelope as projections and buildings",()=>{
-  assert.equal(blueprints.length,20)
+  assert.equal(blueprints.length,22)
   for(const b of blueprints)for(const preview of [true,false]){
     const {model,material}=graniteModel(b,preview)
     const box=new Box3().setFromObject(model),size=box.getSize(new Vector3()).toArray()

@@ -1,3 +1,4 @@
+import {PITCH,STOREYS,storey} from "./storeys.mjs"
 import * as THREE from "three"
 import {aimedMineral,depositHit,sameDeposit,CutterTrigger,miningTransition,cutterBeamEnd} from "./surface_cutter.mjs"
 import {createCutterView,updateCutterView} from "./surface_cutter_view.mjs"
@@ -11,7 +12,7 @@ export function nearestResource(nodes, pose, reach = 2) {
   if (!pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return null
   let nearest = null, distance = reach
   for (const node of nodes) {
-    const d = Math.hypot(node.x - pose.x, node.z - pose.z)
+    const d = Math.hypot(node.x - pose.x, node.z - pose.z, (pose.y??node.y??0)-(node.y??pose.y??0))
     if (d <= distance) {nearest = node; distance = d}
   }
   return nearest
@@ -227,6 +228,17 @@ export class SurfaceGathering {
       dispose(s.effect.group);s.effect=null
     }
     if (!this.prompt) return
+    const plot=context.territories?.find(r=>r.owned&&r.foundation&&pose&&
+      pose.x>=r.territory.min_x&&pose.x<=r.territory.max_x&&pose.z>=r.territory.min_z&&pose.z<=r.territory.max_z)
+    const level=storey(plot,pose)
+    const landed=plot&&Math.abs(pose.y-plot.foundation.top_y-level*PITCH)<.05
+    if(landed&&level===STOREYS-1&&s.summit!==plot.id&&interactive&&
+      plot.pieces?.some(p=>p.blueprint.shape==="deck"&&p.level===level-1&&
+        Math.abs(p.x-pose.x)<=1&&Math.abs(p.z-pose.z)<=1)){
+      s.summit=plot.id
+      this.message(s,"Eighth storey reached · 17.92 m above your foundation")
+      s.until=time+4500
+    }
     const message = interactive && s.message && time < s.until ? s.message : ""
     const slotLabel=this.activeSlot==="primary"?"Primary":"Secondary"
     const held=s.enabled ? " · ["+(this.activeSlot==="primary"?"1":"2")+"] "+slotLabel+
@@ -237,7 +249,7 @@ export class SurfaceGathering {
     const blueprint=this.currentBlueprint(s)
     const projectorLabel=showProjector?(!blueprint?this.missingBlueprint(s):
       !this.projectorReady(s)?String(active?.projector_reason||"power pack required").replaceAll("_"," "):
-      blueprint.name+(blueprint.kind==="territorial_claim"?" · [LMB / RT] Project claim":" · [B] Cycle blueprint · [LMB / RT] Project · [X] Demolish")):null
+      (landed?"Storey "+(level+1)+"/"+STOREYS+" · ":"")+blueprint.name+(blueprint.kind==="territorial_claim"?" · [LMB / RT] Project claim":" · [B] Cycle blueprint · [LMB / RT] Project · [X] Demolish")):null
     const label = !interactive ? "" : message || (projectorLabel?projectorLabel+power+recharge+held:
       s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
       firing ? "Cutter firing · Aim at a deposit"+power :

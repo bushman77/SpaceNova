@@ -134,7 +134,7 @@ export function advanceLocalPose(pose,axes,seconds,world,record=()=>{}){
       const candidates=[[x+a,z+b]]
       if(a!==0&&b!==0)candidates.push(...(Math.abs(a)>=Math.abs(b)?[[x+a,z],[x,z+b]]:[[x,z+b],[x+a,z]]))
       for(const [nx,nz] of candidates){
-        const ny=world.step(x,z,nx,nz)
+        const ny=world.step(x,z,nx,nz,y)
         if(ny!==null){x=nx;z=nz;y=ny;record(x,z);break}
       }
     }

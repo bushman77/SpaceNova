@@ -168,7 +168,7 @@ starting the updated server.
 
 Run `CI=true mix ecto.migrate` before restarting the development server.
 Existing single-block foundation receipts remain valid. The new claim
-`pieces` map persists socket, design, turn, access rise and request key.
+`pieces` map persists storey, socket, design, turn, access rise and request key.
 The server derives dimensions, position, material cost, support and collision.
 Other pilots receive the geometry through the periodic equipment snapshot.
 
@@ -177,7 +177,7 @@ choose a group in the equipped projector's inventory actions or cycle designs
 with B. During construction the bottom row shows nearby researched designs
 in a loop. Wheel down or B advances right. Wheel up or Shift+B moves left.
 With the cursor free, click an icon or arrow to select. The highlighted piece
-shows the base granite price. For foundations the upper panel includes all
+shows the granite price for the selected storey. For foundations the upper panel includes all
 blocks needed to reach the floor. Switching pieces resets placement approval.
 Shift + wheel rotates pieces in quarter turns. Ctrl + wheel adjusts the first
 foundation height. Claim previews still use plain wheel for 15° rotation.
@@ -190,8 +190,10 @@ Escape cancels. Stand clear of the piece and within 4 m of its centre.
 | Walls | Wall, half wall, slit wall, railing | One per shared edge |
 | Openings | Doorway, wide passage, window | Wall edge |
 | Supports | Column, pillar | Cell centre away from the console |
-| Floors | Square, triangular, round | One decorative finish on a foundation |
+| Floors | Square, triangular, round | One decorative finish on a foundation or deck |
 | Roofs | Flat, pitched, sloped, corner, pyramid | Direct support or a span between supported cells |
+| Floors | Reinforced deck | Occupies the ceiling slot and carries the next storey |
+| Access | Storey stairs | Open stairwell facing a reinforced landing |
 | Access | Stairs, ramp | Empty adjoining cell with the high end facing a built tile |
 
 Installed pieces and foundations share a tiled granite surface with recessed
@@ -210,7 +212,44 @@ the ceiling or aim at the foundation from outside. A full wall, opening,
 pillar or column supports its cell. A continuous row or column of foundations
 between two such supports can carry the interior roof tiles too. Removing
 a required support or breaking the span is blocked. Pilots can build and
-remove roofs overhead. Construction remains single-storey.
+remove roofs overhead. Only a **Reinforced deck** can support another storey.
+
+### Building an eight-storey tower
+
+The projector follows the storey you stand on. Each rise is 2.56 m. The eighth
+floor sits 17.92 m above the foundation, leaving room for walls and a roof
+inside the 22 m outline. Finish the eighth storey with an ordinary roof.
+
+For a repeatable staircase, start with a **2 × 3** foundation beside the console.
+Leave one three-cell row for a return walkway. In the other row, use the middle
+cell for the stairs and the ends for landings.
+
+1. Build full walls along the outside of the two long sides, leaving the
+   stairwell and the path between rows clear. Each landing needs support.
+2. Look up and place reinforced decks over both landings and the three
+   walkway cells. Leave the cell over the stairs open.
+3. Stand on the lower landing. Aim at the middle cell and select **Storey
+   stairs**. Rotate with Shift + wheel until the high end faces the far deck.
+   Survey with LMB or RT, then press again to build.
+4. Walk up, follow the return walkway to the starting side and repeat.
+   Stack flights in the same direction. Use X to remove a conflicting roof
+   from below before fitting a deck. Keep a route down for other pilots.
+
+| Connection | Granite per deck | Granite per flight |
+| --- | ---: | ---: |
+| 1 to 2 | 8 | 10 |
+| 2 to 3 | 10 | 12 |
+| 3 to 4 | 12 | 14 |
+| 4 to 5 | 14 | 16 |
+| 5 to 6 | 16 | 18 |
+| 6 to 7 | 18 | 20 |
+| 7 to 8 | 20 | 22 |
+
+Five decks and one flight per rise cost **602 granite** over seven rises,
+before foundations, supports and finishing pieces. Demolition refunds the
+storey price. A support stays locked until dependent pieces are removed.
+The first time you reach the eighth deck in a play session, the HUD marks
+the climb.
 
 ### Hillside construction and clearing
 
@@ -249,7 +288,7 @@ and any access ramp before removing their foundations. Keep the remaining
 grid connected to its centre. Remove the console last to recover its kit.
 Refunds and receipt retirement share the inventory transaction.
 
-Pending desktop check — scroll through all 20 icons in both directions,
+Pending desktop check — scroll through all 22 icons in both directions,
 confirm the highlighted piece matches the projection, try rotation and lift,
 then switch tools to check the row and boundary disappear. Check the stone
 finish in sunlight, close the door from both sides, test occupancy with a

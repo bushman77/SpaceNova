@@ -64,9 +64,10 @@ defmodule SpaceNova.World.SurfaceGathering do
 
   def source_key(node_id), do: "groundside-gather-v1:" <> node_id
 
-  def in_reach?(%{x: x, z: z}, %{x: nx, z: nz})
+  def in_reach?(%{x: x, z: z} = pilot, %{x: nx, z: nz} = node)
       when is_number(x) and is_number(z) and is_number(nx) and is_number(nz),
-      do: (x - nx) * (x - nx) + (z - nz) * (z - nz) <= @reach * @reach
+      do: (x - nx) * (x - nx) + (z - nz) * (z - nz) +
+        (Map.get(pilot, :y, node[:y] || 0) - (node[:y] || 0)) ** 2 <= @reach * @reach
   def in_reach?(_, _), do: false
 
   defp nodes(%{x: px,z: pz} = pilot) do
@@ -160,9 +161,9 @@ defmodule SpaceNova.World.SurfaceGathering do
   # The cutter is aimed through the actual horizontal AND vertical view.
   # A small tolerance accounts for a server pose one movement packet behind.
   # The existing terrain/body-path checks still reject blocked approaches.
-  def cut_aimed?(%{x: x, z: z, yaw: yaw, pitch: pitch}, %{x: nx, y: ny, z: nz, method: "cut"})
+  def cut_aimed?(%{x: x, z: z, yaw: yaw, pitch: pitch} = pilot, %{x: nx, y: ny, z: nz, method: "cut"})
       when is_number(x) and is_number(z) and is_number(yaw) and is_number(pitch) do
-    with {:ok, ground} <- CompiledSurface.walking_ground(x,z) do
+    with {:ok, ground} <- CompiledSurface.walking_ground(CompiledSurface.current(), x, z, Map.get(pilot, :y)) do
       dx = nx-x
       dy = ny+@target_height-ground-@eye_height
       dz = nz-z

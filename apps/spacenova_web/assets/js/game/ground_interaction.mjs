@@ -1,3 +1,4 @@
+import {storey} from "./storeys.mjs"
 // Shared desktop/controller interaction selection. Choose exactly one target.
 export function nearestGroundDoor(pose,boxes,reach=2.5) {
   if(pose?.room_id!=="earth_surface"||!Number.isFinite(pose.x)||!Number.isFinite(pose.z))return null
@@ -23,11 +24,11 @@ export function nearestClaimDoor(pose,territories){
   for(const row of territories||[]){
     if(!row.owned)continue
     for(const p of row.pieces||[]){
-      if(p.blueprint?.shape!=="doorway")continue
+      if(p.blueprint?.shape!=="doorway"||(p.level??0)!==storey(row,pose))continue
       const dx=p.x-pose.x,dz=p.z-pose.z,d=Math.hypot(dx,dz)
       if(d>best||dx*fx+dz*fz<d*.45)continue
       best=d
-      target={claim_id:row.id,i:p.i,j:p.j,socket:p.socket,open:p.open!==false}
+      target={claim_id:row.id,i:p.i,j:p.j,socket:p.socket,...(p.level?{level:p.level}:{}),open:p.open!==false}
     }
   }
   return target

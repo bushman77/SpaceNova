@@ -2,7 +2,7 @@ defmodule Core.World.CompiledSurface do
   @moduledoc """
   Explicit development commissioning of the 16 km exterior region.
   No legacy terrain or wall geometry is consulted while commissioned.
-  Not a published zone, multi-level solver, or moving-door implementation.
+  Stacked walking surfaces use the last accepted server elevation.
   """
   alias Core.World.{ClaimFoundation, ConstructionClearing, CompiledLocalIndex, EquipmentCollision, ResourceCollision}
   @key {__MODULE__, :active}
@@ -138,43 +138,50 @@ defmodule Core.World.CompiledSurface do
   end
 
   # Terrain remains unchanged for resource placement and construction surveys.
-  # Walking sees the raised top of the installed claim foundation grid.
+  # Select the nearest supported floor using the last accepted elevation.
   def walking_ground(x, z), do: walking_ground(current(), x, z)
-  def walking_ground(candidate, x, z) do
+  def walking_ground(candidate, x, z), do: walking_ground(candidate, x, z, nil)
+  def walking_ground(candidate, x, z, previous_y) do
+    with {:ok, y, _} <- walking_surface(candidate, x, z, previous_y), do: {:ok, y}
+  end
+
+  defp walking_surface(candidate, x, z, previous_y) do
     with {:ok, y} <- ground(candidate, x, z) do
-      case ClaimFoundation.support(Map.get(candidate, :equipment_instances, []), x, z) do
-        nil -> {:ok, y}
-        top -> {:ok, max(y, top)}
+      case ClaimFoundation.support(Map.get(candidate, :equipment_instances, []), x, z, previous_y) do
+        nil -> {:ok, y, false}
+        top -> {:ok, max(y, top), true}
       end
     end
   end
 
   def valid?(x, z), do: valid?(current(), x, z)
-  def valid?(candidate, x, z) do
-    with {:ok, y} <- walking_ground(candidate, x, z) do
+  def valid?(candidate, x, z), do: valid?(candidate, x, z, nil)
+  def valid?(candidate, x, z, previous_y) do
+    with {:ok, y} <- walking_ground(candidate, x, z, previous_y) do
       clear_box?(candidate.index, x, z, x, z, y + 0.22, y + @height) and
-        EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, x, z)
+        EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, x, z, y, y + @height)
     else
       _ -> false
     end
   end
 
   def clear_step?(x, z, nx, nz) do
-    candidate = current()
-    rows = Map.get(candidate || %{}, :equipment_instances, [])
-    # A 0.30 m step is allowed only at the new slabs, not on ordinary terrain.
-    limit = if ClaimFoundation.support(rows, x, z) || ClaimFoundation.support(rows, nx, nz),
-      do: 0.30, else: 0.20
-    with {:ok, y} <- walking_ground(candidate, x, z),
-         {:ok, ny} <- walking_ground(candidate, nx, nz),
-         true <- abs(ny - y) <= limit do
-      clear_box?(candidate.index, x, z, nx, nz, min(y, ny) + 0.22, max(y, ny) + @height) and
-        EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, nx, nz)
-    else
-      _ -> false
-    end
+    match?({:ok, _}, step(current(), x, z, nx, nz, nil))
   end
 
+  def step(candidate, x, z, nx, nz, previous_y) do
+    with {:ok, y, built} <- walking_surface(candidate, x, z, previous_y),
+         {:ok, ny, next_built} <- walking_surface(candidate, nx, nz, y),
+         limit = if(built or next_built, do: 0.30, else: 0.20),
+         true <- abs(ny - y) <= limit + 1.0e-6,
+         true <- clear_box?(candidate.index, x, z, nx, nz, min(y, ny) + 0.22, max(y, ny) + @height),
+         true <- EquipmentCollision.clear?(Map.get(candidate, :equipment, %{}), x, z, nx, nz,
+           min(y, ny), max(y, ny) + @height) do
+      {:ok, ny}
+    else
+      _ -> :blocked
+    end
+  end
 
   @doc "Validate a client-calculated path using server-clock movement credit."
   def accept_path(pose, input, now, colliders \\ [])
@@ -191,8 +198,9 @@ defmodule Core.World.CompiledSurface do
                         max(0, now - previous) * 0.0037)
 
     with true <- active?() and zone == id() and seq > last,
-         {:ok, x, z, remaining} <- validate_path(path, pose.x, pose.z, credit, colliders) do
-      {:ok, Map.merge(pose, %{x: x, z: z, yaw: yaw, pitch: pitch,
+         {:ok, start_y} <- walking_ground(current(), pose.x, pose.z, Map.get(pose, :walk_y)),
+         {:ok, x, z, y, remaining} <- validate_path(path, pose.x, pose.z, start_y, credit, colliders) do
+      {:ok, Map.merge(pose, %{x: x, z: z, walk_y: y, yaw: yaw, pitch: pitch,
                             compiled_seq: seq, compiled_at_ms: now,
                             compiled_credit: remaining})}
     else
@@ -203,18 +211,22 @@ defmodule Core.World.CompiledSurface do
 
   def accept_path(_, _, _, _), do: {:error, :invalid_compiled_path}
 
-  defp validate_path([], x, z, credit, _colliders), do: {:ok, x, z, credit}
-  defp validate_path([[nx, nz] | rest], x, z, credit, colliders)
+  defp validate_path([], x, z, y, credit, _colliders), do: {:ok, x, z, y, credit}
+  defp validate_path([[nx, nz] | rest], x, z, y, credit, colliders)
        when is_number(nx) and is_number(nz) and abs(nx) <= @half and abs(nz) <= @half do
     distance = :math.sqrt((nx - x) * (nx - x) + (nz - z) * (nz - z))
     cond do
       distance > 0.181 -> {:error, :compiled_step_too_long}
       distance > credit + 1.0e-8 -> {:error, :compiled_credit_wait}
-      not clear_step?(x, z, nx, nz) or not ResourceCollision.clear?(colliders, x, z, nx, nz) -> {:error, :compiled_collision_blocked}
-      true -> validate_path(rest, nx, nz, max(0.0, credit - distance), colliders)
+      not ResourceCollision.clear?(colliders, x, z, nx, nz) -> {:error, :compiled_collision_blocked}
+      true ->
+        case step(current(), x, z, nx, nz, y) do
+          {:ok, ny} -> validate_path(rest, nx, nz, ny, max(0.0, credit - distance), colliders)
+          _ -> {:error, :compiled_collision_blocked}
+        end
     end
   end
-  defp validate_path(_, _, _, _, _), do: {:error, :invalid_compiled_step}
+  defp validate_path(_, _, _, _, _, _), do: {:error, :invalid_compiled_step}
 
   # Conservative swept body box vs clipped triangles; not exact capsule collision.
   defp clear_box?(index, x, z, nx, nz, low, high) do

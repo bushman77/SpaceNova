@@ -631,17 +631,17 @@ defmodule Core.World.MapServer do
            %{room_id: "earth_surface", x: x, z: z} = pose <- Map.get(state.station_avatars, entity_id),
            %{id: revision} = surface <- Core.World.CompiledSurface.current(),
            true <- Core.World.EarthArrival.surface?(ship.docked_station_id, pose),
-           true <- Core.World.CompiledSurface.valid?(surface, x, z) do
+           true <- Core.World.CompiledSurface.valid?(surface, x, z, Map.get(pose, :walk_y)) do
         occupied =
           for {id, %{x: ox, z: oz} = other} <- state.station_avatars,
               id != entity_id,
               Core.World.EarthArrival.surface?(berth_station_id(state, id), other) do
-            %{min_x: ox - 0.30, max_x: ox + 0.30, min_z: oz - 0.30, max_z: oz + 0.30}
+            %{min_x: ox - 0.30, max_x: ox + 0.30, min_z: oz - 0.30, max_z: oz + 0.30, y: Core.World.EarthArrival.elevation(other)}
           end
         callback.(%{
           user_id: ship.player_id, connected: true, ground_supported: true,
           region_id: Core.World.EarthArrival.region_id(), surface_revision: revision,
-          pilot: pose |> Map.take([:x, :z, :yaw, :pitch]) |> Map.put_new(:pitch, 0.0), occupied_bounds: occupied,
+          pilot: pose |> Map.take([:x, :z, :yaw, :pitch]) |> Map.put(:y, Core.World.EarthArrival.elevation(pose)) |> Map.put_new(:pitch, 0.0), occupied_bounds: occupied,
           placement_allowed: false
         })
       else

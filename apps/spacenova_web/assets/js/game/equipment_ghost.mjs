@@ -1,3 +1,4 @@
+import {PITCH,STOREYS,graniteCost,storey} from "./storeys.mjs"
 import * as THREE from "three"
 import {ConstructionStrip} from "./construction_strip.mjs"
 import {graniteModel,piecePose} from "./granite_pieces.mjs"
@@ -194,9 +195,13 @@ export class EquipmentGhost {
   syncStrip(state){
     if(!this.strip)return
     const designs=this.getBlueprints?.()
-    if(state.stripDesigns===designs&&Object.hasOwn(state,"stripDesigns"))return
+    const ctx=this.context()
+    const level=state.descriptor&&ctx?storey(claimRow(state.descriptor,ctx.world),ctx.pose):0
+    if(state.stripDesigns===designs&&state.stripLevel===level)return
+    state.stripLevel=level
     state.stripDesigns=designs
-    this.strip.show(designs?.some(b=>b.id===state.blueprintId)?designs:[state.blueprint],state.blueprintId)
+    const choices=designs?.some(b=>b.id===state.blueprintId)?designs:[state.blueprint]
+    this.strip.show(choices.map(b=>({...b,granite:graniteCost(b,level)})),state.blueprintId)
   }
   async startConstruction(blueprint,slot){
     this.cancel()
@@ -336,17 +341,28 @@ export class EquipmentGhost {
     if(state.demolition)return this.frameDemolition(state,ctx)
     const free=equipmentProposal(ctx.pose,state.rotation)
     const row=state.construction?claimRow(state.descriptor,ctx.world):null
-    const roofY=row?.foundation&&state.descriptor.blueprint.socket==="roof"?row.foundation.top_y+2.4:null
-    const proposed=state.construction?gridAim(ctx.pose,ctx.world,free,roofY):free
+    const level=storey(row,ctx.pose)
+    const floorY=level?row.foundation.top_y+level*PITCH:undefined
+    const roofY=row?.foundation&&state.descriptor.blueprint.socket==="roof"?(floorY??row.foundation.top_y)+2.4:null
+    if(row&&this.title&&state.displayLevel!==level){
+      const side=2*gridRadius(row)+1
+      this.title.textContent=state.blueprint.name+" · "+side+" × "+side+" grid · "+(2*side)+" × "+(2*side)+" m · Storey "+(level+1)+"/"+STOREYS
+      state.displayLevel=level
+    }
+    const proposed=state.construction?gridAim(ctx.pose,ctx.world,free,roofY,floorY):free
     const proposal=state.construction?snapClaimFoundation(state.descriptor,proposed,ctx.world):proposed
+    if(level)proposal.level=level
     const cell=state.construction?gridCell(proposal,row):null
     if(state.blueprintId==="granite_foundation")proposal.lift=row?.foundation?0:(state.lift||0)
-    if(state.grid)updateConstructionGrid(state.grid,row,ctx.world)
+    if(state.grid)updateConstructionGrid(state.grid,row,ctx.world,level)
     state.foundationTarget=state.construction?claimFoundationTarget(state.descriptor,proposal,ctx.world):null
     const piece=state.construction&&state.blueprintId!=="granite_foundation"
     let blocked=""
     let pose=piece?piecePose(state.descriptor.blueprint,row,proposal,ctx.pose,ctx.world):
       equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[],message=>{blocked=message})
+    if(level&&state.blueprintId==="granite_foundation"){
+      pose=null;state.foundationTarget=null
+    }
     if(piece)state.foundationTarget=pose?{id:row.id,cell:pose.cell}:null
     const key=JSON.stringify(proposal)
     if(state.key!==key){state.key=key;state.checked=null;state.approved=false;state.rejected=false;state.requestKey=null}
@@ -356,7 +372,7 @@ export class EquipmentGhost {
     const floor=Number.isFinite(ground)?ground:ctx.pose.y
     const base=state.blueprintId==="granite_foundation"?(row?.foundation?.top_y??(floor+.15+proposal.lift*.1))-2:floor
     state.group.scale.y=pose?.scale??blocks
-    state.group.position.set(pose?.x??proposal.x,pose?.y??roofY??base,pose?.z??proposal.z)
+    state.group.position.set(pose?.x??proposal.x,pose?.y??roofY??floorY??base,pose?.z??proposal.z)
     state.group.rotation.y=proposal.yaw
     if(state.claim){
       state.claimArea.root.rotation.y=-proposal.yaw
@@ -367,7 +383,7 @@ export class EquipmentGhost {
     }
     if(!pose){state.checked=null;state.approved=false;state.rejected=false}
     state.pose=pose
-    const required=state.construction?blocks*state.descriptor.blueprint.granite:0
+    const required=state.construction?blocks*graniteCost(state.descriptor.blueprint,level):0
     const enough=!state.construction||state.descriptor.granite_held>=required
     if(this.confirm){
       this.confirm.hidden=!state.claim&&!state.foundationTarget
@@ -389,7 +405,11 @@ export class EquipmentGhost {
       const gridLabel=state.blueprintId==="granite_foundation"&&row?
         (cell?"Cell "+(cell.i+centre)+", "+(cell.j+centre)+" · ":""):""
       let reason=state.blueprintId==="granite_foundation"&&row?cellStatus(row,cell):""
+      if(level&&state.blueprintId==="granite_foundation")reason="Use reinforced decks for upper floors"
       if(piece&&!pose)reason=!row?.foundation?"Build your centre foundation first":
+        level===STOREYS-1&&["deck","flight"].includes(state.blueprint.shape)?"Eight-storey limit reached · finish with a roof":
+        state.blueprint.shape==="flight"?"Leave a stairwell open · point the high end at a reinforced deck · keep a floor behind":
+        state.blueprint.shape==="deck"?"Aim above a wall or post · leave the stairwell open":
         state.descriptor.blueprint.socket==="access"?"Aim at an empty cell · rotate the high end toward a raised foundation":
         state.descriptor.blueprint.socket==="roof"?"Aim above a wall or post, or between two supports":
         "Aim at a free position on a built cell · rotate or step back"
@@ -436,12 +456,12 @@ export class EquipmentGhost {
     const key=s.key,claim=s.foundationTarget.id,cell=s.foundationTarget.cell
     s.requestKey??=crypto.randomUUID()
     s.busy=true;this.confirm.disabled=true;this.survey.disabled=true
-    const socket=s.pose.socket
+    const socket=s.pose.socket,level=s.proposal.level??0
     this.message("Building "+s.descriptor.blueprint.name+"…")
     try{
       const row=await request(ctx.channel,"construction_place",{blueprint_id:s.blueprintId,slot:s.slot,
         claim_id:claim,request_key:s.requestKey,...s.proposal})
-      const installed=socket?row.pieces?.filter(p=>p.socket===socket&&p.blueprint.id===s.blueprintId):claimSurfaces(row)
+      const installed=socket?row.pieces?.filter(p=>p.socket===socket&&(p.level??0)===level&&p.blueprint.id===s.blueprintId):claimSurfaces(row)
       if(row.id!==claim||!row.owned||!installed?.some(t=>t.i===cell.i&&t.j===cell.j))
         throw Error("Invalid construction receipt")
       const stillActive=this.active===s
@@ -474,7 +494,7 @@ export class EquipmentGhost {
         s.descriptor.granite_held=r.granite_held
         if(r.status==="claim_foundation"&&(r.granite_cost!==s.pose.foundation.blocks*r.blueprint.granite||
           Math.abs(r.pose.foundation.top_y-s.pose.foundation.top_y)>.005))throw Error("Foundation survey changed")
-        if(expected==="claim_piece"&&(r.pose?.socket!==s.pose.socket||r.granite_cost!==r.blueprint.granite||
+        if(expected==="claim_piece"&&(r.pose?.socket!==s.pose.socket||(r.pose.level??0)!==(s.proposal.level??0)||r.granite_cost!==graniteCost(r.blueprint,s.proposal.level??0)||
           Math.abs(r.pose.y-s.pose.y)>.005))throw Error("Piece survey changed")
         s.approved=r.can_confirm===true&&r.status===expected&&r.claim_id===s.foundationTarget?.id
         s.checked=s.approved?"Server survey passed · LMB / RT to build":

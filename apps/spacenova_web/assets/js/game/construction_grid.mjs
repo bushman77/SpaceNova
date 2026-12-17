@@ -1,3 +1,4 @@
+import {PITCH} from "./storeys.mjs"
 import * as THREE from "three"
 
 import {CLAIM_HALF,gridRadius,claimHalf} from "./territorial_claim.mjs"
@@ -49,7 +50,7 @@ export function snapGrid(manifest,proposal,world){
 }
 // Centre-screen placement ray. Looking down selects closer ground; the
 // horizontal fallback retains the existing 2.5 m reach when looking ahead.
-export function gridAim(pose,world,fallback,roofY){
+export function gridAim(pose,world,fallback,roofY,floorY){
   // Intersect the ceiling plane when looking up. Looking down still
   // targets the foundation, which is useful from outside the shelter.
   if(Number.isFinite(roofY)&&pose.pitch>.05){
@@ -60,7 +61,7 @@ export function gridAim(pose,world,fallback,roofY){
   if(!Number.isFinite(pose.pitch)||pose.pitch>=-.05)return fallback
   const dy=Math.tan(pose.pitch),sin=Math.sin(pose.yaw),cos=Math.cos(pose.yaw)
   for(let d=.1;d<=4.00001;d+=.1){
-    const x=pose.x+d*sin,z=pose.z-d*cos,y=world.ground(x,z)
+    const x=pose.x+d*sin,z=pose.z-d*cos,y=floorY??world.ground(x,z)
     if(Number.isFinite(y)&&pose.y+1.7+d*dy<=y)return {...fallback,x,z}
   }
   return fallback
@@ -77,17 +78,17 @@ export function createConstructionGrid(){
   root.frustumCulled=false;root.renderOrder=4;root.visible=false
   return {root,world:null,key:null}
 }
-export function updateConstructionGrid(grid,row,world){
+export function updateConstructionGrid(grid,row,world,level=0){
   grid.root.visible=!!row
   if(!row)return
   const half=claimHalf(row)
-  const key=[row.id,row.x,row.z,half].join(":")
+  const key=[row.id,row.x,row.z,half,level].join(":")
   if(grid.key===key&&grid.world===world)return
   grid.world=world;grid.key=key
   const attr=grid.root.geometry.attributes.position
   let n=0
   function point(x,z){
-    const y=world.ground(x,z)
+    const y=level?row.foundation.top_y+level*PITCH:world.ground(x,z)
     return Number.isFinite(y)?[x,y+.065,z]:null
   }
   for(let i=0;i<=half;i++)for(let j=0;j<4*half;j++){

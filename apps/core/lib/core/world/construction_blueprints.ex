@@ -1,5 +1,5 @@
 defmodule Core.World.ConstructionBlueprints do
-  @moduledoc "Researchable granite pieces for the single-storey claim grid."
+  @moduledoc "Researchable granite pieces for the eight-storey claim grid."
   @technology "construction.basic_masonry"
   @blueprints [
     %{id: "granite_foundation", name: "Granite foundation", size_m: [2.0, 2.0, 2.0],
@@ -38,6 +38,10 @@ defmodule Core.World.ConstructionBlueprints do
       shape: "corner_roof", group: "Roofs", socket: "roof", granite: 3},
     %{id: "granite_pyramid_roof", name: "Granite pyramid roof", size_m: [2.0, 0.9, 2.0],
       shape: "pyramid_roof", group: "Roofs", socket: "roof", granite: 4},
+    %{id: "granite_deck", name: "Reinforced deck", size_m: [2.0, 0.16, 2.0],
+      shape: "deck", group: "Floors", socket: "roof", granite: 8},
+    %{id: "granite_flight", name: "Storey stairs", size_m: [2.0, 2.56, 2.0],
+      shape: "flight", group: "Access", socket: "flight", granite: 10},
     %{id: "granite_stairs", name: "Granite stairs", size_m: [2.0, 2.0, 2.0],
       shape: "stairs", group: "Access", socket: "access", granite: 4},
     %{id: "granite_ramp", name: "Granite ramp", size_m: [2.0, 2.0, 2.0],

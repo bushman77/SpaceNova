@@ -1,3 +1,4 @@
+import {CLAIM_HEIGHT} from "./storeys.mjs"
 import * as THREE from "three"
 import {readEquipmentDigest,disposeEquipmentModel} from "./equipment_ghost.mjs"
 import {validateEquipmentSnapshot,withEquipmentCollision} from "./equipment_snapshot_collision.mjs"
@@ -108,7 +109,7 @@ export class SurfaceEquipmentInstances {
             const {model}=graniteModel(p.blueprint,false,p.open,stone??=graniteMaterial())
             model.position.set(p.x,p.y,p.z);model.rotation.y=p.yaw
             model.scale.y=p.height/p.blueprint.size_m[1]
-            group.add(model);models.set([row.id,p.i,p.j,p.socket].join(":"),model)
+            group.add(model);models.set([row.id,p.i,p.j,p.socket,p.level??0].join(":"),model)
           }
           for(const f of claimSurfaces(row)){
             for(let layer=0;layer<f.thickness_m/2;layer++){
@@ -121,7 +122,7 @@ export class SurfaceEquipmentInstances {
         }
         if(row.kind==="territorial_claim"&&row.owned){
           const volume=claimHologram(row);volume.material.opacity=.28
-          volume.position.set(row.x,row.y+1.5,row.z)
+          volume.position.set(row.x,consoleY+CLAIM_HEIGHT/2,row.z)
           boundaries.add(volume);models.set("boundary:"+row.id,volume)
         }
       }

@@ -165,6 +165,8 @@ defmodule SpaceNova.World.SurfaceEquipment do
       cond do
         is_nil(proposal) -> {:ok, descriptor}
         is_nil(claim) -> {:error, :territorial_claim_required}
+        not on_level?(claim, Map.get(proposal, :level, 0), facts) -> {:error, :wrong_storey}
+        blueprint.socket == "foundation" and Map.get(proposal, :level, 0) != 0 -> {:error, :wrong_storey}
         blueprint.id == "granite_foundation" ->
           with {:ok, cell} <- ClaimFoundation.cell(proposal, claim),
                :ok <- ClaimFoundation.buildable(claim, cell),
@@ -176,10 +178,11 @@ defmodule SpaceNova.World.SurfaceEquipment do
         is_number(claim.foundation_top_y) ->
           with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :clearing),
                {:ok, piece, record} <- Core.World.ClaimPiece.project(claim, blueprint, proposal, terrain),
-               :ok <- demolition_reach(piece.bounds, facts, piece.socket),
+               :ok <- demolition_reach(piece.bounds, facts, piece.socket, piece.y, piece.y + piece.height),
                true <- terrain.clear.(piece.bounds, {piece.y, piece.y + piece.height}) do
-            {:ok, Map.merge(descriptor, %{pose: piece, record: record, granite_cost: blueprint.granite,
-              can_confirm: held >= blueprint.granite, status: "claim_piece", claim_id: claim.id})}
+            cost = Core.World.ClaimPiece.cost(blueprint, piece.level)
+            {:ok, Map.merge(descriptor, %{pose: piece, record: record, granite_cost: cost,
+              can_confirm: held >= cost, status: "claim_piece", claim_id: claim.id})}
           else
             {:error, :demolition_occupied} -> {:error, :placement_blocked}
             {:error, :demolition_out_of_reach} -> {:error, :placement_out_of_reach}
@@ -216,12 +219,15 @@ defmodule SpaceNova.World.SurfaceEquipment do
          {:ok, claim} <- TerritorialClaim.owned(user_id, facts.region_id, facts.surface_revision),
          true <- claim.id == claim_id,
          {:ok, row} <- TerritorialClaim.descriptor(claim, facts.surface_revision),
-         {:ok, target} <- demolition_target(claim, row, kind, cell),
-         :ok <- demolition_reach(target.bounds, facts, kind) do
+         level = Map.get(facts, :level, 0),
+         true <- on_level?(claim, level, facts),
+         true <- level == 0 or kind not in ["claim", "foundation"],
+         {:ok, target} <- demolition_target(claim, row, kind, cell, level),
+         :ok <- demolition_reach(target.bounds, facts, kind, target[:bottom], target[:top]) do
       # The token becomes stale after any mutation of this claim, even when
       # a later foundation occupies the same coordinates.
       token = :crypto.hash(:sha256, :erlang.term_to_binary(
-        {claim.id, claim.updated_at, claim.foundation_request_key, claim.foundation_tiles, claim.pieces, kind, cell}, [:deterministic]))
+        {claim.id, claim.updated_at, claim.foundation_request_key, claim.foundation_tiles, claim.pieces, kind, cell, level}, [:deterministic]))
         |> Base.encode16(case: :lower)
       {:ok, Map.merge(target, %{claim_id: claim.id, kind: kind, token: token})}
     else
@@ -230,7 +236,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
-  defp demolition_target(claim, row, "claim", {0, 0}) do
+  defp demolition_target(claim, row, "claim", {0, 0}, 0) do
     if ClaimFoundation.built_cells(claim) == [] do
       {:ok, %{bounds: row.bounds, item_id: "territorial_claim", quantity: 1}}
     else
@@ -238,7 +244,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
-  defp demolition_target(claim, _row, "foundation", cell) do
+  defp demolition_target(claim, _row, "foundation", cell, 0) do
     remaining = if cell == {0, 0}, do: %{claim | foundation_top_y: nil, foundation_request_key: nil},
       else: %{claim | foundation_tiles: Map.delete(claim.foundation_tiles, ClaimFoundation.key(cell))}
     with :ok <- ClaimFoundation.removable(claim, cell),
@@ -249,22 +255,35 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
-  defp demolition_target(claim, row, socket, {i, j} = cell) do
-    key = Core.World.ClaimPiece.key(cell, socket)
+  defp demolition_target(claim, row, socket, {i, j} = cell, level) do
+    key = Core.World.ClaimPiece.key(cell, socket, level)
     with true <- socket in Core.World.ClaimPiece.sockets(),
-         %{} = piece <- Enum.find(row.pieces, &(&1.socket == socket and &1.i == i and &1.j == j)),
+         %{} = piece <- Enum.find(row.pieces, &(&1.level == level and &1.socket == socket and &1.i == i and &1.j == j)),
          {:ok, _} <- Core.World.ClaimPiece.restore(%{claim | pieces: Map.delete(claim.pieces, key)}) do
-      {:ok, %{bounds: piece.bounds, item_id: "granite", quantity: piece.blueprint.granite}}
+      {:ok, %{bounds: piece.bounds, item_id: "granite", bottom: piece.y, top: piece.y + piece.height, quantity: Core.World.ClaimPiece.cost(piece.blueprint, level)}}
     else
       {:error, _} = error -> error
       _ -> {:error, :invalid_demolition_target}
     end
   end
 
-  defp demolition_reach(bounds, facts, kind) do
+  # The map process supplies feet height from the accepted path. The request
+  # identifies a storey but cannot move the builder to it.
+  @levels 0..(Core.World.Territory.storeys() - 1)
+  defp on_level?(%{foundation_top_y: top}, level, %{pilot: pilot}) when level in @levels do
+    y = Map.get(pilot, :y)
+    cond do
+      not is_number(top) or not is_number(y) -> level == 0
+      level == 0 -> y < top + Core.World.ClaimPiece.pitch()/2
+      true -> round((y - top) / Core.World.ClaimPiece.pitch()) == level
+    end
+  end
+  defp on_level?(_, _, _), do: false
+
+  defp demolition_reach(bounds, facts, kind, bottom, top) do
     cond do
       not in_reach?(bounds, facts.pilot, 4.0) -> {:error, :demolition_out_of_reach}
-      kind != "roof" and occupied?(bounds, facts) -> {:error, :demolition_occupied}
+      occupied?(bounds, facts, bottom, top, kind) -> {:error, :demolition_occupied}
       true -> :ok
     end
   end
@@ -275,24 +294,29 @@ defmodule SpaceNova.World.SurfaceEquipment do
     (pilot.x - cx) ** 2 + (pilot.z - cz) ** 2 <= distance * distance
   end
 
-  defp occupied?(bounds, %{pilot: %{x: x, z: z}} = facts) do
-    own = %{min_x: x - 0.30, max_x: x + 0.30, min_z: z - 0.30, max_z: z + 0.30}
+  defp occupied?(bounds, %{pilot: %{x: x, z: z}} = facts, bottom, top, kind) do
+    own = %{y: Map.get(facts.pilot, :y), min_x: x - 0.30, max_x: x + 0.30, min_z: z - 0.30, max_z: z + 0.30}
 
     Enum.any?([own | Map.get(facts, :occupied_bounds, [])], fn b ->
-      b.min_x <= bounds.max_x and b.max_x >= bounds.min_x and
+      y = Map.get(b, :y)
+      intersects = if is_number(y) and is_number(bottom) and is_number(top),
+        do: y + 1.8 > bottom and y <= top + 0.001, else: kind != "roof"
+      intersects and b.min_x <= bounds.max_x and b.max_x >= bounds.min_x and
         b.min_z <= bounds.max_z and b.max_z >= bounds.min_z
     end)
   end
 
   def door_pieces(claim, {i, j} = cell, socket, open, facts) when is_boolean(open) do
-    with {:ok, pieces} <- Core.World.ClaimPiece.restore(claim),
+    level = Map.get(facts, :level, 0)
+    with true <- on_level?(claim, level, facts),
+         {:ok, pieces} <- Core.World.ClaimPiece.restore(claim),
          %{blueprint: %{shape: "doorway"}} = door <-
-           Enum.find(pieces, &(&1.i == i and &1.j == j and &1.socket == socket)) do
+           Enum.find(pieces, &(&1.level == level and &1.i == i and &1.j == j and &1.socket == socket)) do
       cond do
         not in_reach?(door.bounds, facts.pilot, 2.5) -> {:error, :door_out_of_reach}
-        not open and occupied?(door.bounds, facts) -> {:error, :doorway_occupied}
+        not open and occupied?(door.bounds, facts, door.y, door.y + door.height, socket) -> {:error, :doorway_occupied}
         true ->
-          key = Core.World.ClaimPiece.key(cell, socket)
+          key = Core.World.ClaimPiece.key(cell, socket, level)
           {:ok, Map.update!(claim.pieces, key, &Map.put(&1, "open", open))}
       end
     else

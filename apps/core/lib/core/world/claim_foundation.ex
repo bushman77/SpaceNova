@@ -160,12 +160,26 @@ defmodule Core.World.ClaimFoundation do
   def valid_extensions?(row), do: Map.get(row, :foundation_tiles, []) == []
 
   def surfaces(row), do: List.wrap(Map.get(row, :foundation)) ++ Map.get(row, :foundation_tiles, [])
-  def support(rows, x, z) do
+  def support(rows, x, z, previous_y \\ nil) do
     Enum.find_value(rows, fn
       %{kind: "territorial_claim", x: cx, z: cz} = row when abs(x-cx) <= @max_half and abs(z-cz) <= @max_half ->
-        Core.World.ClaimPiece.approach(Map.get(row, :pieces, []), x, z) || Enum.find_value(surfaces(row), fn %{bounds: b, top_y: top} ->
+        pieces = Map.get(row, :pieces, [])
+        base = Core.World.ClaimPiece.approach(pieces, x, z) || Enum.find_value(surfaces(row), fn %{bounds: b, top_y: top} ->
           if x >= b.min_x and x <= b.max_x and z >= b.min_z and z <= b.max_z, do: top
         end)
+        if is_number(base) do
+          # A flight replaces only its own starting floor. Lower rooms
+          # remain walkable when the first flight starts upstairs.
+          {flights, decks} = Enum.reduce(pieces, {%{}, %{0 => base}}, fn
+            %{socket: "flight"} = p, {fs, ds} when abs(x-p.x) < 1 and abs(z-p.z) < 1 ->
+              t = (1 + (x-p.x)*p.dx + (z-p.z)*p.dz)/2
+              {Map.put(fs, p.level, p.y + p.height*t), ds}
+            %{blueprint: %{shape: "deck"}} = p, {fs, ds} when abs(x-p.x) <= 1 and abs(z-p.z) <= 1 ->
+              {fs, Map.put(ds, p.level + 1, p.y + p.height)}
+            _, acc -> acc
+          end)
+          decks |> Map.merge(flights) |> Map.values() |> Enum.min_by(&abs(&1 - (previous_y || base)))
+        end
       _ -> nil
     end)
   end

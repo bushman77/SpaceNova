@@ -1,3 +1,4 @@
+import {CLAIM_HEIGHT} from "./storeys.mjs"
 import * as THREE from "three"
 
 export const GRID_RADIUS=5, CONSOLE_RELIEF=1.25
@@ -85,11 +86,11 @@ export function claimConsole(){
 // the entire parcel visible, independent of console rotation.
 export function claimHologram(row){
   const size=2*claimHalf(row)
-  const geo=new THREE.BoxGeometry(size,3,size)
+  const geo=new THREE.BoxGeometry(size,CLAIM_HEIGHT,size)
   const outline=new THREE.LineSegments(new THREE.EdgesGeometry(geo),
     new THREE.LineBasicMaterial({color:0x41de99,transparent:true,opacity:.85,depthWrite:false}))
   geo.dispose()
-  outline.position.y=1.5
+  outline.position.y=CLAIM_HEIGHT/2
   return outline
 }
 

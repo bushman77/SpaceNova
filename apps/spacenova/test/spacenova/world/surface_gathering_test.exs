@@ -281,7 +281,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert Research.researched?(pilot.id, masonry)
     refute Research.researched?(other.id, masonry)
     assert SurfaceEquipment.construction_blueprints(other.id) == []
-    assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 20
+    assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 22
     assert {:ok, %{construction_blueprints: designs}} = SurfaceGathering.snapshot(near)
     assert designs == Core.World.ConstructionBlueprints.all()
     assert SpaceNova.Skills.practice_counts(pilot.id) == %{mechanical_engineering: 1, construction: 1}
@@ -414,6 +414,35 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
 
     assert {:error, :piece_support_required} =
       SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "foundation", {1, 0}, from)
+    # Exercise the real SQL receipt, door, height check and refund path on stacked cells.
+    assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, "granite", 23, "tower-materials")
+    above = Map.put(adjacent, :level, 1)
+    upper = %{inside | pilot: Map.put(inside.pilot, :y, top + 2.56)} |> Map.put(:level, 1)
+    build = fn id, key, target, state ->
+      Inventory.build_claim_piece(pilot.id, claim_id, "secondary", key, id, target, state)
+    end
+    assert {:ok, _} = build.("granite_deck", "ceiling", adjacent, from)
+    assert {:error, :wrong_storey} = build.("granite_doorway", "upstairs", above, from)
+    assert {:error, :request_key_conflict} = build.("granite_doorway", "frame", above, upper)
+    assert {:ok, _} = build.("granite_doorway", "upstairs", above, upper)
+    assert {:ok, %{open: false}} = operate.(false, upper)
+    assert {:ok, %{granite_cost: 10, can_confirm: true}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_deck", "secondary", upper, above)
+    for _ <- 1..2, do: assert {:ok, _} = build.("granite_deck", "upper-ceiling", above, upper)
+    assert {:ok, %{entries: spent}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(spent, &(&1.item_id == "granite")).quantity == 1
+    assert :ok = SpaceNova.World.EquipmentRestoration.restore()
+    assert CompiledSurface.valid?(92.0, 16.6)
+    refute CompiledSurface.valid?(CompiledSurface.current(), 92.0, 16.6, top + 2.56)
+    assert {:error, :piece_support_required} =
+      SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "roof", {1, 0}, from)
+    for {kind, amount, state} <- [{"roof", 10, upper}, {"edge0", 5, upper}, {"roof", 8, from}] do
+      assert {:ok, %{token: removal, quantity: ^amount}} =
+        SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", kind, {1, 0}, state)
+      assert {:ok, %{quantity: ^amount}} =
+        Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", kind, {1, 0}, removal, state)
+    end
+
     assert {:ok, %{token: frame_token, quantity: 5}} =
       SurfaceEquipment.demolition_preview(pilot.id, claim_id, "secondary", "edge0", {1, 0}, from)
     assert {:ok, %{quantity: 5}} =
@@ -451,7 +480,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:error, :foundation_not_built} =
       Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", "foundation", {2, 0}, token, far)
     assert {:ok, %{entries: refunded}} = Inventory.personal_snapshot(pilot.id)
-    assert Enum.find(refunded, &(&1.item_id == "granite")).quantity == 6
+    assert Enum.find(refunded, &(&1.item_id == "granite")).quantity == 6 + 23
     assert {:ok, raw} = CompiledSurface.ground(94.0, 17.5)
     assert {:ok, ^raw} = CompiledSurface.walking_ground(94.0, 17.5)
 
@@ -470,11 +499,76 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
       assert {:ok, _} = Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", kind, cell, current_token, location)
     end
     assert {:ok, %{entries: cleared}} = Inventory.personal_snapshot(pilot.id)
-    assert Enum.find(cleared, &(&1.item_id == "granite")).quantity == 18
+    assert Enum.find(cleared, &(&1.item_id == "granite")).quantity == 18 + 23
     assert Enum.find(cleared, &(&1.item_id == "territorial_claim")).quantity == 1
     assert :ok = SpaceNova.World.EquipmentRestoration.restore()
     assert {:ok, %{instances: []}} = SpaceNova.World.TerritorialClaim.snapshot(wild)
     assert {:ok, ^floor_y} = CompiledSurface.walking_ground(90.0, 18.4)
+  end
+
+  test "seven stacked flights support an eight-storey circuit and a saved top-floor pose" do
+    alias Core.World.{ClaimFoundation, ClaimPiece, ConstructionBlueprints, StationInterior, Territory}
+    cells = for i <- 1..2, j <- -1..1, do: {i, j}
+    tiles = Map.new(cells, &{ClaimFoundation.key(&1), "tile-" <> ClaimFoundation.key(&1)})
+    claim = %{x: 90.0, z: 0.0, foundation_top_y: 0.2, foundation_request_key: "centre",
+      foundation_tiles: tiles, pieces: %{}}
+
+    build = fn c, shape, i, j, q, level ->
+      {:ok, b} = ConstructionBlueprints.fetch("granite_" <> shape)
+      proposal = %{x: c.x + 2*i, z: c.z + 2*j, yaw: q * :math.pi()/2, level: level}
+      assert {:ok, piece, record} = ClaimPiece.project(c, b, proposal, %{})
+      key = ClaimPiece.key({i,j}, piece.socket, level)
+      %{c | pieces: Map.put(c.pieces, key, Map.put(record, "key", key))}
+    end
+
+    tower = Enum.reduce(0..6, claim, fn level, c ->
+      c = Enum.reduce(cells -- [{1,0}], c, fn {i,j}, acc ->
+        acc |> build.("wall", i, j, if(i == 1, do: 1, else: -1), level)
+            |> build.("deck", i, j, 0, level)
+      end)
+      build.(c, "flight", 1, 0, 0, level)
+    end)
+    tower = tower |> build.("doorway", 1, -1, 0, 7) |> build.("sloped_roof", 1, -1, 0, 7)
+    assert {:ok, pieces} = ClaimPiece.restore(tower)
+    assert_in_delta Enum.max(Enum.map(pieces, &(&1.y + &1.height))) - 0.2, 21.32, 1.0e-6
+    for key <- ["1:-1:roof", "1:0:flight:4", "1:-1:edge1"] do
+      assert {:error, _} = ClaimPiece.restore(%{tower | pieces: Map.delete(tower.pieces, key)})
+    end
+    for {shape, level} <- [{"wall", 8}, {"wall", -1}, {"deck", 7}, {"flight", 7}, {"wall", 1.0}] do
+      {:ok, blueprint} = ConstructionBlueprints.fetch("granite_" <> shape)
+      assert {:error, _} = ClaimPiece.project(tower, blueprint, %{x: 94, z: 0, yaw: 0, level: level}, %{})
+    end
+
+    {:ok, extensions} = ClaimFoundation.extensions(tower)
+    row = %{id: "tower", kind: "territorial_claim", x: 90.0, y: 0.05, z: 0.0,
+      territory: Territory.bounds(90.0, 0.0), bounds: %{min_x: 89.6, max_x: 90.4, min_z: -0.4, max_z: 0.4},
+      foundation: ClaimFoundation.descriptor(90.0, 0.0, 0.2), foundation_tiles: extensions, pieces: pieces}
+    assert :ok = CompiledSurface.restore_equipment(CompiledSurface.id(), [row])
+
+    # Climb, cross the landing and loop back along the open side.
+    circuit = (for k <- 1..32, do: [92.0, 2-k/8]) ++
+              (for k <- 1..16, do: [92+k/8, -2.0]) ++
+              (for k <- 1..32, do: [94.0, -2+k/8]) ++
+              (for k <- 1..16, do: [94-k/8, 2.0])
+    walk = fn start, path ->
+      Enum.reduce(Enum.chunk_every(path, 8), start, fn segment, pose ->
+        seq = Map.get(pose, :compiled_seq, 0) + 1
+        packet = %{"zone" => CompiledSurface.id(), "seq" => seq, "path" => segment,
+          "yaw" => 0.0, "pitch" => 0.0, "walk_y" => 999}
+        assert {:ok, next} = CompiledSurface.accept_path(pose, packet, seq*1000)
+        next
+      end)
+    end
+    start = %{x: 92.0, z: 2.0, yaw: 0.0, room_id: "earth_surface"}
+    top = walk.(start, List.duplicate(circuit, 7) |> Enum.concat())
+    assert_in_delta top.walk_y, 18.12, 1.0e-6
+    region = Core.World.EarthArrival.region_id()
+    saved = StationInterior.dump(top, region)
+    assert {:ok, restored} = StationInterior.from_saved(saved, region)
+    assert_in_delta Core.World.EarthArrival.elevation(restored), top.walk_y, 1.0e-6
+    reverse = Enum.reverse([[92.0, 2.0] | Enum.drop(circuit, -1)])
+    ground = walk.(restored, List.duplicate(reverse, 7) |> Enum.concat())
+    assert_in_delta ground.walk_y, 0.2, 1.0e-6
   end
 
   test "a grandfathered console near the setback keeps its original building limits" do

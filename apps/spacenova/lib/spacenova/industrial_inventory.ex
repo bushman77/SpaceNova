@@ -727,7 +727,7 @@ defmodule SpaceNova.IndustrialInventory do
       receipt = if base, do: ClaimFoundation.receipt(claim, cell)
       cond do
         previous != nil ->
-          unless previous["id"] == id and {previous["i"], previous["j"]} == cell and
+          unless Map.get(previous, "level", 0) == Map.get(proposal, :level, 0) and previous["id"] == id and {previous["i"], previous["j"]} == cell and
                    is_number(proposal[:yaw]) and abs(proposal.yaw) <= :math.pi() and
                    abs(:math.cos(proposal.yaw - previous["q"] * :math.pi()/2) - 1) < 1.0e-9,
             do: Repo.rollback(:request_key_conflict)
@@ -753,7 +753,7 @@ defmodule SpaceNova.IndustrialInventory do
               do: %{foundation_top_y: descriptor.pose.foundation.top_y, foundation_request_key: request_key},
               else: %{foundation_tiles: Map.put(claim.foundation_tiles, ClaimFoundation.key(cell), record)}
           else
-            k = Core.World.ClaimPiece.key(cell, descriptor.pose.socket)
+            k = Core.World.ClaimPiece.key(cell, descriptor.pose.socket, descriptor.pose.level)
             %{pieces: Map.put(claim.pieces, k, Map.put(descriptor.record, "key", request_key))}
           end
           updated = claim |> Ecto.Changeset.change(attrs) |> Repo.update!()
@@ -822,7 +822,7 @@ defmodule SpaceNova.IndustrialInventory do
       # not silently spend the recovered materials to recreate this slab.
       if kind != "claim" do
         receipt = if kind == "foundation", do: ClaimFoundation.receipt(claim, cell),
-          else: Map.fetch!(claim.pieces, Core.World.ClaimPiece.key(cell, kind))["key"]
+          else: Map.fetch!(claim.pieces, Core.World.ClaimPiece.key(cell, kind, Map.get(facts, :level, 0)))["key"]
         source = retired_foundation_key(claim.id, receipt)
         credited = Enum.find(recovered.entries, &(&1.id == entry.id)) ||
           Enum.find(recovered.entries, &(&1.item_id == entry.item_id and &1.condition == entry.condition and is_nil(&1.slot)))
@@ -838,7 +838,7 @@ defmodule SpaceNova.IndustrialInventory do
           claim |> Ecto.Changeset.change(%{foundation_tiles: Map.delete(claim.foundation_tiles, ClaimFoundation.key(cell))})
           |> Repo.update!()
         _ ->
-          pieces = Map.delete(claim.pieces, Core.World.ClaimPiece.key(cell, kind))
+          pieces = Map.delete(claim.pieces, Core.World.ClaimPiece.key(cell, kind, Map.get(facts, :level, 0)))
           claim |> Ecto.Changeset.change(%{pieces: pieces}) |> Repo.update!()
       end
 

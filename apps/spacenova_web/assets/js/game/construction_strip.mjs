@@ -87,6 +87,14 @@ export function piecePaths(shape){
       face("side",shape==="ramp"?"M29 36L43 15V29L29 40Z":"M29 36L43 15V19L29 40Z")
       if(shape==="sloped_roof")face("line","M13 32L27 11M21 34L35 13")
       break
+    case "deck":
+      for(const x of [5,19,33])slab(x,26,5,11,3)
+      slab(4,20,35,6,5)
+      break
+    case "flight":
+      for(let i=0;i<6;i++)slab(4+i*4,39-i*6,16,3,3)
+      face("line","M5 31L26 3M5 31V39M26 3V11")
+      break
     case "stairs":
       for(let i=4;i>=0;i--)slab(4+i*4,36-i*6,20,5+i*3,4)
       break

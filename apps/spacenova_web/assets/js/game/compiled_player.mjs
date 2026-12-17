@@ -7,13 +7,13 @@ export class CompiledPlayer {
     this.resourceColliders=[]
     // Keep world identity stable as resource snapshots change. Movement and
     // pending-path compression both check the current spawned deposits.
-    this.motionWorld={ground:world.ground,step:(x,z,nx,nz)=>
-      clearResourceStep(this.resourceColliders,x,z,nx,nz)?world.step(x,z,nx,nz):null}
+    this.motionWorld={ground:world.ground,step:(x,z,nx,nz,y)=>
+      clearResourceStep(this.resourceColliders,x,z,nx,nz)?world.step(x,z,nx,nz,y):null}
     this.seq=Number.isSafeInteger(pose.compiled_seq)?pose.compiled_seq:0
     this.reset(pose)
   }
   reset(p){
-    const y=this.world.ground(p.x,p.z)
+    const y=this.world.ground(p.x,p.z,p.elevation_m??p.walk_y??p.y)
     if(y===null)throw Error("compiled spawn has no local support")
     this.pose={x:p.x,z:p.z,y,yaw:p.yaw,pitch:p.pitch??0}
     this.visualY=y;this.pending=[];this.flight=null;this.retry=null;this.dirty=false
@@ -32,7 +32,7 @@ export class CompiledPlayer {
       // Merge only forward collinear segments with a locally verified sweep.
       // Keep turns and wall slides as separate validation samples.
       if(ux*vx+uz*vz>0&&Math.abs(ux*vz-uz*vx)<1e-9&&
-        Math.hypot(x-ax,z-az)<=.18&&this.motionWorld.step(ax,az,x,z)!==null){
+        Math.hypot(x-ax,z-az)<=.18&&this.motionWorld.step(ax,az,x,z,this.pose.y)!==null){
         this.pending[n-1]=[x,z];return
       }
     }

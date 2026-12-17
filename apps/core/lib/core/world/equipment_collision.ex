@@ -1,8 +1,6 @@
 defmodule Core.World.EquipmentCollision do
   @moduledoc """
-  Immutable conservative horizontal collider snapshot for the commissioned
-  single-level surface. The attached claim foundation is walking support,
-  not a horizontal obstacle. No general stacking or exact mesh collision.
+  Swept horizontal body checks with height intervals for stacked claim pieces.
   The database adapter owns durable instances; Core owns movement geometry.
   """
 
@@ -19,7 +17,7 @@ defmodule Core.World.EquipmentCollision do
         if valid_instance_bounds?(row) and not Map.has_key?(acc, id) and
              not overlaps?(bounds, @protected) and
              Enum.all?(acc, fn {_, other} -> not overlaps?(bounds, other) end) do
-          {:cont, {:ok, Map.put(acc, id, bounds)}}
+          {:cont, {:ok, Map.put(acc, id, instance_box(row, bounds))}}
         else
           {:halt, {:error, :invalid_equipment_collision_snapshot}}
         end
@@ -29,7 +27,8 @@ defmodule Core.World.EquipmentCollision do
     end)
 
     with {:ok, index} <- result do
-      solids = for row <- rows, piece <- Map.get(row, :pieces, []), box <- piece.solid, do: box
+      solids = for row <- rows, piece <- Map.get(row, :pieces, []), box <- piece.solid,
+        do: Map.merge(box, %{bottom: piece.y, top: piece.y + piece.height})
       {:ok, Enum.reduce(Enum.with_index(solids), index, fn {box, i}, acc ->
         Map.put(acc, {:structure, i}, box)
       end)}
@@ -37,6 +36,10 @@ defmodule Core.World.EquipmentCollision do
   end
 
   def build(_), do: {:error, :invalid_equipment_collision_snapshot}
+
+  defp instance_box(%{kind: "territorial_claim", foundation: %{top_y: y}}, box),
+    do: Map.merge(box, %{bottom: y, top: y + 1.2})
+  defp instance_box(_, box), do: box
 
   defp valid_instance_bounds?(%{kind: "territorial_claim", bounds: b, x: x, z: z, territory: t} = row) do
     foundation = Map.get(row, :foundation)
@@ -63,7 +66,7 @@ defmodule Core.World.EquipmentCollision do
   end
 
   @doc "Conservative swept AABB, expanded by the same radius as static collision."
-  def clear?(index, x, z, nx, nz) do
+  def clear?(index, x, z, nx, nz, low \\ nil, high \\ nil) do
     swept = %{
       min_x: min(x, nx) - @radius,
       max_x: max(x, nx) + @radius,
@@ -71,6 +74,10 @@ defmodule Core.World.EquipmentCollision do
       max_z: max(z, nz) + @radius
     }
 
-    Enum.all?(index, fn {_, bounds} -> not overlaps?(swept, bounds) end)
+    Enum.all?(index, fn {_, bounds} ->
+      not overlaps?(swept, bounds) or
+        (is_number(low) and is_number(high) and Map.has_key?(bounds, :bottom) and
+          (bounds.top <= low + 0.000001 or bounds.bottom >= high))
+    end)
   end
 end

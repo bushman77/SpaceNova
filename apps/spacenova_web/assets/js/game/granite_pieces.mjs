@@ -1,3 +1,4 @@
+import {PITCH,STOREYS} from "./storeys.mjs"
 import * as THREE from "three"
 import {graniteMaterial,mapGranite} from "./granite_material.mjs"
 import {claimSurfaces,gridCell} from "./construction_grid.mjs"
@@ -22,14 +23,28 @@ export function piecePose(b,row,proposal,pilot,world){
   if(!row?.foundation||!cell)return null
   const {i,j}=cell, q=(Math.round(proposal.yaw/(Math.PI/2))+4)%4
   const [dx,dz]=directions[q], [w,h,d]=b.size_m
-  const has=(u,v)=>claimSurfaces(row).some(t=>t.i===u&&t.j===v)
-  const pieces=row.pieces||[],here=pieces.filter(p=>p.i===i&&p.j===j)
+  const level=proposal.level??0
+  if(!Number.isInteger(level)||level<0||level>=STOREYS||
+    (level===STOREYS-1&&["flight","deck"].includes(b.shape)))return null
+  const all=row.pieces||[],pieces=all.filter(p=>(p.level??0)===level)
+  const below=all.filter(p=>(p.level??0)===level-1)
+  const floor=level?below.filter(p=>p.blueprint.shape==="deck"):claimSurfaces(row)
+  const has=(u,v)=>floor.some(t=>t.i===u&&t.j===v)
+  const here=pieces.filter(p=>p.i===i&&p.j===j)
   const slot=b.socket, socket=slot==="edge"?"edge"+q:slot
   if(here.some(p=>p.socket===socket))return null
-  const top=row.foundation.top_y
+  const top=row.foundation.top_y+level*PITCH
   let rise=0
-  if(slot==="access"){
-    if(has(i,j)||!has(i+dx,j+dz))return null
+  if(slot==="flight"){
+    const stacked=below.some(p=>p.i===i&&p.j===j&&p.socket==="flight"&&p.dx===dx&&p.dz===dz)
+    const reverse="edge"+((q+2)%4),forward="edge"+q
+    if((!level&&!i&&!j)||(!has(i,j)&&!stacked)||!has(i-dx,j-dz)||
+       !pieces.some(p=>p.i===i+dx&&p.j===j+dz&&p.blueprint.shape==="deck")||
+       here.some(p=>["roof","post",forward,reverse].includes(p.socket))||
+       pieces.some(p=>p.i===i-dx&&p.j===j-dz&&[forward,"flight"].includes(p.socket))||
+       all.some(p=>p.level===level+1&&p.i===i+dx&&p.j===j+dz&&p.socket===reverse))return null
+  }else if(slot==="access"){
+    if(level||has(i,j)||!has(i+dx,j+dz))return null
     const ground=world.terrainGround||world.ground
     const low=ground(cell.x-dx,cell.z-dz)
     rise=top-low
@@ -39,7 +54,12 @@ export function piecePose(b,row,proposal,pilot,world){
       if(!Number.isFinite(y)||y>low+rise*(1+(a*dx+c*dz)/4)/2+.04)return null
     }
   }else if(!has(i,j))return null
-  if(slot==="post"&&i===0&&j===0)return null
+  if(slot==="post"&&!level&&i===0&&j===0)return null
+  if(["roof","post"].includes(slot)&&here.some(p=>p.socket==="flight"))return null
+  if(slot==="edge"&&(pieces.some(p=>p.socket==="flight"&&(
+    (p.i===i&&p.j===j&&(dx*p.dx+dz*p.dz)!==0)||
+    (p.i===i+dx&&p.j===j+dz&&dx===p.dx&&dz===p.dz)))||
+    below.some(p=>p.socket==="flight"&&p.i===i+dx&&p.j===j+dz&&dx===-p.dx&&dz===-p.dz)))return null
   if(slot==="roof"&&!roofSupported(i,j,pieces,has))return null
   if(slot==="edge"&&pieces.some(p=>p.i===i+dx&&p.j===j+dz&&p.socket==="edge"+((q+2)%4)))return null
   const offset=slot==="edge"?1-d/2:0
@@ -48,7 +68,7 @@ export function piecePose(b,row,proposal,pilot,world){
   if(Math.hypot(x-pilot.x,z-pilot.z)>4||
     (slot!=="roof"&&Math.abs(x-pilot.x)<=hx+.3&&Math.abs(z-pilot.z)<=hz+.3)||
     !world.clearBox(x-hx,x+hx,z-hz,z+hz,y+Math.min(.22,rise||h),y+(rise||h),true))return null
-  return {x,y,z,yaw:proposal.yaw,cell,socket,scale:rise?rise/h:1}
+  return {x,y,z,yaw:proposal.yaw,level,cell,socket,scale:rise?rise/h:1}
 }
 
 // Retracting leaves sit inside the stone frame. The status strips
@@ -150,6 +170,20 @@ export function graniteModel(blueprint,preview=true,open=true,stone){
     case "sloped_roof":prism([h,h,.12,.12]);break
     case "corner_roof":prism([h,.12,.12,.12]);break
     case "ramp":prism([h,h,0,0]);break
+    case "deck":
+      block(w,h*.6,d,0,h*.7,0)
+      for(const x of [-.86,0,.86])block(.22,h*.4,d,x,h*.2,0)
+      break
+    case "flight":{
+      // Open risers leave headroom below each successive flight.
+      const steps=12,run=d/steps,rise=h/steps
+      for(let n=0;n<steps;n++)block(w,rise,run,0,h-(n+.5)*rise,(n+.5)*run-d/2)
+      for(const x of [-.88,.88]){
+        const beam=new THREE.BoxGeometry(.12,.09,Math.hypot(d-2*run,h-2*rise))
+        add(beam.rotateX(Math.atan2(h,d)),x,h/2-.12,0)
+      }
+      break
+    }
     case "stairs":
       for(let k=0;k<8;k++)block(w,h*(8-k)/8,d/8,0,h*(8-k)/16,d*((k+.5)/8-.5))
       break
