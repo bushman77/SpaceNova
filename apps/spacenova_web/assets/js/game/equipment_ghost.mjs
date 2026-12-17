@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import {equipmentPreviewPose} from "./equipment_placement_preview.mjs"
-import {claimConsole,claimHologram} from "./territorial_claim.mjs"
+import {claimConsole,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
 
 export function equipmentProposal(pose, rotation=0) {
   return {
@@ -97,7 +97,7 @@ export class EquipmentGhost {
     this.confirm?.addEventListener("click",()=>this.placeClaim())
     root.querySelector("#equipment-preview-cancel")?.addEventListener("click",()=>{this.cancel();this.focus?.()})
     window.addEventListener("wheel",e=>{
-      if(this.active?.construction&&this.active.model&&e.deltaY!==0){
+      if((this.active?.construction||this.active?.projectorClaim)&&this.active.model&&e.deltaY!==0){
         e.preventDefault();e.stopImmediatePropagation()
         this.active.rotation+=Math.sign(e.deltaY)*Math.PI/12;this.active.checked=null;this.frame()
       }
@@ -115,12 +115,12 @@ export class EquipmentGhost {
     if(this.panel)this.panel.hidden=true
     if(this.confirm)this.confirm.hidden=true
   }
-  async start(item){
+  async start(item,{projector=false,slot=null}={}){
     this.cancel()
     const ctx=this.context()
     if(!ctx||!this.panel)return
     const token=this.generation
-    const state={ctx,rotation:0,entry:item.id,checked:null}
+    const state={ctx,rotation:0,entry:item.id,checked:null,projectorClaim:projector,slot}
     this.active=state;this.panel.hidden=false
     if(this.title)this.title.textContent="Equipment placement preview"
     this.rotate.disabled=this.survey.disabled=true
@@ -133,9 +133,9 @@ export class EquipmentGhost {
         if(token!==this.generation||!same(ctx,this.context()))return
         model=claimConsole()
         model.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}})
-        const group=new THREE.Group(),outline=claimHologram()
-        group.add(model,outline);ctx.interior.node.add(group)
-        Object.assign(state,{descriptor,group,model,outline,claim:true})
+        const group=new THREE.Group(),claimArea=createClaimAreaProjection()
+        group.add(model,claimArea.root);ctx.interior.node.add(group)
+        Object.assign(state,{descriptor,group,model,claimArea,claim:true})
         if(this.title)this.title.textContent="Territorial Claim · 10 × 10 m"
         this.rotate.disabled=false;this.frame();return
       }
@@ -200,23 +200,35 @@ export class EquipmentGhost {
     if(!same(state.ctx,ctx)){this.cancel();return}
     if(!state.group)return
     const proposal=equipmentProposal(ctx.pose,state.rotation)
-    const pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
+    let pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
     const key=JSON.stringify(proposal)
     if(state.key!==key){state.key=key;state.checked=null;state.approved=false;state.rejected=false;state.requestKey=null}
-    state.proposal=proposal;state.pose=pose
-    state.group.position.set(proposal.x,pose?.y??ctx.world.ground(proposal.x,proposal.z)??ctx.pose.y,proposal.z)
+    state.proposal=proposal
+    const ground=ctx.world.ground(proposal.x,proposal.z)
+    state.group.position.set(proposal.x,pose?.y??(Number.isFinite(ground)?ground:ctx.pose.y),proposal.z)
     state.group.rotation.y=proposal.yaw
-    if(state.claim)state.outline.rotation.y=-proposal.yaw
+    if(state.claim){
+      state.claimArea.root.rotation.y=-proposal.yaw
+      if(!updateClaimAreaProjection(state.claimArea,ctx.world,proposal.x,state.group.position.y,proposal.z))pose=null
+    }
+    state.pose=pose
     if(this.confirm){this.confirm.hidden=!state.claim;this.confirm.disabled=!state.approved||!pose||!!state.busy}
     const enough=!state.construction||state.descriptor.granite_held>=state.descriptor.blueprint.granite
     const tint=pose&&enough&&!state.rejected?0x41de99:0xef5350
-    state.outline.material.color.setHex(tint)
+    if(state.claim)colorClaimArea(state.claimArea,!!(pose&&enough&&!state.rejected))
+    else state.outline.material.color.setHex(tint)
     if(state.construction){state.material.color.setHex(tint);state.lineMaterial.color.setHex(tint)}
     this.survey.disabled=!pose||!!state.busy
     if(!state.busy){
       const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+state.descriptor.blueprint.granite:""
       this.message(state.checked||((pose?(enough?"Local candidate valid · check with server":"Insufficient granite · survey only"):"Local placement blocked"+(state.claim?" · leave protected Gateway and avoid other claims":state.construction?" · build within your claimed land":""))+cost))
     }
+  }
+  toolAction(){
+    this.frame()
+    // An approved claim still needs a separate, deliberate second press.
+    if(this.active?.projectorClaim&&this.active.approved)return this.placeClaim()
+    return this.check()
   }
   async placeClaim(){
     const s=this.active,ctx=this.context()
@@ -253,7 +265,7 @@ export class EquipmentGhost {
       }else if(s.claim){
         if(r.kind!=="territorial_claim"||r.surface_revision!==ctx.id||r.can_confirm!==true)
           throw Error("Territorial claim context changed")
-        s.approved=true;s.checked="Server survey passed · confirm to claim this land"
+        s.approved=true;s.checked="Server survey passed · "+(s.projectorClaim?"LMB / RT or Confirm claim":"Confirm claim")+" to claim this land"
       }else{
         if(r.model_sha256!==s.descriptor.model_sha256||r.manifest_sha256!==s.descriptor.manifest_sha256)
           throw Error("Equipment revision changed")

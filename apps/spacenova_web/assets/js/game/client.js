@@ -606,13 +606,25 @@ class SpaceClient {
       if (this.inventoryPanel?.opened) this.inventoryPanel.refresh()
     }, (blueprint,slot) => {
       if(!this.equipmentGhost?.available())return false
-      this.equipmentGhost.startConstruction(blueprint,slot)
+      if(blueprint.kind==="territorial_claim"){
+        this.equipmentGhost.start({id:blueprint.entry_id},{projector:true,slot})
+      }else this.equipmentGhost.startConstruction(blueprint,slot)
       return true
     })
     window.addEventListener("keydown", event => {
       if ((event.code !== "KeyR" && event.code !== "KeyB" && event.code !== "Digit1" && event.code !== "Digit2") ||
           event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
-          gameplayTypingTarget(event.target) || !this.canGatherSurface()) return
+          gameplayTypingTarget(event.target)) return
+      const projection=this.equipmentGhost?.active
+      if((projection?.projectorClaim||projection?.construction)&&["Digit1","Digit2"].includes(event.code)){
+        const slot=event.code==="Digit1"?"primary":"secondary"
+        if(slot!==this.surfaceGathering.activeSlot){
+          this.equipmentGhost.cancel()
+          this.surfaceGathering.selectSlot(slot)
+        }
+        event.preventDefault();event.stopImmediatePropagation();return
+      }
+      if(!this.canGatherSurface())return
       const handled=event.code==="Digit1" ? this.surfaceGathering.selectSlot("primary") :
         event.code==="Digit2" ? this.surfaceGathering.selectSlot("secondary") :
         event.code==="KeyB" ? this.surfaceGathering.cycleBlueprint() : this.surfaceGathering.recharge()
@@ -739,8 +751,8 @@ class SpaceClient {
     // Walking fire must not invoke ship target selection or capture the pointer
     // as a drag. Mouse events also support overlapping left/right buttons.
     this.canvas.addEventListener("mousedown", event => {
-      if(this.equipmentGhost?.active?.construction && event.button===0){
-        event.preventDefault();this.equipmentGhost.check();return
+      if((this.equipmentGhost?.active?.construction||this.equipmentGhost?.active?.projectorClaim) && event.button===0){
+        event.preventDefault();this.equipmentGhost.toolAction();return
       }
       if (!this.canGatherSurface() || ![0,2].includes(event.button)) return
       event.preventDefault()
@@ -3006,8 +3018,10 @@ class SpaceClient {
     this.surfaceGathering?.sync(resourcePlayer && !resourcePlayer.failed && resourceInterior?.node &&
       resourceInterior.compiledSurfaceId === resourcePlayer.id && this.channel?.state === "joined"
       ? {id:resourcePlayer.id,interior:resourceInterior,channel:this.channel} : null,
-      resourcePlayer?.view(), this.canGatherSurface(), time, !!this.equipmentGhost?.active?.construction)
-    this.surfaceGathering?.gamepadTrigger(this.nativeFlightGamepad?.isWalkingFiring(),this.canGatherSurface())
+      resourcePlayer?.view(), this.canGatherSurface(), time, !!(this.equipmentGhost?.active?.construction||this.equipmentGhost?.active?.projectorClaim))
+    const projection=this.equipmentGhost?.active
+    this.surfaceGathering?.gamepadTrigger(this.nativeFlightGamepad?.isWalkingFiring(),this.canGatherSurface(),
+      projection?.construction||projection?.projectorClaim?()=>this.equipmentGhost.toolAction():null)
     this.equipmentGhost?.frame()
     if (this.shipWalkPose) {
       this.shipWalkPose = advanceCabinPose(this.shipWalkPose, this.shipWalkAxes, deltaSeconds)

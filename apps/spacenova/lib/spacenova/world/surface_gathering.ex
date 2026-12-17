@@ -100,12 +100,19 @@ defmodule SpaceNova.World.SurfaceGathering do
           do: [Map.merge(node, %{generation: Inventory.resource_generation(last), respawn_seconds: cooldown(node)})], else: []
       end)
       {:ok, personal} = Inventory.personal_snapshot(facts.user_id)
-      blueprints =
-        if Enum.any?(personal.entries, &(&1.item_id == "construction_projector" and
-              &1.slot in ["primary", "secondary"] and &1.condition > 0)),
-          do: SpaceNova.World.SurfaceEquipment.construction_blueprints(facts.user_id), else: []
+      projector_equipped = Enum.any?(personal.entries, &(&1.item_id == "construction_projector" and
+        &1.slot in ["primary", "secondary"] and &1.condition > 0))
+      blueprints = if projector_equipped,
+        do: SpaceNova.World.SurfaceEquipment.construction_blueprints(facts.user_id), else: []
+      claim = if projector_equipped do
+        kit = Enum.find(personal.entries, &(&1.item_id == "territorial_claim" and
+          is_nil(&1.slot) and &1.condition > 0 and &1.quantity > 0))
+        owned = match?({:ok, _}, SpaceNova.World.TerritorialClaim.owned_bounds(facts.user_id, @region, @revision))
+        %{owned: owned, entry_id: if(kit, do: kit.id, else: nil)}
+      end
       {:ok, %{enabled: true, surface_revision: @revision, reach: @reach,
         cut_reach: @cut_reach, power: CutterPower.status(personal.entries), construction_blueprints: blueprints,
+        territorial_claim: claim,
         recharge_available: recharge_location?(facts[:pilot]), nodes: Enum.take(ready,64)}}
     else
       {:ok, %{enabled: false, nodes: []}}

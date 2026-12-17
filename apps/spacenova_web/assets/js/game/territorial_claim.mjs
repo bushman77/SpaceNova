@@ -49,3 +49,62 @@ export function claimHologram(){
   outline.position.y=1.5
   return outline
 }
+
+// Projected footprint only, never a collider. Keep a bright perimeter and a
+// low translucent skirt so players can see the entire plot on uneven ground.
+export function createClaimAreaProjection(){
+  const steps=10, side=steps+1, positions=new Float32Array(side*side*3), indices=[]
+  for(let i=0;i<steps;i++)for(let j=0;j<steps;j++){
+    const a=i*side+j,b=a+side
+    indices.push(a,b,a+1,a+1,b,b+1)
+  }
+  const border=[]
+  for(let i=0;i<steps;i++)border.push(i*side,(i+1)*side)
+  for(let j=0;j<steps;j++)border.push(steps*side+j,steps*side+j+1)
+  for(let i=steps;i>0;i--)border.push(i*side+steps,(i-1)*side+steps)
+  for(let j=steps;j>0;j--)border.push(j,j-1)
+  const surface=new THREE.BufferGeometry()
+  surface.setAttribute("position",new THREE.BufferAttribute(positions,3))
+  surface.setIndex(indices)
+  const rim=new THREE.BufferGeometry(),edges=new THREE.BufferGeometry()
+  rim.setAttribute("position",new THREE.BufferAttribute(new Float32Array(border.length/2*18),3))
+  edges.setAttribute("position",new THREE.BufferAttribute(new Float32Array(border.length/2*12),3))
+  const fillMaterial=new THREE.MeshBasicMaterial({color:0x41de99,side:THREE.DoubleSide,transparent:true,opacity:.18,depthWrite:false})
+  const rimMaterial=new THREE.MeshBasicMaterial({color:0x41de99,side:THREE.DoubleSide,transparent:true,opacity:.28,depthWrite:false})
+  const edgeMaterial=new THREE.LineBasicMaterial({color:0x41de99,transparent:true,opacity:.95,depthWrite:false})
+  const root=new THREE.Group()
+  const fill=new THREE.Mesh(surface,fillMaterial),skirt=new THREE.Mesh(rim,rimMaterial),outline=new THREE.LineSegments(edges,edgeMaterial)
+  // Geometry updates with the terrain; disable stale frustum bounds.
+  for(const o of [fill,skirt,outline])o.frustumCulled=false
+  fill.renderOrder=1;skirt.renderOrder=2;outline.renderOrder=3
+  root.add(fill,skirt,outline)
+  return {root,steps,side,border,surface,rim,edges,materials:[fillMaterial,rimMaterial,edgeMaterial],key:null,supported:false}
+}
+export function updateClaimAreaProjection(area,world,x,y,z){
+  const key=[x,y,z].join(":")
+  if(area.key===key&&area.world===world)return area.supported
+  area.key=key;area.world=world
+  const {steps,side,border,surface,rim,edges}=area
+  const pos=surface.attributes.position
+  let supported=true
+  for(let i=0;i<=steps;i++)for(let j=0;j<=steps;j++){
+    const dx=-CLAIM_HALF+2*CLAIM_HALF*i/steps,dz=-CLAIM_HALF+2*CLAIM_HALF*j/steps
+    const ground=world.ground(x+dx,z+dz)
+    if(!Number.isFinite(ground))supported=false
+    pos.setXYZ(i*side+j,dx,(Number.isFinite(ground)?ground-y:0)+.08,dz)
+  }
+  const rp=rim.attributes.position,ep=edges.attributes.position
+  let r=0,e=0
+  const point=(index,raise=0)=>[pos.getX(index),pos.getY(index)+raise,pos.getZ(index)]
+  for(let k=0;k<border.length;k+=2){
+    const a=point(border[k]),b=point(border[k+1]),c=point(border[k],.55),d=point(border[k+1],.55)
+    for(const v of [a,b,c,c,b,d])rp.setXYZ(r++,...v)
+    for(const v of [a,b,c,d])ep.setXYZ(e++,...v)
+  }
+  for(const attribute of [pos,rp,ep])attribute.needsUpdate=true
+  area.supported=supported
+  return supported
+}
+export function colorClaimArea(area,valid){
+  for(const material of area.materials)material.color.setHex(valid?0x41de99:0xef5350)
+}

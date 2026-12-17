@@ -250,3 +250,60 @@ test("depleted projector remains visible but cannot request a projection",()=>{
   assert.equal(projects.length,0)
   gathering.clear()
 })
+
+test("drawing the projector previews an owned claim kit once, without research or automatic placement",()=>{
+  const calls=[],projects=[],prompt={style:{},textContent:""}
+  const channel={state:"joined",push(event,payload){
+    const call={event,payload,handlers:{}};calls.push(call)
+    return {receive(kind,handler){call.handlers[kind]=handler;return this}}
+  }}
+  const context={id:"zone",channel,interior:{node:new THREE.Group()}}
+  const gathering=new SurfaceGathering({querySelector:()=>prompt},null,(blueprint,slot)=>{
+    projects.push({blueprint,slot});return true
+  })
+  const pose={x:90,y:0,z:0,yaw:0,pitch:0},now=performance.now()
+  gathering.sync(context,pose,true,now)
+  const power={slots:{primary:{item_id:"construction_projector",projector_ready:true},
+    secondary:{item_id:"basic_cutter",ready:true}},charge_j:60000,capacity_j:60000}
+  calls[0].handlers.ok({enabled:true,surface_revision:"zone",nodes:[],power,
+    territorial_claim:{owned:false,entry_id:"kit"},construction_blueprints:[]})
+  gathering.sync(context,pose,true,now+1)
+  assert.deepEqual(projects,[{blueprint:{id:"territorial_claim",name:"Territorial Claim",kind:"territorial_claim",entry_id:"kit"},slot:"primary"}])
+  assert.equal(gathering.state.projectorView.root.visible,true)
+  gathering.sync(context,pose,true,now+2)
+  assert.equal(projects.length,1,"cancel does not reopen the hologram every frame")
+  gathering.press("mouse-left")
+  assert.equal(projects.length,2,"a deliberate press can reopen it")
+  gathering.selectSlot("secondary")
+  gathering.sync(context,pose,true,now+3)
+  assert.equal(projects.length,2)
+  gathering.selectSlot("primary")
+  gathering.sync(context,pose,true,now+4)
+  assert.equal(projects.length,3)
+  gathering.state.claimInfo={owned:false,entry_id:null}
+  gathering.sync(context,pose,true,now+5)
+  assert.match(prompt.textContent,/Craft a Territorial Claim kit/)
+  gathering.press("mouse-left")
+  assert.equal(projects.length,3)
+  gathering.state.claimInfo={owned:true,entry_id:"other-kit"}
+  gathering.state.blueprints=[{id:"granite_wall",name:"Granite wall"}]
+  gathering.press("mouse-left")
+  assert.equal(projects.at(-1).blueprint.id,"granite_wall")
+  gathering.state.claimInfo={owned:false,entry_id:"new-kit"}
+  gathering.state.power={...power,charge_j:0}
+  gathering.sync(context,pose,true,now+6)
+  assert.equal(projects.length,4)
+  assert.equal(calls.some(c=>c.event==="territorial_claim_place"),false)
+  gathering.clear()
+})
+test("projection action uses a rising controller trigger edge rather than a held repeat",()=>{
+  const gathering=new SurfaceGathering({querySelector:()=>null},null)
+  let presses=0
+  const action=()=>presses++
+  gathering.gamepadTrigger(true,false,action)
+  gathering.gamepadTrigger(true,false,action)
+  assert.equal(presses,1)
+  gathering.gamepadTrigger(false,false,action)
+  gathering.gamepadTrigger(true,false,action)
+  assert.equal(presses,2)
+})

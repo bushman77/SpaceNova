@@ -243,7 +243,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     pack = Enum.find(entries, &(&1.item_id == "basic_power_pack"))
     assert {:ok, _} = Inventory.equip(pilot.id, bag.id, pack.id)
-    assert {:ok, %{construction_blueprints: [], power: %{slots: %{"secondary" => %{item_id: "construction_projector", projector_ready: true, ready: false}}}}} =
+    assert {:ok, %{territorial_claim: %{owned: false, entry_id: nil}, construction_blueprints: [], power: %{slots: %{"secondary" => %{item_id: "construction_projector", projector_ready: true, ready: false}}}}} =
       SurfaceGathering.snapshot(near)
     assert {:error, _} = SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near)
     assert {:error, :return_to_earth_settlement} =
@@ -295,8 +295,10 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{entries: ^entries}} = Inventory.personal_snapshot(pilot.id)
     assert {:ok, {:granted, claim_kit}} = Inventory.grant(pilot.id, bag.id, "territorial_claim", 1, "claim-kit")
     wild = facts(pilot.id, 90.0, 20.0) |> Map.put(:occupied_bounds, [])
+    assert {:ok, %{territorial_claim: %{owned: false, entry_id: ^claim_kit}}} = SurfaceGathering.snapshot(wild)
     assert {:ok, %{kind: "territorial_claim", owned: true}} =
       Inventory.claim_territory(pilot.id, claim_kit, "masonry-plot", %{x: 90.0, z: 17.5, yaw: 0.0}, wild)
+    assert {:ok, %{territorial_claim: %{owned: true, entry_id: nil}}} = SurfaceGathering.snapshot(wild)
     assert {:ok, %{can_confirm: false, pose: %{x: 92.5}}} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", wild,
         %{x: 92.5, z: 20.0, yaw: 0.0})

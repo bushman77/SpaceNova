@@ -86,11 +86,17 @@ export class SurfaceGathering {
     if(this.activeSlot!==slot){
       this.release()
       this.activeSlot=slot
-      if(this.state){this.state.message="";this.state.nextPoll=0}
+      if(this.state){this.state.message="";this.state.nextPoll=0;this.state.autoClaimKey=null}
     }
     return true
   }
+  claimBlueprint(s=this.state){
+    const info=s?.claimInfo
+    return info?.owned===false&&typeof info.entry_id==="string"&&info.entry_id.length
+      ?{id:"territorial_claim",name:"Territorial Claim",kind:"territorial_claim",entry_id:info.entry_id}:null
+  }
   currentBlueprint(s=this.state){
+    if(s?.claimInfo?.owned===false)return this.claimBlueprint(s)
     return s?.blueprints?.find(b=>b.id===s.blueprintId)||s?.blueprints?.[0]||null
   }
   selectedProjector(s=this.state){
@@ -100,11 +106,31 @@ export class SurfaceGathering {
   projectorReady(s=this.state){
     return this.selectedProjector(s)?.projector_ready===true&&s?.power?.charge_j>0
   }
+  missingBlueprint(s){
+    return s?.claimInfo?.owned===false?"Craft a Territorial Claim kit in Crafting [I]":"Research Basic masonry in Technology [I]"
+  }
+  autoProjectClaim(s,interactive){
+    const blueprint=this.claimBlueprint(s)
+    if(!interactive||!blueprint||!this.projectorReady(s)||s.busy)return false
+    const key=this.activeSlot+":"+blueprint.entry_id
+    if(s.autoClaimKey===key)return false
+    // Open once per selection/kit, not every frame after the user cancels.
+    s.autoClaimKey=key
+    if(this.onProject?.(blueprint,this.activeSlot)!==true){
+      this.message(s,"Construction projection unavailable")
+      return false
+    }
+    return true
+  }
   cycleBlueprint(){
     const s=this.state
     if(!this.selectedProjector(s))return false
+    if(s.claimInfo?.owned===false){
+      this.message(s,this.claimBlueprint(s)?"Territorial Claim · [LMB / RT] Project":this.missingBlueprint(s))
+      return true
+    }
     if(!s.blueprints?.length){
-      this.message(s,"Research Basic masonry in Technology [I]")
+      this.message(s,this.missingBlueprint(s))
       s.nextPoll=0;return true
     }
     const index=s.blueprints.findIndex(b=>b.id===this.currentBlueprint(s)?.id)
@@ -116,11 +142,12 @@ export class SurfaceGathering {
     this.release()
     if(this.state){this.state.power=null;this.state.nextPoll=0}
   }
-  gamepadTrigger(held,interactive=true){
+  gamepadTrigger(held,interactive=true,onProjection=null){
     held=!!held
     if(held===this.gamepadDown)return
     this.gamepadDown=held
-    if(held&&interactive)this.press("gamepad")
+    if(held&&onProjection)onProjection()
+    else if(held&&interactive)this.press("gamepad")
     else this.release("gamepad")
   }
   collidersFor(revision) {
@@ -146,7 +173,7 @@ export class SurfaceGathering {
       this.clear()
       this.state = {context, nodes:[], colliders:[], objects:new Map(), enabled:false, busy:false,
         polling:false, nextPoll:0, nearest:null, reach:2, cutReach:4, power:null,
-        rechargeAvailable:false, cut:null, cutterView:null, projectorView:null, blueprints:[], blueprintId:null, effect:null, art:null, salvageArt:null, bursts:[], nextCutAt:0, message:"", until:0}
+        rechargeAvailable:false, cut:null, cutterView:null, projectorView:null, blueprints:[], blueprintId:null, claimInfo:null, autoClaimKey:null, effect:null, art:null, salvageArt:null, bursts:[], nextCutAt:0, message:"", until:0}
     }
     const s = this.state
     s.bursts=s.bursts.filter(burst=>{
@@ -154,6 +181,7 @@ export class SurfaceGathering {
       dispose(burst.group);return false
     })
     if (!s.polling && !s.busy && !s.cut && time >= s.nextPoll) this.poll(s,time)
+    if(!projecting&&this.autoProjectClaim(s,interactive)){interactive=false;projecting=true}
     const hand = interactive && s.enabled ? nearestResource(s.nodes.filter(n=>n.method!=="cut"),pose,s.reach) : null
     const mineral = interactive && s.enabled ? aimedMineral(s.nodes,pose,s.cutReach) : null
     s.nearest = mineral || hand
@@ -207,9 +235,9 @@ export class SurfaceGathering {
     const recharge = s.rechargeAvailable && s.power?.charge_j != null &&
       s.power.charge_j < s.power.capacity_j ? " · [R] Recharge pack" : ""
     const blueprint=this.currentBlueprint(s)
-    const projectorLabel=showProjector?(!blueprint?"Research Basic masonry in Technology [I]":
+    const projectorLabel=showProjector?(!blueprint?this.missingBlueprint(s):
       !this.projectorReady(s)?String(active?.projector_reason||"power pack required").replaceAll("_"," "):
-      blueprint.name+" · [B] Cycle blueprint · [LMB / RT] Project"):null
+      blueprint.name+(blueprint.kind==="territorial_claim"?" · [LMB / RT] Project claim":" · [B] Cycle blueprint · [LMB / RT] Project")):null
     const label = !interactive ? "" : message || (projectorLabel?projectorLabel+power+recharge+held:
       s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
       firing ? "Cutter firing · Aim at a deposit"+power :
@@ -235,7 +263,7 @@ export class SurfaceGathering {
         if(reply?.enabled===false){
           this.release()
           for(const object of s.objects.values())dispose(object)
-          s.objects.clear();s.nodes=[];s.colliders=[];s.enabled=false;s.power=null;s.nearest=null;s.blueprints=[];s.blueprintId=null
+          s.objects.clear();s.nodes=[];s.colliders=[];s.enabled=false;s.power=null;s.nearest=null;s.blueprints=[];s.blueprintId=null;s.claimInfo=null;s.autoClaimKey=null
           return
         }
         // The map installs its collider snapshot before returning this
@@ -247,6 +275,8 @@ export class SurfaceGathering {
         s.reach=Number.isFinite(reply.reach)?Math.min(2,reply.reach):2
         s.cutReach=Number.isFinite(reply.cut_reach)?Math.min(4,reply.cut_reach):4
         s.power=reply.power??null
+        const claim=reply.territorial_claim
+        s.claimInfo=typeof claim?.owned==="boolean"?{owned:claim.owned,entry_id:claim.entry_id}:null
         s.blueprints=Array.isArray(reply.construction_blueprints)?reply.construction_blueprints.filter(b=>b&&typeof b.id==="string"&&typeof b.name==="string").slice(0,32):[]
         if(!s.blueprints.some(b=>b.id===s.blueprintId))s.blueprintId=s.blueprints[0]?.id??null
         s.rechargeAvailable=reply.recharge_available===true
@@ -288,7 +318,7 @@ export class SurfaceGathering {
     if(selected?.item_id==="construction_projector"){
       if(!["mouse-left","gamepad"].includes(source))return false
       const blueprint=this.currentBlueprint(s)
-      if(!blueprint){this.message(s,"Research Basic masonry in Technology [I]");return true}
+      if(!blueprint){this.message(s,this.missingBlueprint(s));return true}
       if(!this.projectorReady(s)){
         this.message(s,String(selected.projector_reason||"power pack required").replaceAll("_"," "))
         s.nextPoll=0;return true

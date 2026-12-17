@@ -1,3 +1,9 @@
+## 2026-12-16 — Projector-driven territorial footprint
+
+- Drawing the Construction Projector with a charged pack and a Territorial Claim kit in the backpack now automatically opens its 10 × 10 m placement preview for an unclaimed pilot, before masonry research is required. Without the kit the HUD directs the player to crafting; after claiming land, the existing researched masonry selector remains available. Escape cancels, LMB/RT reopens, and switching held slots dismisses the preview.
+- The original terrain-sampled translucent square uses a green or red perimeter and a short illuminated skirt, centered on the projected console. The preview is advisory and non-solid; the entire plot remains world-aligned while the console rotates. LMB/RT checks placement, and a separate press or Confirm claim commits only an approved current proposal. Existing inventory preview and authoritative transaction/policy checks are unchanged.
+- Verified: 101 available Node game tests and client syntax check passed; added regressions for terrain geometry, automatic selection, blocked/claimed state, held-trigger edges and separate confirmation, plus ExUnit snapshot assertions. Mix/precommit and actual desktop terrain/collision/visual verification remain pending because Elixir is unavailable here. No migration, claim size change, permanent building settlement or AI3D asset change.
+
 ## 2026-12-16 — Crafting recipe categories
 
 - Personal crafting now has five functional groups: Materials (Basic Polymer), Tools (Basic Cutter, Construction Projector), Power (Basic Power Pack), Clothing & Gear (four starter wearables), and Field Equipment (Basic Research Bench, Territorial Claim). The All filter presents grouped sections; individual category buttons show recipe counts and filter the grid. Empty groups are omitted, unknown or missing group metadata stays visible under Other.

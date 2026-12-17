@@ -123,8 +123,15 @@ the separate console footprint. The land envelope never affects movement.
 The server permits construction **surveys** only in the pilot's own plot.
 
 The kit is crafted from three scrap metal, one copper wire, one basic polymer
-and one salvaged energy cell. Select it in personal inventory, preview outside
-the Gateway, check placement, and confirm while standing within 4 m. The
+and one salvaged energy cell. With a charged power pack, select the equipped
+Construction Projector and an owned kit automatically opens the preview if
+the pilot has no claim. The full 10 × 10 m ground projection follows sampled
+terrain and stays world-aligned as the console rotates. Green means locally
+valid, red means blocked; only the server may authorize placement. LMB/RT
+checks the proposal and a separate press (or Confirm claim) commissions it.
+Escape cancels, a deliberate press reopens, and selecting the other slot
+dismisses the preview. The existing inventory preview is still available.
+Move outside the Gateway, check placement, and confirm within 4 m. The
 local-playtest server derives the owner, region and current surface revision;
 the placement receipt, kit removal and prepared collision validation are
 transactional. No client-selected owner, plot size or elevation is accepted.

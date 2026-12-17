@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import * as THREE from "three"
-import {claimBounds,claimable,withinOwnedClaim,claimConsole,claimHologram} from "./territorial_claim.mjs"
+import {claimBounds,claimable,withinOwnedClaim,claimConsole,claimHologram,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
 import {validateEquipmentSnapshot,withEquipmentCollision} from "./equipment_snapshot_collision.mjs"
 import {equipmentPreviewPose} from "./equipment_placement_preview.mjs"
 
@@ -34,4 +34,26 @@ test("the pedestal is solid but the territory is walkable",()=>{
   const hologram=new THREE.Box3().setFromObject(claimHologram())
   assert.equal(hologram.max.x-hologram.min.x,10)
   assert.throws(()=>validateEquipmentSnapshot({...snap,instances:[{...row,territory:claimBounds(91,0)}]},"r"))
+})
+
+test("claim projection spans the complete world-aligned plot and follows terrain",()=>{
+  const area=createClaimAreaProjection()
+  let reads=0
+  const slope={ground:(x,z)=>{reads++;return 7+(x-90)*.2+z*.1}}
+  assert.equal(updateClaimAreaProjection(area,slope,90,7,0),true)
+  const box=new THREE.Box3().setFromObject(area.root)
+  assert.equal(box.min.x,-5);assert.equal(box.max.x,5)
+  assert.equal(box.min.z,-5);assert.equal(box.max.z,5)
+  const pos=area.surface.attributes.position
+  assert.ok(Math.abs(pos.getY(0)-(-1.5+.08))<1e-6)
+  assert.ok(Math.abs(pos.getY(pos.count-1)-(1.5+.08))<1e-6)
+  const before=reads
+  assert.equal(updateClaimAreaProjection(area,slope,90,7,0),true)
+  assert.equal(reads,before,"stationary previews reuse the sampled geometry")
+  colorClaimArea(area,true)
+  assert.ok(area.materials.every(m=>m.color.getHex()===0x41de99&&m.depthWrite===false))
+  assert.equal(updateClaimAreaProjection(area,{ground:()=>null},90,7,0),false)
+  colorClaimArea(area,false)
+  assert.ok(area.materials.every(m=>m.color.getHex()===0xef5350))
+  assert.ok([...area.surface.attributes.position.array].every(Number.isFinite))
 })
