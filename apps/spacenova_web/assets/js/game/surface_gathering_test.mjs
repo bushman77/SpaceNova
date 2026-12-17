@@ -75,7 +75,7 @@ test("rock fragments appear only on a confirmed new harvest and are cleaned up",
     const gathering=new SurfaceGathering({querySelector:()=>null},()=>{})
     const pose={x:0,y:0,z:0,yaw:0,pitch:-.35}
     const node={id:"granite",name:"Granite",item_id:"granite",shape:"deposit",method:"cut",
-      x:0,y:0,z:-3,target_height:.7,target_radius:.6,collision_radius:.95,generation:0,quantity:2}
+      x:0,y:0,z:-3,target_height:.7,target_radius:.6,collision_radius:.95,generation:0,quantity:12}
     const time=performance.now()
     gathering.sync(context,pose,true,time)
     calls[0].handlers.ok({enabled:true,surface_revision:"zone",nodes:[node],
@@ -91,7 +91,8 @@ test("rock fragments appear only on a confirmed new harvest and are cleaned up",
     assert.equal(state.bursts.length,0)
     assert.ok(state.effect.impact.visible)
     const cut=calls.find(c=>c.event==="cut_surface_resource")
-    cut.handlers.ok({node_id:node.id,generation:0,complete:true,name:"Granite",quantity:2,already_collected})
+    cut.handlers.ok({node_id:node.id,generation:0,complete:true,name:"Granite",quantity:node.quantity,already_collected})
+    assert.equal(state.message,already_collected?"Resource already collected":"+12 Granite · Backpack [I]")
     assert.equal(state.objects.has(node.id),false)
     assert.deepEqual(gathering.collidersFor("zone"),[])
     assert.equal(marker.parent,null)

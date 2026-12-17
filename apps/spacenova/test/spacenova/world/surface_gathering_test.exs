@@ -38,7 +38,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
       collision: index,
       resource_habitats: %{
         {1,0} => [{"hab-v1-plant_fibre-1_0","plant_fibre",4,90.0,20.0},
-          {"hab-v1-granite-1_0","granite",2,90.0,16.0}],
+          {"hab-v1-granite-1_0","granite",12,90.0,16.0}],
         {0,0} => [{"hab-v1-plant_fibre-0_0","plant_fibre",4,30.0,10.0}],
         {2,1} => [{"hab-v1-loose_granite-2_1","granite",1,105.0,55.0}]
       }
@@ -165,16 +165,17 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert restarted == 0.0
     assert {:ok,{%{complete: false},p1}} = SurfaceGathering.cut_tick(near,node,0,reset,4000,"secondary")
     assert {:ok,{%{complete: false},p2}} = SurfaceGathering.cut_tick(near,node,0,p1,5000,"secondary")
-    assert {:ok,{%{complete: true,already_collected: false},nil}} =
+    assert {:ok,{%{complete: true,already_collected: false,quantity: 12},nil}} =
       SurfaceGathering.cut_tick(near,node,0,p2,6000,"secondary")
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == 54_000
-    assert Enum.find(entries,&(&1.item_id=="granite")).quantity == 2
+    assert Enum.find(entries,&(&1.item_id=="granite")).quantity == 12
     assert {:error,_} = SurfaceGathering.cut_tick(near,node,0,nil,7000,"secondary")
     assert {:ok,{:already_granted,_}} = Inventory.mine_renewable(pilot.id,
-      %{id: node,item_id: "granite",quantity: 2},0,pack,DateTime.utc_now(),300,"secondary",cutter)
+      %{id: node,item_id: "granite",quantity: 12},0,pack,DateTime.utc_now(),300,"secondary",cutter)
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == 54_000
+    assert Enum.find(entries,&(&1.item_id=="granite")).quantity == 12
     assert {:error,:charging_unavailable} = SurfaceGathering.recharge(near)
     assert {:ok,%{charge_j: 60_000}} = SurfaceGathering.recharge(facts(pilot.id,0.0,8.0))
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
@@ -190,7 +191,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok,_} = Inventory.equip(pilot.id,bag.id,cutter,slot: "primary")
     assert {:ok,{:granted,pack}} = Inventory.grant(pilot.id,bag.id,"basic_power_pack",1,"test-pack")
     assert {:ok,_} = Inventory.equip(pilot.id,bag.id,pack)
-    node = %{id: "hab-v1-granite-1_0",item_id: "granite",quantity: 2}
+    node = %{id: "hab-v1-granite-1_0",item_id: "granite",quantity: 12}
     assert {:error,_} = Inventory.mine_renewable(pilot.id,node,0,pack,DateTime.utc_now(),300,"primary",cutter)
     assert {:ok,%{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries,&(&1.id==pack)).charge_j == nil
@@ -203,6 +204,8 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     near = facts(pilot.id,105.0,54.0)
     loose = "hab-v1-loose_granite-2_1"
     assert {:ok,%{nodes: nodes}} = SurfaceGathering.snapshot(near)
+    assert %{method: "cut", quantity: 12, respawn_seconds: 300} =
+      Enum.find(nodes, &(&1.id == "hab-v1-granite-1_0"))
     assert %{method: "hand",shape: "loose_stone",quantity: 1} = Enum.find(nodes,&(&1.id==loose))
     assert %{method: "cut",shape: "deposit",target_radius: 0.60,collision_radius: 0.95} =
       SurfaceGathering.resource_profile("hab-v1-granite-1_0","granite","Granite")

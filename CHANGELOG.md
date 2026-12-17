@@ -1,3 +1,8 @@
+## 2026-12-17 — Granite cutter yield
+
+- A large granite deposit now yields 12 granite per cut, up from two. Hand pickups still give one and iron deposits still give two. Existing receipts, energy costs and cooldowns are unchanged.
+- All 122 available Node tests passed, including the harvest message and replay check. Updated ExUnit coverage for habitat yields, inventory settlement, retries and capacity rejection. Mix was unavailable locally. Live harvesting remains unverified. Restart the server to reload habitat quantities. No migration or zone rebuild is required.
+
 ## 2026-12-17 — Regional hillside claims
 
 - Claims now use supported land across the 16 km Gateway region. The projector gives a direction out of settlement reserves and neighbouring plots. The console stays level on a footing across up to 1.25 m of relief. Tree clearing and recovery now reach regional cells.

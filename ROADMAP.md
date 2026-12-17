@@ -1,3 +1,8 @@
+## 2026-12-17 — Granite cutter yield
+
+- Each full granite deposit now supplies two standard foundation blocks. Check backpack capacity and the pace of hillside construction in the next playtest.
+- All 122 available Node tests passed, including the harvest message and replay check. Updated ExUnit coverage for habitat yields, inventory settlement, retries and capacity rejection. Mix was unavailable locally. Live harvesting remains unverified. Restart the server to reload habitat quantities. No migration or zone rebuild is required.
+
 ## 2026-12-17 — Regional hillside claims
 
 - Regional claim placement and hillside console support are implemented. The Gateway retains a 15 m setback around its equipment area. Register future NPC sites before opening their land for claims. Only the Gateway site is currently defined.

@@ -2,7 +2,9 @@ defmodule SpaceNova.World.ResourceHabitats do
   @moduledoc "Immutable, revision-bound habitat candidates, spatially grouped for nearby queries."
   @cell 48
   @reach 96.0
-  @types %{"plant_fibre" => {4, 60}, "branch" => {2, 120}, "granite" => {2, 300}, "iron_ore" => {2, 300}}
+  # A full granite deposit supplies two standard foundation blocks.
+  # mineral_sites/1 assigns loose stones and iron ore their own smaller yields.
+  @types %{"plant_fibre" => {4, 60}, "branch" => {2, 120}, "granite" => {12, 300}, "iron_ore" => {2, 300}}
 
   def decode(%{"schema" => "spacenova.resource_habitats.v1", "archive_sha256" => sha,
                "cell_m" => @cell, "nodes" => nodes}, sha)
