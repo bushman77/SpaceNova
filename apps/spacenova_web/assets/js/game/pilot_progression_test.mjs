@@ -54,3 +54,24 @@ test("practice and competency are distinct, including untrained pilots",()=>{
   assert.match(content(root),/Competency advancement and bonuses are not yet enabled/)
   assert.match(content(root),/Research: Drive/)
 })
+
+test("starter experimentation controls submit the exact stage and obey server readiness",()=>{
+  const root=dom(),calls=[]
+  const node={...nodes[0],starter_work:{stage:"prototype",label:"Assemble stone joint",
+    inputs:[{name:"Granite",held:2,quantity:2}],ready:true}}
+  const render=(ready,busy=false)=>renderTechnology(root,{available:true,technologies:[{...node,
+    starter_work:{...node.starter_work,ready,reason:"requirements_unmet"}}]},node.id,null,(...args)=>calls.push(args),busy)
+  render(true)
+  let action=walk(root).find(el=>el.textContent==="Assemble stone joint")
+  assert.equal(action.disabled,false)
+  action.listeners.click()
+  assert.deepEqual(calls,[["drive","prototype"]])
+  assert.match(content(root),/Granite 2\/2/)
+  render(false)
+  action=walk(root).find(el=>el.textContent==="Assemble stone joint")
+  assert.equal(action.disabled,true)
+  action.listeners.click()
+  assert.equal(calls.length,1)
+  render(true,true)
+  assert.equal(walk(root).find(el=>el.textContent==="Assemble stone joint").disabled,true)
+})

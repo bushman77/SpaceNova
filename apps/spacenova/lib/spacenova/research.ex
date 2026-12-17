@@ -18,11 +18,10 @@ defmodule SpaceNova.Research do
   * **Owning is not knowing.** Nothing here can be reached by acquiring an
     item. Research is acquired by researching.
 
-  The research *lifecycle* is not implemented. `begin_research/3` and
-  `complete_research/2` record that research started and finished; what happens
-  between them — duration, sample consumption, prototype validation, whether it
-  continues while offline, whether pilots can collaborate — is a set of open
-  decisions in section 37 and is deliberately not prejudged here.
+  Regional technologies use staged trials. The portable starter research
+  adapter validates material-backed work and calls the staged API, never the
+  legacy direct-completion path. Other experimental interactions, collaboration
+  and offline policy remain open.
   """
 
   import Ecto.Query, warn: false
@@ -38,9 +37,10 @@ defmodule SpaceNova.Research do
   @doc """
   Assemble this pilot's knowledge for the technology graph.
 
-  `facilities` and `manufacturing` are empty: no facility can be built, placed
-  or powered yet, and no production system reports what a pilot could
-  manufacture. They are present so callers already pass a complete model, and
+  `facilities` and `manufacturing` are empty in this persistence-only read
+  model. The surface adapter supplies verified portable bench access at the
+  pilot's current position; no persistent laboratory or manufacturing system
+  reports authority here. They are present so callers already pass a complete model, and
   so that a technology requiring a laboratory correctly reports as not yet
   eligible rather than quietly skipping the requirement.
   """

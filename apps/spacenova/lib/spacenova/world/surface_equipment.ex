@@ -104,6 +104,47 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
 
+  @doc "Read researched construction designs. No construction placement is commissioned yet."
+  def construction_blueprints(user_id) do
+    alias Core.World.ConstructionBlueprints
+    if SpaceNova.Research.researched?(user_id, ConstructionBlueprints.technology()),
+      do: ConstructionBlueprints.all(), else: []
+  end
+
+  @doc "Project a researched blueprint using an actual equipped construction projector."
+  def construction_project(user_id, blueprint_id, slot, facts, proposal \\ nil) do
+    alias Core.World.ConstructionBlueprints
+    with true <- facts[:user_id] == user_id and SpaceNova.World.SurfaceGathering.crafting_available?(facts),
+         {:ok, personal} <- Inventory.personal_snapshot(user_id),
+         true <- slot in ["primary", "secondary"] and Enum.any?(personal.entries, fn entry ->
+           entry.item_id == "construction_projector" and entry.slot == slot and entry.condition > 0
+         end),
+         %{} = pack <- CutterPower.equipped_pack(personal.entries),
+         true <- CutterPower.charge(pack) > 0,
+         true <- SpaceNova.Research.researched?(user_id, ConstructionBlueprints.technology()),
+         {:ok, blueprint} <- ConstructionBlueprints.fetch(blueprint_id) do
+      held = personal.entries |> Enum.filter(&(&1.item_id == "granite" and is_nil(&1.slot) and &1.condition > 0))
+        |> Enum.map(& &1.quantity) |> Enum.sum()
+      manifest = ConstructionBlueprints.manifest(blueprint)
+      descriptor = %{blueprint: blueprint, surface_revision: facts.surface_revision,
+        collision: manifest["collision"], interaction: manifest["interaction"],
+        granite_held: held, can_confirm: false, status: "survey_only"}
+      if is_nil(proposal) do
+        {:ok, descriptor}
+      else
+        with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision),
+             {:ok, existing} <- region_bounds(facts.region_id, facts.surface_revision),
+             {:ok, pose} <- EquipmentPlacement.validate(manifest, proposal, facts.pilot,
+               existing ++ facts.occupied_bounds ++ EquipmentCollision.protected_bounds(), terrain) do
+          {:ok, Map.put(descriptor, :pose, pose)}
+        end
+      end
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :projector_power_or_research_required}
+    end
+  end
+
   defp configured_binding(item_id) do
     Application.get_env(:spacenova, :placeable_equipment, %{})
     |> Map.get(item_id)

@@ -1,8 +1,9 @@
 defmodule Core.Technology.RegionalCatalog do
   @moduledoc """
   First commissioned design catalogue for SOL and the first five expansion
-  systems. Entries are server-side research content, not commissioned labs,
-  recipes, evidence producers, flight clearances or newly playable worlds.
+  systems. Foundation engineering and basic masonry have starter portable
+  bench interactions; other entries remain server-side research content,
+  not commissioned labs, recipes, flight clearances or newly playable worlds.
   Basic personal salvage crafting is deliberately outside this graph.
   """
   alias Core.Technology.Definition
@@ -11,6 +12,9 @@ defmodule Core.Technology.RegionalCatalog do
     [
       node("engineering.foundation", :mechanical_engineering, "sol", "earth",
         :research_bench, [], ["earth.workshop_reference"], false),
+      %{node("construction.basic_masonry", :construction, "sol", "earth",
+        :research_bench, ["engineering.foundation"], ["earth.granite_sample"], false) |
+        unlocks: ["granite_foundation", "granite_wall", "granite_doorway"]},
       node("materials.structural_alloys", :metallurgy, "sol", "earth",
         :metallurgical_laboratory, ["engineering.foundation"], ["earth.alloy_sample"], false),
       node("energy.storage", :energy_systems, "sol", "earth",

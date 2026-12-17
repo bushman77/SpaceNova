@@ -653,6 +653,15 @@ class SpaceClient {
           .receive("error", reply => done(false, reply))
           .receive("timeout", () => done(false, {reason: "timeout"}))
       },
+      onConstruction: (item,design) => {
+        if (!this.equipmentGhost.available()) {
+          this.inventoryPanel.status("Construction requires the loaded Earth surface.")
+          return
+        }
+        this.surfaceGathering.selectSlot(item.slot)
+        this.inventoryPanel.close()
+        this.equipmentGhost.startConstruction(design,item.slot)
+      },
       onPreview: item => {
         if (!this.equipmentGhost.available()) {
           this.inventoryPanel.status("Equipment preview requires the loaded Earth surface.")

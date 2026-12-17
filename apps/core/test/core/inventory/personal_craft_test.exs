@@ -47,4 +47,16 @@ defmodule Core.Inventory.PersonalCraftTest do
     assert {:error, :insufficient_materials} =
              PersonalCraft.craft(bag([e("a", "polymer_scrap", 1)]), "basic_polymer", "p", catalog)
   end
+
+  test "portable research bench and projector are starter crafts; projector fits either held slot" do
+    catalog = Catalog.all()
+    original = bag([e("a", "scrap_metal", 5), e("b", "branch", 2),
+      e("c", "copper_wire", 2), e("d", "salvaged_energy_cell", 1), e("e", "basic_polymer", 1)])
+    assert {:ok, after_bench} = PersonalCraft.craft(original, "basic_research_bench", "bench", catalog)
+    assert {:ok, after_projector} = PersonalCraft.craft(after_bench, "construction_projector", "projector", catalog)
+    assert {:ok, equipped} = Container.equip(after_projector, "projector", catalog, "secondary")
+    assert [%Entry{slot: "secondary", item_id: "construction_projector"}] =
+      Enum.filter(equipped.entries, &(&1.id == "projector"))
+    assert Enum.any?(equipped.entries, &(&1.item_id == "basic_research_bench"))
+  end
 end

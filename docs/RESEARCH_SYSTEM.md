@@ -1,8 +1,12 @@
 # Research system
 
-Status (December 16, 2026): the graph, player persistence, staged trial checks and regional catalog of 24 technology definitions are implemented. The in-game Progression panel now displays the server-filtered graph and each pilot's discipline records. It is read-only: discovery-producing interactions, commissioned research facilities and production still need to be connected to gameplay. No technology or competency is gained merely by viewing this panel or performing starter crafting.
+Status (December 16, 2026): the graph, player persistence, staged trial checks and regional catalog of 25 technology definitions are implemented. The in-game Progression panel now displays the server-filtered graph and each pilot's discipline records. The first portable Basic Research Bench experiments are playable in the commissioned Earth settlement. A valid owned kit and server-verified location enable staged, material-backed foundation engineering and basic masonry; all other research interactions and industrial facilities remain uncommissioned. No technology or competency is gained merely by viewing this panel or performing starter crafting.
 
 The original graph engine tests use illustrative definitions, not campaign content. The default runtime catalog is now `Core.Technology.RegionalCatalog`; deployments can override it with `config :core, :technology_catalog, definitions`. See [regional progression](story/REGIONAL_PROGRESSION.md) and [technology graph](TECHNOLOGY_GRAPH.md).
+
+## Starter experiments
+
+The portable kit is crafted from salvage, includes its introductory workshop reference and a salvaged cell, and is used at the grounded pilot's current position inside the settlement. It has no persistent placed instance. Foundation engineering requires reading the reference, analyzing 1 scrap metal, assembling a test joint with 1 more scrap metal and 1 branch, and validating the joint. Once known, basic masonry consumes 1 granite as discovery evidence, analyzes it, builds a prototype with 2 granite and validates it. Each step explicitly names its expected stage; the server selects an owned kit, validates its site and exact material inputs, generates the proof, and persists the result and resource settlement in the same transaction. A repeated or out-of-order command cannot issue another grant or consume material. Tests for this persistence path are added but await Mix/DB verification.
 
 ## The graph
 

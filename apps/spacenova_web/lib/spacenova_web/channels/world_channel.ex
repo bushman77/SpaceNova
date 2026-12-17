@@ -371,6 +371,27 @@ defmodule SpaceNovaWeb.WorldChannel do
     end
   end
 
+  def handle_in("starter_research", input, socket) do
+    case World.starter_research(socket.assigns.world_session_id, input) do
+      {:ok, result} -> {:reply, {:ok, result}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
+  def handle_in("construction_descriptor", input, socket) do
+    case World.construction_descriptor(socket.assigns.world_session_id, input) do
+      {:ok, result} -> {:reply, {:ok, result}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
+  def handle_in("construction_survey", input, socket) do
+    case World.construction_survey(socket.assigns.world_session_id, input) do
+      {:ok, result} -> {:reply, {:ok, result}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
   def handle_in("equipment_preview_asset", input, socket) do
     case World.surface_equipment_asset(socket.assigns.world_session_id, input) do
       {:ok, asset} -> {:reply, {:ok, asset}, socket}

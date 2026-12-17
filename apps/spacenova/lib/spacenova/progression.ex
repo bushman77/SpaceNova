@@ -17,11 +17,28 @@ defmodule SpaceNova.Progression do
 
   def snapshot(_), do: {:error, :invalid_pilot}
 
+  def snapshot(user_id, facts, entries) when is_integer(user_id) and user_id > 0 do
+    alias SpaceNova.World.{SurfaceEquipment, SurfaceResearch}
+    knowledge = Research.knowledge(user_id)
+    {knowledge, opts} =
+      case SurfaceResearch.anchor(facts, SurfaceResearch.bench(entries)) do
+        {:ok, _, _} -> {%{knowledge | facilities: MapSet.new([:research_bench])}, [research_site: {"sol", "earth"}]}
+        _ -> {knowledge, []}
+      end
+    with {:ok, view} <- project(Catalog.all(), knowledge, Skills.practice_counts(user_id), opts) do
+      work = SurfaceResearch.status(user_id, facts, entries)
+      nodes = Enum.map(view.technologies, fn node ->
+        Map.put(node, :starter_work, Map.get(work, node.id))
+      end)
+      {:ok, %{view | technologies: nodes} |> Map.put(:blueprints, SurfaceEquipment.construction_blueprints(user_id))}
+    end
+  end
+
   @doc "Pure projection for the authored graph and already verified player state."
-  def project(definitions, %Knowledge{} = knowledge, practice_counts) do
+  def project(definitions, %Knowledge{} = knowledge, practice_counts, opts \\ []) do
     with :ok <- Catalog.validate(definitions) do
       knowledge = Knowledge.normalize(knowledge)
-      visible = Visibility.visible(definitions, knowledge)
+      visible = Visibility.visible(definitions, knowledge, opts)
       by_id = Map.new(visible, fn {definition, _state} -> {definition.id, definition} end)
 
       technologies =
@@ -37,7 +54,7 @@ defmodule SpaceNova.Progression do
             retired: definition.retired,
             dependencies: Enum.filter(Catalog.prerequisite_ids(definition), &Map.has_key?(by_id, &1)),
             prerequisites: requirement(definition.prerequisites, by_id, knowledge.researched),
-            blockers: if(acquired?, do: [], else: blockers(definition, knowledge)),
+            blockers: if(acquired?, do: [], else: blockers(definition, knowledge, opts)),
             unlocks: Enum.map(definition.unlocks, &humanize/1)
           }
         end)
@@ -79,9 +96,9 @@ defmodule SpaceNova.Progression do
     }
   end
 
-  defp blockers(definition, knowledge) do
+  defp blockers(definition, knowledge, opts) do
     definition
-    |> Visibility.blockers(knowledge)
+    |> Visibility.blockers(knowledge, opts)
     |> Enum.flat_map(fn
       {:prerequisite, _id} -> [] # The redacted expression already explains AND/OR.
       {:evidence, id} -> [%{kind: "evidence", label: humanize(id)}]
@@ -94,6 +111,7 @@ defmodule SpaceNova.Progression do
     end)
   end
 
+  defp title("construction.basic_masonry"), do: "Basic masonry"
   defp title("engineering.foundation"), do: "Foundation engineering"
   defp title("energy.storage"), do: "Energy storage"
   defp title("electronics.precision"), do: "Precision electronics"

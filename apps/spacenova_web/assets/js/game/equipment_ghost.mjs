@@ -1,5 +1,4 @@
 import * as THREE from "three"
-import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"
 import {equipmentPreviewPose} from "./equipment_placement_preview.mjs"
 
 export function equipmentProposal(pose, rotation=0) {
@@ -50,6 +49,37 @@ export function disposeEquipmentModel(object){
   for(const m of materials)m.dispose()
   for(const t of textures)t.dispose()
 }
+// Transparent modular previews are original simple masonry geometry. The outer
+// survey envelope is intentionally conservative (door openings and walkable
+// floors require a later movement/settlement geometry implementation).
+export function constructionPreviewModel(blueprint){
+  const [w,h,d]=blueprint.size_m||[]
+  if(![w,h,d].every(v=>Number.isFinite(v)&&v>=.05&&v<=30)||
+     !["foundation","wall","doorway"].includes(blueprint.shape))throw Error("Invalid construction blueprint")
+  const model=new THREE.Group()
+  const material=new THREE.MeshBasicMaterial({color:0x41de99,transparent:true,opacity:.32,depthWrite:false})
+  const lineMaterial=new THREE.LineBasicMaterial({color:0x41de99,transparent:true,opacity:.8})
+  function part(width,height,depth,x,y,z){
+    const geometry=new THREE.BoxGeometry(width,height,depth)
+    const mesh=new THREE.Mesh(geometry,material)
+    mesh.position.set(x,y,z)
+    const lines=new THREE.LineSegments(new THREE.EdgesGeometry(geometry),lineMaterial)
+    mesh.add(lines);model.add(mesh)
+  }
+  if(blueprint.shape==="foundation"){
+    part(w,h,d,0,h/2,0)
+  }else if(blueprint.shape==="wall"){
+    const courses=5
+    for(let i=0;i<courses;i++)part(w,h/courses-.012,d,0,(i+.5)*h/courses,0)
+  }else{
+    const pier=w*.22,lintel=h*.13
+    part(pier,h-lintel,d,-(w-pier)/2,(h-lintel)/2,0)
+    part(pier,h-lintel,d,(w-pier)/2,(h-lintel)/2,0)
+    part(w,lintel,d,0,h-lintel/2,0)
+  }
+  return {model,material,lineMaterial}
+}
+
 function same(a,b){return a&&b&&a.id===b.id&&a.interior===b.interior&&a.channel===b.channel}
 
 export class EquipmentGhost {
@@ -57,11 +87,18 @@ export class EquipmentGhost {
     this.context=context;this.focus=focus;this.generation=0;this.active=null
     this.panel=root.querySelector("#equipment-placement-preview")
     this.status=root.querySelector("#equipment-preview-status")
+    this.title=root.querySelector("#equipment-preview-title")
     this.rotate=root.querySelector("#equipment-preview-rotate")
     this.survey=root.querySelector("#equipment-preview-survey")
     this.rotate?.addEventListener("click",()=>{if(this.active?.model){this.active.rotation+=Math.PI/12;this.active.checked=null;this.frame()}this.focus?.()})
     this.survey?.addEventListener("click",()=>this.check())
     root.querySelector("#equipment-preview-cancel")?.addEventListener("click",()=>{this.cancel();this.focus?.()})
+    window.addEventListener("wheel",e=>{
+      if(this.active?.construction&&this.active.model&&e.deltaY!==0){
+        e.preventDefault();e.stopImmediatePropagation()
+        this.active.rotation+=Math.sign(e.deltaY)*Math.PI/12;this.active.checked=null;this.frame()
+      }
+    },{capture:true,passive:false})
     window.addEventListener("keydown",e=>{
       if(this.active&&e.code==="Escape"){e.preventDefault();e.stopImmediatePropagation();this.cancel();this.focus?.()}
     },true)
@@ -81,6 +118,7 @@ export class EquipmentGhost {
     const token=this.generation
     const state={ctx,rotation:0,entry:item.id,checked:null}
     this.active=state;this.panel.hidden=false
+    if(this.title)this.title.textContent="Equipment placement preview"
     this.rotate.disabled=this.survey.disabled=true
     this.message("Reading owned equipment revision…")
     let model
@@ -89,6 +127,7 @@ export class EquipmentGhost {
       if(descriptor.entry_id!==item.id||descriptor.surface_revision!==ctx.id)throw Error("Equipment context changed")
       const bytes=await readEquipmentAsset(descriptor)
       if(token!==this.generation||!same(ctx,this.context()))return
+      const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js")
       const gltf=await new GLTFLoader().parseAsync(bytes,"")
       model=gltf.scene
       if(token!==this.generation||!same(ctx,this.context())){disposeEquipmentModel(model);return}
@@ -112,6 +151,34 @@ export class EquipmentGhost {
       this.message("Preview unavailable: "+(error?.message||String(error)))
     }
   }
+  async startConstruction(blueprint,slot){
+    this.cancel()
+    const ctx=this.context()
+    if(!ctx||!this.panel)return
+    const token=this.generation
+    const state={ctx,rotation:0,construction:true,blueprintId:blueprint.id,slot,checked:null}
+    this.active=state;this.panel.hidden=false
+    if(this.title)this.title.textContent=blueprint.name+" · construction projector"
+    this.rotate.disabled=this.survey.disabled=true
+    this.message("Checking the equipped projector and researched blueprint…")
+    try{
+      const descriptor=await request(ctx.channel,"construction_descriptor",{blueprint_id:blueprint.id,slot})
+      if(token!==this.generation||!same(ctx,this.context()))return
+      if(descriptor.blueprint?.id!==blueprint.id||descriptor.surface_revision!==ctx.id||
+         descriptor.can_confirm!==false)throw Error("Construction context changed")
+      const [w,h,d]=descriptor.collision.size_m
+      if(JSON.stringify(descriptor.blueprint.size_m)!==JSON.stringify([w,h,d]))throw Error("Construction envelope changed")
+      const art=constructionPreviewModel(descriptor.blueprint)
+      const group=new THREE.Group(),box=new THREE.BoxGeometry(w,h,d)
+      const outline=new THREE.LineSegments(new THREE.EdgesGeometry(box),new THREE.LineBasicMaterial({color:0x41de99}))
+      box.dispose();outline.position.y=h/2
+      group.add(art.model,outline);ctx.interior.node.add(group)
+      Object.assign(state,{descriptor,group,model:art.model,outline,material:art.material,lineMaterial:art.lineMaterial})
+      this.rotate.disabled=false;this.frame()
+    }catch(error){
+      if(token===this.generation)this.message("Projection unavailable: "+(error?.message||String(error)))
+    }
+  }
   frame(){
     const state=this.active
     if(!state)return
@@ -125,20 +192,35 @@ export class EquipmentGhost {
     state.proposal=proposal;state.pose=pose
     state.group.position.set(proposal.x,pose?.y??ctx.world.ground(proposal.x,proposal.z)??ctx.pose.y,proposal.z)
     state.group.rotation.y=proposal.yaw
-    state.outline.material.color.setHex(pose?0x41de99:0xef5350)
+    const enough=!state.construction||state.descriptor.granite_held>=state.descriptor.blueprint.granite
+    const tint=pose&&enough?0x41de99:0xef5350
+    state.outline.material.color.setHex(tint)
+    if(state.construction){state.material.color.setHex(tint);state.lineMaterial.color.setHex(tint)}
     this.survey.disabled=!pose||!!state.busy
-    if(!state.busy)this.message(state.checked||(pose?"Local candidate valid · check with server":"Local placement blocked"))
+    if(!state.busy){
+      const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+state.descriptor.blueprint.granite:""
+      this.message(state.checked||((pose?(enough?"Local candidate valid · check with server":"Insufficient granite · survey only"):"Local placement blocked")+cost))
+    }
   }
   async check(){
     const s=this.active,ctx=this.context()
     if(!s?.pose||s.busy||!same(s.ctx,ctx))return
     const key=s.key;s.busy=true;this.survey.disabled=true;this.message("Checking authoritative position…")
     try{
-      const r=await request(ctx.channel,"equipment_placement_preview",{entry_id:s.entry,...s.proposal})
+      const r=s.construction
+        ?await request(ctx.channel,"construction_survey",{blueprint_id:s.blueprintId,slot:s.slot,...s.proposal})
+        :await request(ctx.channel,"equipment_placement_preview",{entry_id:s.entry,...s.proposal})
       if(this.active!==s||s.key!==key)return
-      if(r.model_sha256!==s.descriptor.model_sha256||r.manifest_sha256!==s.descriptor.manifest_sha256)
-        throw Error("Equipment revision changed")
-      s.checked="Server survey passed · confirmation not enabled"
+      if(s.construction){
+        if(r.blueprint?.id!==s.blueprintId||r.surface_revision!==ctx.id||r.can_confirm!==false)
+          throw Error("Construction context changed")
+        s.descriptor.granite_held=r.granite_held
+        s.checked="Server survey passed · granite "+r.granite_held+"/"+r.blueprint.granite+" · building not enabled"
+      }else{
+        if(r.model_sha256!==s.descriptor.model_sha256||r.manifest_sha256!==s.descriptor.manifest_sha256)
+          throw Error("Equipment revision changed")
+        s.checked="Server survey passed · confirmation not enabled"
+      }
     }catch(error){
       if(this.active===s&&s.key===key)s.checked="Server rejected: "+(error?.message||String(error))
     }finally{

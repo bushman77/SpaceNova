@@ -8,10 +8,12 @@ defmodule SpaceNova.ProgressionTest do
     assert {:ok, view} =
              Progression.project(RegionalCatalog.all(), Knowledge.new(), %{mining: 3, chemistry: 2})
     assert view.available
-    assert length(view.technologies) == 5
+    assert length(view.technologies) == 6
     assert %{state: "opportunity", dependencies: [], site: "Sol / Earth"} =
              Enum.find(view.technologies, &(&1.id == "engineering.foundation"))
     refute Enum.any?(view.technologies, &(&1.id == "sol.earth.drive_restoration"))
+    assert %{dependencies: ["engineering.foundation"], state: "opportunity"} =
+             Enum.find(view.technologies, &(&1.id == "construction.basic_masonry"))
     assert length(view.skills) == 15
     assert %{competency: 0, practice_events: 3} = Enum.find(view.skills, &(&1.id == "mining"))
     assert %{competency: 0, practice_events: 2} = Enum.find(view.skills, &(&1.id == "chemistry"))

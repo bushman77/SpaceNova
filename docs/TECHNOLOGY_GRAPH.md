@@ -1,10 +1,10 @@
 # SpaceNova — interstellar technology dependency graph
 
-Status: regional direction approved December 16, 2026. The default runtime catalogue now contains 24 research definitions across SOL and the first five expansion systems, with staged trial location checks. Facilities, evidence-producing gameplay, recipes and passage authorization remain uncommissioned. See [regional progression](story/REGIONAL_PROGRESSION.md).
+Status: regional direction approved December 16, 2026. The default runtime catalogue now contains 25 research definitions across SOL and the first five expansion systems, with staged trial location checks. Foundation engineering and basic masonry now have portable bench experiments; other facilities, evidence-producing gameplay, industrial recipes and passage authorization remain uncommissioned. See [regional progression](story/REGIONAL_PROGRESSION.md).
 
 ## In-game view (December 16, 2026)
 
-The HUD Progression button opens the Technology tab, a read-only projection of the server's visible graph. Connected nodes show their real dependencies and requirements, with hidden prerequisite identities replaced by a generic undiscovered label. Selecting a node explains missing evidence, facility, skills and research location. The graph does not start research, grant knowledge or authorize manufacture or travel. The companion Skills tab displays independent competency and verified practice.
+The HUD Progression button opens the Technology tab, a read-only projection of the server's visible graph. Connected nodes show their real dependencies and requirements, with hidden prerequisite identities replaced by a generic undiscovered label. Selecting a node explains missing evidence, facility, skills and research location. The graph itself does not grant knowledge or authorize manufacture or travel. The Foundation engineering and Basic masonry inspectors now offer material-backed staged actions at the portable Basic Research Bench. Basic masonry has three projector blueprint unlocks; these are survey designs, not yet commissioned construction recipes. The companion Skills tab displays independent competency and verified practice.
 
 ## Design contract
 

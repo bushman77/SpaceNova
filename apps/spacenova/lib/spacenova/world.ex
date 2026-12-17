@@ -640,14 +640,15 @@ defmodule SpaceNova.World do
     with {:ok, session} <- SessionManager.fetch(SessionManager, session_id) do
       with {:ok, view} <- InventoryView.snapshot(session.player_id, active_configuration(session.player_id)),
            {:ok, personal} <- SpaceNova.World.SurfaceEquipment.inventory(session.player_id) do
-        enabled = SpaceNova.World.SurfaceGathering.enabled?() and
-          match?({:ok, true}, Simulation.surface_equipment_preview(session_id, fn facts ->
-            {:ok, SpaceNova.World.SurfaceGathering.crafting_available?(facts)}
-          end))
+        surface_facts = case Simulation.surface_equipment_preview(session_id, fn facts -> {:ok, facts} end) do
+          {:ok, facts} -> facts
+          _ -> %{}
+        end
+        enabled = SpaceNova.World.SurfaceGathering.crafting_available?(surface_facts)
         crafting = %{enabled: enabled, recipes: if(enabled,
           do: Core.Inventory.PersonalCraft.recipes(Core.Inventory.Catalog.all()), else: [])}
         progression =
-          case SpaceNova.Progression.snapshot(session.player_id) do
+          case SpaceNova.Progression.snapshot(session.player_id, surface_facts, personal.entries) do
             {:ok, snapshot} -> snapshot
             {:error, _} -> %{available: false}
           end
@@ -733,6 +734,32 @@ defmodule SpaceNova.World do
     end)
   end
   def personal_slot(_, _), do: {:error, :invalid_slot_request}
+
+  @doc "Run an explicitly selected portable bench experiment at the verified surface position."
+  def starter_research(session_id, %{"technology_id" => id, "stage" => stage})
+      when is_binary(id) and byte_size(id) in 1..64 and stage in ["start", "analysis", "prototype", "validation"] do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.IndustrialInventory.starter_research(facts, id, stage)
+    end)
+  end
+  def starter_research(_, _), do: {:error, :invalid_research_step}
+
+  def construction_descriptor(session_id, %{"blueprint_id" => id, "slot" => slot})
+      when is_binary(id) and byte_size(id) in 1..64 and slot in ["primary", "secondary"] do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceEquipment.construction_project(facts.user_id, id, slot, facts)
+    end)
+  end
+  def construction_descriptor(_, _), do: {:error, :invalid_blueprint}
+
+  def construction_survey(session_id, %{"blueprint_id" => id, "slot" => slot, "x" => x, "z" => z, "yaw" => yaw})
+      when is_binary(id) and byte_size(id) in 1..64 and slot in ["primary", "secondary"] and
+           is_number(x) and is_number(z) and is_number(yaw) do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.SurfaceEquipment.construction_project(facts.user_id, id, slot, facts, %{x: x, z: z, yaw: yaw})
+    end)
+  end
+  def construction_survey(_, _), do: {:error, :invalid_blueprint}
 
   @doc "Read restored public equipment instances from the live surface revision."
   def surface_equipment_snapshot(session_id) do

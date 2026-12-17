@@ -10,6 +10,8 @@ level.
 
 The HUD Progression button opens a Skills tab listing each pilot's stored competency and verified practice count independently. New settled basic polymer, power pack and cutter crafts record one chemistry, energy systems and mechanical engineering event respectively; a completed powered deposit cut records one mining event. Only successful new receipts count, atomically alongside inventory changes. Failed or replayed requests, equipment grants and earlier historical work do not count. The Skills view does not advance competency or grant bonuses. Starter hand crafting remains ungated.
 
+The portable research bench additionally records one mechanical engineering practice event when foundation engineering is first validated, and one construction practice event when basic masonry is first validated. Failed stages and replays do not record practice. Projector surveys are advisory and do not grant construction practice. Competency advancement remains disabled.
+
 ## What a skill is here
 
 A skill is competency in one discipline, held by one pilot, earned by doing

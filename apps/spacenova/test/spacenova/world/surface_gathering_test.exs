@@ -221,4 +221,73 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{nodes: nodes}} = SurfaceGathering.snapshot(near)
     assert Enum.any?(nodes, &(&1.id == "hab-v1-plant_fibre-1_0"))
   end
+
+  test "portable bench trials consume once, validate in order and unlock only the studied masonry designs" do
+    alias SpaceNova.Research
+    alias SpaceNova.World.SurfaceEquipment
+
+    pilot = player_account_fixture()
+    other = player_account_fixture()
+    near = facts(pilot.id, 4.0, 10.5) |> Map.put(:occupied_bounds, [])
+    foundation = "engineering.foundation"
+    masonry = "construction.basic_masonry"
+    assert {:error, :basic_research_bench_required} = Inventory.starter_research(near, foundation, "start")
+    {:ok, bag} = Inventory.provision(pilot.id, "personal", "personal", 100_000, 100_000)
+    for {item, quantity} <- [{"scrap_metal", 7}, {"branch", 3}, {"copper_wire", 2},
+      {"salvaged_energy_cell", 1}, {"basic_polymer", 1}, {"granite", 1}, {"basic_power_pack", 1}] do
+      assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, item, quantity, "starter-" <> item)
+    end
+    assert {:ok, {:crafted, _}} = Inventory.craft_personal(pilot.id, "basic_research_bench", "bench")
+    assert {:ok, {:crafted, projector}} = Inventory.craft_personal(pilot.id, "construction_projector", "projector")
+    assert {:ok, _} = Inventory.equip(pilot.id, bag.id, projector, slot: "secondary")
+    assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot.id)
+    pack = Enum.find(entries, &(&1.item_id == "basic_power_pack"))
+    assert {:ok, _} = Inventory.equip(pilot.id, bag.id, pack.id)
+    assert {:error, _} = SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near)
+    assert {:error, :return_to_earth_settlement} =
+      Inventory.starter_research(facts(pilot.id, 85.0, 20.0), foundation, "start")
+    assert {:error, :unexpected_research_stage} = Inventory.starter_research(near, foundation, "validation")
+    assert {:error, _} = Inventory.starter_research(near, masonry, "start")
+    refute MapSet.member?(Research.knowledge(pilot.id).evidence, "earth.granite_sample")
+    assert {:ok, %{entries: after_rejection}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(after_rejection, &(&1.item_id == "granite")).quantity == 1
+    assert {:ok, %{stage: "analysis"}} = Inventory.starter_research(near, foundation, "start")
+    assert {:ok, %{stage: "analysis", already_recorded: true}} =
+      Inventory.starter_research(near, foundation, "start")
+    assert {:ok, %{stage: "prototype"}} = Inventory.starter_research(near, foundation, "analysis")
+    assert {:ok, %{stage: "prototype", already_recorded: true}} =
+      Inventory.starter_research(near, foundation, "analysis")
+    assert {:ok, %{stage: "validation"}} = Inventory.starter_research(near, foundation, "prototype")
+    assert {:ok, %{stage: "acquired"}} = Inventory.starter_research(near, foundation, "validation")
+    assert Research.researched?(pilot.id, foundation)
+    assert SurfaceEquipment.construction_blueprints(pilot.id) == []
+
+    for {stage, next} <- [{"start", "analysis"}, {"analysis", "prototype"},
+      {"prototype", "validation"}, {"validation", "acquired"}] do
+      assert {:ok, %{stage: ^next}} = Inventory.starter_research(near, masonry, stage)
+      assert {:ok, %{stage: ^next, already_recorded: true}} =
+        Inventory.starter_research(near, masonry, stage)
+      if stage == "analysis" do
+        assert {:error, :insufficient_materials} = Inventory.starter_research(near, masonry, "prototype")
+        refute Research.researched?(pilot.id, masonry)
+        assert {:ok, {:granted, _}} = Inventory.grant(pilot.id, bag.id, "granite", 8, "extra-granite")
+      end
+    end
+    assert Research.researched?(pilot.id, masonry)
+    refute Research.researched?(other.id, masonry)
+    assert SurfaceEquipment.construction_blueprints(other.id) == []
+    assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 3
+    assert SpaceNova.Skills.practice_counts(pilot.id) == %{mechanical_engineering: 1, construction: 1}
+    assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot.id)
+    assert Enum.find(entries, &(&1.item_id == "granite")).quantity == 6
+    refute Enum.any?(entries, &(&1.item_id in ["scrap_metal", "branch"]))
+    assert {:error, _} = SurfaceEquipment.construction_project(pilot.id, "granite_wall", "primary", near)
+    assert {:ok, %{can_confirm: false, granite_held: 6, blueprint: %{id: "granite_wall"}}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near)
+    assert {:ok, %{can_confirm: false, pose: %{x: 4.0}}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near, %{x: 4.0, z: 8.0, yaw: 0.0})
+    assert {:error, :placement_blocked} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near, %{x: 50.0, z: 8.0, yaw: 0.0})
+    assert {:ok, %{entries: ^entries}} = Inventory.personal_snapshot(pilot.id)
+  end
 end

@@ -47,7 +47,7 @@ function requirementItem(doc,expression){
     (expression.satisfied?"✓ ":"• ")+expression.label)
 }
 
-function renderRequirements(inspector,node){
+function renderRequirements(inspector,node,onWork,busy){
   const doc=inspector.ownerDocument
   if(!node){inspector.replaceChildren(el(doc,"p","","Select a technology."));return}
   const title=el(doc,"h3","progression-detail-title",node.name)
@@ -74,6 +74,22 @@ function renderRequirements(inspector,node){
         list.append(el(doc,"li","progression-unmet",value))
       }
       inspector.append(list)
+    }
+  }
+  const work=node.starter_work
+  if(work){
+    inspector.append(el(doc,"h4","progression-subtitle","Portable research bench"))
+    if(work.inputs?.length)inspector.append(el(doc,"p","progression-muted",
+      work.inputs.map(input=>input.name+" "+input.held+"/"+input.quantity).join(" · ")))
+    const button=el(doc,"button","nav-button w-full text-xs",work.label)
+    button.type="button";button.disabled=busy||!work.ready||!onWork
+    button.addEventListener("click",()=>{if(!button.disabled)onWork(node.id,work.stage)})
+    inspector.append(button)
+    if(!work.ready){
+      const reason={basic_research_bench_required:"Craft and carry a Basic Research Bench.",
+        return_to_earth_settlement:"Return to the Earth settlement to unfold the bench.",
+        requirements_unmet:"Meet prerequisites and supply the required materials."}
+      inspector.append(el(doc,"p","progression-muted",reason[work.reason]||"Research step unavailable."))
     }
   }
   if(node.unlocks?.length){
@@ -106,7 +122,7 @@ function edgesOnCanvas(graph,canvas,buttons,edges,nodes){
   }
 }
 
-export function renderTechnology(container,progression,selectedId,onSelect){
+export function renderTechnology(container,progression,selectedId,onSelect,onWork,busy=false){
   if(!container)return ()=>{}
   const doc=container.ownerDocument
   if(!progression?.available){
@@ -132,7 +148,7 @@ export function renderTechnology(container,progression,selectedId,onSelect){
   const select=id=>{
     if(!index.has(id))return
     for(const [key,button] of buttons)button.setAttribute("aria-pressed",String(key===id))
-    renderRequirements(inspector,index.get(id));onSelect?.(id)
+    renderRequirements(inspector,index.get(id),onWork,busy);onSelect?.(id)
   }
   for(const layer of layers){
     const column=el(doc,"div","progression-layer")
@@ -151,7 +167,7 @@ export function renderTechnology(container,progression,selectedId,onSelect){
   }
   scroll.append(graph);layout.append(scroll,inspector)
   container.replaceChildren(
-    el(doc,"p","progression-note","Discovered technologies · Experimental research requires commissioned facilities and verified results."),
+    el(doc,"p","progression-note","Discovered technologies · Complete the introductory experiments at a portable research bench; other facilities remain unavailable."),
     layout)
   select(index.has(selectedId)?selectedId:nodes[0].id)
   const win=doc.defaultView

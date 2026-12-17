@@ -92,7 +92,7 @@ const row = label => {
 }
 
 export class PilotInventoryPanel {
-  constructor({root, fetch, mutate, onOpen, onPreview, activeHeldSlot} = {}) {
+  constructor({root, fetch, mutate, onOpen, onPreview, onConstruction, activeHeldSlot} = {}) {
     this.root = root
     this.fetch = fetch
     this.mutate = mutate
@@ -100,6 +100,7 @@ export class PilotInventoryPanel {
     this.pendingCraft = new Map()
     this.onOpen = onOpen
     this.onPreview = onPreview
+    this.onConstruction = onConstruction
     this.activeHeldSlot = activeHeldSlot
     this.opened = false
     this.busy = false
@@ -182,6 +183,7 @@ export class PilotInventoryPanel {
     if (!this.opened || this.busy || this.mutating || !this.data?.personal?.crafting?.enabled ||
         typeof this.mutate !== "function") return
     this.mutating = true
+    if(event==="starter_research")this.render()
     this.renderCrafting()
     this.renderDetails(this.entriesForTab().find(item=>item.id===this.selectedId))
     this.status("Processing…")
@@ -193,6 +195,7 @@ export class PilotInventoryPanel {
       if (!this.opened) return
       if (ok) this.refresh()
       else {
+        if(event==="starter_research")this.render()
         this.renderCrafting()
         this.renderDetails(this.entriesForTab().find(item=>item.id===this.selectedId))
         this.status("Action unavailable: " + text(reply?.reason || "link error").replaceAll("_", " "))
@@ -336,6 +339,20 @@ export class PilotInventoryPanel {
         button.addEventListener("click",()=>this.change("personal_slot",{entry_id:item.id,action:"equip",slot:slot.id}))
         return button
       }))
+      if(enabled&&item?.item_id==="construction_projector"&&item?.slot&&item.condition>0&&this.onConstruction){
+        const blueprints=this.data?.progression?.blueprints||[]
+        if(!blueprints.length){
+          const hint=document.createElement("p");hint.className="text-xs text-slate-400"
+          hint.textContent="Research Basic masonry to unlock construction blueprints.";actions.append(hint)
+        }
+        for(const design of blueprints){
+          const button=document.createElement("button")
+          button.type="button";button.className="nav-button w-full text-xs"
+          button.textContent="Project "+design.name+" ("+design.granite+" granite)"
+          button.disabled=this.busy||this.mutating
+          button.addEventListener("click",()=>this.onConstruction(item,design));actions.append(button)
+        }
+      }
       actions.hidden=!actions.childElementCount
     }
   }
@@ -490,7 +507,8 @@ export class PilotInventoryPanel {
       if(details)details.hidden=true
       if(count)count.textContent=""
       if(this.tab==="technology")this.progressionCleanup=renderTechnology(
-        target("#pilot-inventory-technology"),view.progression,this.selectedTechnology,id=>{this.selectedTechnology=id})
+        target("#pilot-inventory-technology"),view.progression,this.selectedTechnology,id=>{this.selectedTechnology=id},
+        (id,stage)=>this.change("starter_research",{technology_id:id,stage}),this.mutating||this.busy)
       else renderSkills(target("#pilot-inventory-skills"),view.progression)
       return
     }

@@ -10,6 +10,10 @@ defmodule Core.Inventory.PersonalCraft do
      %{"scrap_metal" => 3, "copper_wire" => 2, "salvaged_energy_cell" => 2, "basic_polymer" => 2}},
     {"basic_cutter", "Basic Cutter", :tool, nil, 900, 600,
      %{"scrap_metal" => 3, "plant_fibre" => 2, "polymer_scrap" => 1, "copper_wire" => 1}},
+    {"basic_research_bench", "Basic Research Bench", :equipment, nil, 2200, 1600,
+     %{"scrap_metal" => 3, "branch" => 2, "copper_wire" => 1, "salvaged_energy_cell" => 1}},
+    {"construction_projector", "Construction Projector", :tool, nil, 1000, 700,
+     %{"scrap_metal" => 2, "copper_wire" => 1, "basic_polymer" => 1}},
     {"fibre_wraps", "Fibre Wraps", :equipment, :hands, 150, 300, %{"plant_fibre" => 4}},
     {"improvised_boots", "Improvised Boots", :equipment, :feet, 180, 300,
      %{"plant_fibre" => 2, "polymer_scrap" => 1}},
@@ -23,7 +27,7 @@ defmodule Core.Inventory.PersonalCraft do
     Enum.map(@recipes, fn {id, name, category, slot, mass, volume, materials} ->
       %ItemDefinition{id: id, name: name, category: category, mass_g: mass, volume_ml: volume,
         stack_limit: if(category == :material, do: 100, else: 1),
-        held_slots: if(id == "basic_cutter", do: ["primary", "secondary"], else: []),
+        held_slots: if(id in ["basic_cutter", "construction_projector"], do: ["primary", "secondary"], else: []),
         requirements: %Requirements{id: id, category: category, slot: slot,
           manufacture: %Step{materials: materials}}}
     end)

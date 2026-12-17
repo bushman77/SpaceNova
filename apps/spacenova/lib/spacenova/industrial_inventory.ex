@@ -257,6 +257,72 @@ defmodule SpaceNova.IndustrialInventory do
 
   def craft_personal(_, _, _), do: {:error, :invalid_craft_request}
 
+  @doc "Perform one material-backed, server-authored portable bench experiment."
+  def starter_research(%{user_id: user_id} = facts, id, requested_stage) when is_integer(user_id) do
+    alias Core.Technology.StarterResearch
+    alias SpaceNova.Research
+    alias SpaceNova.World.SurfaceResearch
+
+    Repo.transaction(fn ->
+      lock_account!(user_id)
+      plan = case StarterResearch.plan(id) do
+        {:ok, plan} -> plan
+        :error -> Repo.rollback(:unknown_technology)
+      end
+      action = unwrap!(StarterResearch.step(id, requested_stage))
+      storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal") ||
+        Repo.rollback(:basic_research_bench_required)
+      storage = lock_storage!(user_id, storage.id)
+      before = load(storage)
+      row = SurfaceResearch.trial(user_id, id)
+      stage = SurfaceResearch.stage(row)
+      kit = SurfaceResearch.bench(before.entries, if(row && stage != "acquired", do: row.facility_id, else: nil))
+      {anchor, position} =
+        case SurfaceResearch.anchor(facts, kit) do
+          {:ok, anchor, position} -> {anchor, position}
+          {:error, reason} -> Repo.rollback(reason)
+        end
+
+      cond do
+        stage == "acquired" ->
+          %{technology_id: id, stage: stage, already_recorded: true}
+
+        requested_stage == "start" and row != nil and row.facility_id == anchor.id ->
+          %{technology_id: id, stage: stage, already_recorded: true}
+
+        requested_stage != stage ->
+          with {:ok, event} <- StarterResearch.event(requested_stage),
+               true <- row != nil and (row.trial_proofs || %{})[Atom.to_string(event)] ==
+                 SurfaceResearch.proof(id, requested_stage, anchor.id) do
+            %{technology_id: id, stage: stage, already_recorded: true}
+          else
+            _ -> Repo.rollback(:unexpected_research_stage)
+          end
+
+        true ->
+          after_work = unwrap!(Container.consume_materials(before, action.materials, Catalog.all()))
+          persist!(storage, before, after_work)
+
+          next =
+            if requested_stage == "start" do
+              # Evidence attaches to actual work: the kit contains the
+              # workshop reference; the granite sample is consumed above.
+              unwrap!(Research.record_evidence(user_id, plan.evidence, anchor.id))
+              unwrap!(Research.start_trial(user_id, id, anchor, position))
+              "analysis"
+            else
+              {:ok, event} = StarterResearch.event(requested_stage)
+              proof = SurfaceResearch.proof(id, requested_stage, anchor.id)
+              {_, next} = unwrap!(Research.record_trial_result(user_id, id, event, proof, anchor, position))
+              if next == "acquired", do: record_practice!(user_id, plan.discipline)
+              next
+            end
+          %{technology_id: id, stage: next, already_recorded: false}
+      end
+    end)
+  end
+  def starter_research(_, _, _), do: {:error, :invalid_research_step}
+
   @doc "Move items between storage owned by the same pilot."
   def transfer(user_id, from_id, to_id, entry_id, quantity, opts \\ [])
 
