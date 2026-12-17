@@ -302,7 +302,13 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{can_confirm: false, pose: %{x: 92.5}}} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", wild,
         %{x: 92.5, z: 20.0, yaw: 0.0})
-    edge = %{wild | pilot: %{wild.pilot | x: 94.0}}
+    # First isolate player collision, then move clear so the same proposal
+    # reaches the territory-boundary validation rather than failing earlier.
+    overlapping = %{wild | pilot: %{wild.pilot | x: 94.0}}
+    assert {:error, :placement_blocked} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", overlapping,
+        %{x: 95.0, z: 20.0, yaw: 0.0})
+    edge = %{wild | pilot: %{wild.pilot | x: 93.0}}
     assert {:error, :outside_owned_territory} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", edge,
         %{x: 95.0, z: 20.0, yaw: 0.0})
