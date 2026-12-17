@@ -764,9 +764,21 @@ defmodule SpaceNova.World do
   @doc "Read restored public equipment instances from the live surface revision."
   def surface_equipment_snapshot(session_id) do
     Simulation.surface_equipment_preview(session_id, fn facts ->
-      Core.World.CompiledSurface.equipment_snapshot(facts.surface_revision)
+      SpaceNova.World.TerritorialClaim.snapshot(facts)
     end)
   end
+
+  def place_territorial_claim(session_id, %{"entry_id" => entry_id, "request_key" => request_key,
+        "x" => x, "z" => z, "yaw" => yaw})
+      when is_binary(entry_id) and byte_size(entry_id) <= 64 and
+             is_binary(request_key) and byte_size(request_key) in 1..128 and
+             is_number(x) and is_number(z) and is_number(yaw) do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.IndustrialInventory.claim_territory(facts.user_id, entry_id, request_key,
+        %{x: x, z: z, yaw: yaw}, facts)
+    end)
+  end
+  def place_territorial_claim(_, _), do: {:error, :invalid_placement_request}
 
   @doc "Advisory survey from the authenticated live surface position."
   def surface_equipment_preview(session_id, %{

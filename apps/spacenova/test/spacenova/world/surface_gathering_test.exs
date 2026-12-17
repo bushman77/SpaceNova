@@ -288,10 +288,54 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:error, _} = SurfaceEquipment.construction_project(pilot.id, "granite_wall", "primary", near)
     assert {:ok, %{can_confirm: false, granite_held: 6, blueprint: %{id: "granite_wall"}}} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near)
-    assert {:ok, %{can_confirm: false, pose: %{x: 4.0}}} =
+    assert {:error, :territorial_claim_required} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near, %{x: 4.0, z: 8.0, yaw: 0.0})
-    assert {:error, :placement_blocked} =
+    assert {:error, :territorial_claim_required} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near, %{x: 50.0, z: 8.0, yaw: 0.0})
     assert {:ok, %{entries: ^entries}} = Inventory.personal_snapshot(pilot.id)
+    assert {:ok, {:granted, claim_kit}} = Inventory.grant(pilot.id, bag.id, "territorial_claim", 1, "claim-kit")
+    wild = facts(pilot.id, 90.0, 20.0) |> Map.put(:occupied_bounds, [])
+    assert {:ok, %{kind: "territorial_claim", owned: true}} =
+      Inventory.claim_territory(pilot.id, claim_kit, "masonry-plot", %{x: 90.0, z: 17.5, yaw: 0.0}, wild)
+    assert {:ok, %{can_confirm: false, pose: %{x: 92.5}}} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", wild,
+        %{x: 92.5, z: 20.0, yaw: 0.0})
+    edge = %{wild | pilot: %{wild.pilot | x: 94.0}}
+    assert {:error, :outside_owned_territory} =
+      SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", edge,
+        %{x: 95.0, z: 20.0, yaw: 0.0})
+  end
+
+  test "claim confirmation is durable, consumes once and protects the whole plot" do
+    alias SpaceNova.World.{SurfaceEquipment, TerritorialClaim, EquipmentRestoration}
+    pilot = player_account_fixture()
+    rival = player_account_fixture()
+    {:ok, bag} = Inventory.provision(pilot.id, "personal", "personal", 100_000, 100_000)
+    {:ok, other_bag} = Inventory.provision(rival.id, "personal", "personal", 100_000, 100_000)
+    {:ok, {:granted, kit}} = Inventory.grant(pilot.id, bag.id, "territorial_claim", 1, "claim-kit")
+    {:ok, {:granted, other_kit}} = Inventory.grant(rival.id, other_bag.id, "territorial_claim", 1, "claim-kit")
+    near = facts(pilot.id, 77.0, 0.0) |> Map.put(:occupied_bounds, [])
+    blocked = %{x: 79.0, z: 0.0, yaw: 0.0}
+    assert {:error, :territory_unavailable} = Inventory.claim_territory(pilot.id, kit, "blocked", blocked, near)
+    assert {:ok, %{entries: [%{id: ^kit}]}} = Inventory.personal_snapshot(pilot.id)
+    wild = facts(pilot.id, 90.0, 20.0) |> Map.put(:occupied_bounds, [])
+    pose = %{x: 90.0, z: 17.5, yaw: 0.0}
+    assert {:ok, %{can_confirm: true, territory: %{min_x: 85.0, max_x: 95.0}}} =
+      SurfaceEquipment.preview(pilot.id, kit, pose, wild)
+    assert {:ok, %{id: id, owned: true}} = Inventory.claim_territory(pilot.id, kit, "first", pose, wild)
+    assert {:ok, %{entries: []}} = Inventory.personal_snapshot(pilot.id)
+    assert {:ok, %{id: ^id}} = Inventory.claim_territory(pilot.id, kit, "first", pose, wild)
+    assert {:error, :request_key_conflict} =
+      Inventory.claim_territory(pilot.id, kit, "first", %{pose | x: 91.0}, wild)
+    refute CompiledSurface.valid?(90.0, 17.5)
+    assert CompiledSurface.valid?(92.0, 18.0)
+    assert {:ok, %{instances: [%{id: ^id, owned: true}]}} = TerritorialClaim.snapshot(wild)
+    competitor = facts(rival.id, 97.0, 20.0) |> Map.put(:occupied_bounds, [])
+    assert {:ok, %{instances: [%{id: ^id, owned: false}]}} = TerritorialClaim.snapshot(competitor)
+    assert {:error, :territory_unavailable} =
+      Inventory.claim_territory(rival.id, other_kit, "overlap", %{x: 97.0, z: 17.5, yaw: 0.0}, competitor)
+    assert {:ok, %{entries: [%{id: ^other_kit}]}} = Inventory.personal_snapshot(rival.id)
+    assert :ok = EquipmentRestoration.restore()
+    refute CompiledSurface.valid?(90.0, 17.5)
   end
 end

@@ -399,6 +399,13 @@ defmodule SpaceNovaWeb.WorldChannel do
     end
   end
 
+  def handle_in("territorial_claim_place", input, socket) do
+    case World.place_territorial_claim(socket.assigns.world_session_id, input) do
+      {:ok, claim} -> {:reply, {:ok, claim}, socket}
+      {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, socket}
+    end
+  end
+
   def handle_in("equipment_placement_preview", input, socket) do
     case World.surface_equipment_preview(socket.assigns.world_session_id, input) do
       {:ok, preview} -> {:reply, {:ok, preview}, socket}

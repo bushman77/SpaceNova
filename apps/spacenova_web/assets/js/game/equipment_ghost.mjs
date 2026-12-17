@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import {equipmentPreviewPose} from "./equipment_placement_preview.mjs"
+import {claimConsole,claimHologram} from "./territorial_claim.mjs"
 
 export function equipmentProposal(pose, rotation=0) {
   return {
@@ -83,8 +84,8 @@ export function constructionPreviewModel(blueprint){
 function same(a,b){return a&&b&&a.id===b.id&&a.interior===b.interior&&a.channel===b.channel}
 
 export class EquipmentGhost {
-  constructor({root,context,focus}){
-    this.context=context;this.focus=focus;this.generation=0;this.active=null
+  constructor({root,context,focus,onClaimPlaced}){
+    this.context=context;this.focus=focus;this.onClaimPlaced=onClaimPlaced;this.generation=0;this.active=null
     this.panel=root.querySelector("#equipment-placement-preview")
     this.status=root.querySelector("#equipment-preview-status")
     this.title=root.querySelector("#equipment-preview-title")
@@ -92,6 +93,8 @@ export class EquipmentGhost {
     this.survey=root.querySelector("#equipment-preview-survey")
     this.rotate?.addEventListener("click",()=>{if(this.active?.model){this.active.rotation+=Math.PI/12;this.active.checked=null;this.frame()}this.focus?.()})
     this.survey?.addEventListener("click",()=>this.check())
+    this.confirm=root.querySelector("#equipment-preview-confirm")
+    this.confirm?.addEventListener("click",()=>this.placeClaim())
     root.querySelector("#equipment-preview-cancel")?.addEventListener("click",()=>{this.cancel();this.focus?.()})
     window.addEventListener("wheel",e=>{
       if(this.active?.construction&&this.active.model&&e.deltaY!==0){
@@ -110,6 +113,7 @@ export class EquipmentGhost {
     disposeEquipmentModel(this.active?.group)
     this.active=null
     if(this.panel)this.panel.hidden=true
+    if(this.confirm)this.confirm.hidden=true
   }
   async start(item){
     this.cancel()
@@ -125,6 +129,16 @@ export class EquipmentGhost {
     try{
       const descriptor=await request(ctx.channel,"equipment_preview_asset",{entry_id:item.id})
       if(descriptor.entry_id!==item.id||descriptor.surface_revision!==ctx.id)throw Error("Equipment context changed")
+      if(descriptor.kind==="territorial_claim"){
+        if(token!==this.generation||!same(ctx,this.context()))return
+        model=claimConsole()
+        model.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}})
+        const group=new THREE.Group(),outline=claimHologram()
+        group.add(model,outline);ctx.interior.node.add(group)
+        Object.assign(state,{descriptor,group,model,outline,claim:true})
+        if(this.title)this.title.textContent="Territorial Claim · 10 × 10 m"
+        this.rotate.disabled=false;this.frame();return
+      }
       const bytes=await readEquipmentAsset(descriptor)
       if(token!==this.generation||!same(ctx,this.context()))return
       const {GLTFLoader}=await import("three/addons/loaders/GLTFLoader.js")
@@ -188,24 +202,44 @@ export class EquipmentGhost {
     const proposal=equipmentProposal(ctx.pose,state.rotation)
     const pose=equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
     const key=JSON.stringify(proposal)
-    if(state.key!==key){state.key=key;state.checked=null}
+    if(state.key!==key){state.key=key;state.checked=null;state.approved=false;state.rejected=false;state.requestKey=null}
     state.proposal=proposal;state.pose=pose
     state.group.position.set(proposal.x,pose?.y??ctx.world.ground(proposal.x,proposal.z)??ctx.pose.y,proposal.z)
     state.group.rotation.y=proposal.yaw
+    if(state.claim)state.outline.rotation.y=-proposal.yaw
+    if(this.confirm){this.confirm.hidden=!state.claim;this.confirm.disabled=!state.approved||!pose||!!state.busy}
     const enough=!state.construction||state.descriptor.granite_held>=state.descriptor.blueprint.granite
-    const tint=pose&&enough?0x41de99:0xef5350
+    const tint=pose&&enough&&!state.rejected?0x41de99:0xef5350
     state.outline.material.color.setHex(tint)
     if(state.construction){state.material.color.setHex(tint);state.lineMaterial.color.setHex(tint)}
     this.survey.disabled=!pose||!!state.busy
     if(!state.busy){
       const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+state.descriptor.blueprint.granite:""
-      this.message(state.checked||((pose?(enough?"Local candidate valid · check with server":"Insufficient granite · survey only"):"Local placement blocked")+cost))
+      this.message(state.checked||((pose?(enough?"Local candidate valid · check with server":"Insufficient granite · survey only"):"Local placement blocked"+(state.claim?" · leave protected Gateway and avoid other claims":state.construction?" · build within your claimed land":""))+cost))
+    }
+  }
+  async placeClaim(){
+    const s=this.active,ctx=this.context()
+    if(!s?.claim||!s.approved||!s.pose||s.busy||!same(s.ctx,ctx))return
+    const key=s.key,proposal={...s.proposal}
+    s.requestKey??=crypto.randomUUID()
+    s.busy=true;this.confirm.disabled=true;this.survey.disabled=true
+    this.message("Commissioning territorial claim…")
+    try{
+      const row=await request(ctx.channel,"territorial_claim_place",{entry_id:s.entry,request_key:s.requestKey,...proposal})
+      if(row.kind!=="territorial_claim"||!row.owned)throw Error("Invalid claim receipt")
+      if(this.active===s)this.cancel()
+      this.onClaimPlaced?.();this.focus?.()
+    }catch(error){
+      if(this.active===s&&s.key===key)s.checked="Claim not confirmed: "+(error?.message||String(error))+" · retry"
+    }finally{
+      if(this.active===s){s.busy=false;this.frame()}
     }
   }
   async check(){
     const s=this.active,ctx=this.context()
     if(!s?.pose||s.busy||!same(s.ctx,ctx))return
-    const key=s.key;s.busy=true;this.survey.disabled=true;this.message("Checking authoritative position…")
+    const key=s.key;s.busy=true;s.rejected=false;this.survey.disabled=true;this.message("Checking authoritative position…")
     try{
       const r=s.construction
         ?await request(ctx.channel,"construction_survey",{blueprint_id:s.blueprintId,slot:s.slot,...s.proposal})
@@ -216,13 +250,17 @@ export class EquipmentGhost {
           throw Error("Construction context changed")
         s.descriptor.granite_held=r.granite_held
         s.checked="Server survey passed · granite "+r.granite_held+"/"+r.blueprint.granite+" · building not enabled"
+      }else if(s.claim){
+        if(r.kind!=="territorial_claim"||r.surface_revision!==ctx.id||r.can_confirm!==true)
+          throw Error("Territorial claim context changed")
+        s.approved=true;s.checked="Server survey passed · confirm to claim this land"
       }else{
         if(r.model_sha256!==s.descriptor.model_sha256||r.manifest_sha256!==s.descriptor.manifest_sha256)
           throw Error("Equipment revision changed")
         s.checked="Server survey passed · confirmation not enabled"
       }
     }catch(error){
-      if(this.active===s&&s.key===key)s.checked="Server rejected: "+(error?.message||String(error))
+      if(this.active===s&&s.key===key){s.approved=false;s.rejected=true;s.checked="Server rejected: "+(error?.message||String(error))}
     }finally{
       if(this.active===s){s.busy=false;this.frame();this.focus?.()}
     }

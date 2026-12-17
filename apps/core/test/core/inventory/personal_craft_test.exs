@@ -59,4 +59,13 @@ defmodule Core.Inventory.PersonalCraftTest do
       Enum.filter(equipped.entries, &(&1.id == "projector"))
     assert Enum.any?(equipped.entries, &(&1.item_id == "basic_research_bench"))
   end
+  test "a territorial claim is a single placeable equipment kit made from starter salvage" do
+    catalog = Catalog.all()
+    original = bag([e("a", "scrap_metal", 3), e("b", "basic_polymer", 1),
+      e("c", "copper_wire", 1), e("d", "salvaged_energy_cell", 1)])
+    assert {:ok, %{category: :equipment, stack_limit: 1, held_slots: []}} =
+      Catalog.fetch("territorial_claim", catalog)
+    assert {:ok, result} = PersonalCraft.craft(original, "territorial_claim", "claim", catalog)
+    assert [%Entry{id: "claim", item_id: "territorial_claim", quantity: 1, slot: nil}] = result.entries
+  end
 end

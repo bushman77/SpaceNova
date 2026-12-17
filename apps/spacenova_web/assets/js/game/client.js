@@ -642,6 +642,11 @@ class SpaceClient {
         return {id, interior, world: player.world, pose: player.pose, channel: this.channel}
       },
       focus: () => this.canvas.focus({preventScroll: true}),
+      onClaimPlaced: () => {
+        this.surfaceEquipment?.refresh()
+        this.surfaceGathering?.refreshEquipment()
+        if(this.inventoryPanel?.opened)this.inventoryPanel.refresh()
+      },
     })
     this.inventoryPanel = new PilotInventoryPanel({
       root: this.root.querySelector("#pilot-inventory-panel"),

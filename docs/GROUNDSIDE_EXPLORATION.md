@@ -110,3 +110,30 @@ The tool and reticle are regional Three.js scene objects rather than a desktop-o
 - Inventory tiles and the equipped power-pack slot display per-instance charge percentages. The existing icon indicates charge level (empty red, low amber, charged green); the inspection panel displays remaining joules separately from condition. A recharge restores the regular name and charge display on the next authenticated inventory refresh. No migration.
 - 76 locally available Node tests passed, including distinct empty/full icons, backpack and equipped-slot labels and inspection details. Added an ExUnit persistence/read-model regression for partial, empty, equipped, fresh and recharged packs; Mix/Elixir unavailable here, so server tests and mix precommit remain pending. In-game equip, depletion and recharge presentation require manual verification.
 
+
+
+## Territorial Claim starter commissioning
+
+The Gateway's protected area is the full ±75 m square; starter claims are
+limited to the ±256 m local wilderness, with 5 m half-width plots. All
+horizontal plot edges must clear the protected area and other plots. These
+coordinates are conservative provisional Earth Arrival policy, not a global
+planet-wide zoning system. The strict foundation validator still applies to
+the separate console footprint. The land envelope never affects movement.
+The server permits construction **surveys** only in the pilot's own plot.
+
+The kit is crafted from three scrap metal, one copper wire, one basic polymer
+and one salvaged energy cell. Select it in personal inventory, preview outside
+the Gateway, check placement, and confirm while standing within 4 m. The
+local-playtest server derives the owner, region and current surface revision;
+the placement receipt, kit removal and prepared collision validation are
+transactional. No client-selected owner, plot size or elevation is accepted.
+The built-in pedestal is temporary art so every client can see a new claim
+without a separately installed model. The earlier AI3D Territorial Claim
+export remains untouched; approving that model for the commissioned envelope
+is a subsequent asset task. Collision updates are serialized by the map and
+polled by clients; movement remains server-authoritative. Migrate before
+starting the updated server.
+
+Permanent structures, claim expansion/removal and native multiplayer testing
+remain outstanding. No taxes, maintenance or offline mining are introduced.

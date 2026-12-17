@@ -15,17 +15,18 @@ defmodule Core.World.EquipmentPlacement do
         %{x: x, z: z, yaw: yaw},
         %{x: px, z: pz},
         existing,
-        %{ground: ground, clear: clear}
+        %{ground: ground, clear: clear} = terrain
       )
       when is_number(x) and is_number(z) and is_number(yaw) and is_number(px) and
              is_number(pz) and is_number(w) and is_number(h) and is_number(d) and
              is_list(existing) and is_function(ground, 2) and is_function(clear, 2) do
-    with true <- abs(x) <= 60 and abs(z) <= 60 and abs(px) <= 60 and abs(pz) <= 60,
+    half = Map.get(terrain, :half, 60.0)
+    with true <- abs(x) <= half and abs(z) <= half and abs(px) <= half and abs(pz) <= half,
          true <- abs(yaw) <= :math.pi(),
          true <- w >= 0.05 and w <= 30 and h >= 0.05 and h <= 30 and d >= 0.05 and d <= 30,
          true <- distance(x, z, px, pz) <= @reach,
          bounds = bounds(x, z, yaw, w, d),
-         true <- inside?(bounds),
+         true <- inside?(bounds, half),
          true <- not contains?(bounds, px, pz, 0.30),
          true <- Enum.all?(existing, &(not overlaps?(bounds, &1))),
          {:ok, y} <- foundation(bounds, ground),
@@ -54,8 +55,8 @@ defmodule Core.World.EquipmentPlacement do
     %{min_x: x - hx, max_x: x + hx, min_z: z - hz, max_z: z + hz}
   end
 
-  defp inside?(b) do
-    b.min_x >= -60 and b.max_x <= 60 and b.min_z >= -60 and b.max_z <= 60
+  defp inside?(b, half) do
+    b.min_x >= -half and b.max_x <= half and b.min_z >= -half and b.max_z <= half
   end
 
   defp contains?(b, x, z, padding) do

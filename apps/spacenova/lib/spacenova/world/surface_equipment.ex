@@ -1,15 +1,15 @@
 defmodule SpaceNova.World.SurfaceEquipment do
   @moduledoc """
-  Existing personal holdings and advisory equipment placement survey.
-  No public settlement until protected areas, native asset readiness and
-  restored dynamic collision are implemented.
+  Personal holdings, advisory equipment placement and starter territory surveys.
+  Only the separately commissioned local-playtest claim console can be settled;
+  modular stone structures and general equipment remain survey-only.
   """
   import Ecto.Query
   alias Core.Inventory.{Catalog, CutterPower}
-  alias Core.World.{CompiledSurface, EquipmentPlacement, EquipmentCollision}
+  alias Core.World.{CompiledSurface, EquipmentPlacement, EquipmentCollision, Territory}
   alias SpaceNova.IndustrialInventory, as: Inventory
   alias SpaceNova.Repo
-  alias SpaceNova.World.{EquipmentAsset, PlacedEquipment}
+  alias SpaceNova.World.{EquipmentAsset, PlacedEquipment, TerritorialClaim, EquipmentRestoration, SurfaceGathering}
 
   def inventory(user_id) do
     with {:ok, personal} <- Inventory.personal_snapshot(user_id) do
@@ -29,7 +29,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
           held_slots: if(definition, do: definition.held_slots, else: []),
           quantity: entry.quantity, condition: entry.condition, slot: entry.slot,
           previewable: is_nil(entry.slot) and entry.condition > 0 and
-            match?({:ok, _}, configured_binding(entry.item_id))
+            (entry.item_id == "territorial_claim" or match?({:ok, _}, configured_binding(entry.item_id)))
         }
         |> Map.merge(inventory_name_and_charge(entry, name))
       end)
@@ -53,6 +53,23 @@ defmodule SpaceNova.World.SurfaceEquipment do
 
   @doc "Describe a locally installable, owned equipment revision; never send model bytes."
   def preview_asset(user_id, entry_id, facts) do
+    with {:ok, personal} <- Inventory.personal_snapshot(user_id),
+         %{item_id: "territorial_claim", slot: nil, condition: condition} when condition > 0 <-
+           Enum.find(personal.entries, &(&1.id == entry_id)) do
+      if facts[:user_id] == user_id and SurfaceGathering.crafting_available?(facts) do
+        manifest = Territory.manifest()
+        {:ok, %{entry_id: entry_id, kind: "territorial_claim", surface_revision: facts.surface_revision,
+          collision: manifest["collision"], interaction: manifest["interaction"],
+          half: Territory.half(), can_confirm: true}}
+      else
+        {:error, :placement_not_authorized}
+      end
+    else
+      _ -> preview_bound_asset(user_id, entry_id, facts)
+    end
+  end
+
+  defp preview_bound_asset(user_id, entry_id, facts) do
     with true <- facts[:user_id] == user_id and facts[:connected] == true and
                    facts[:ground_supported] == true,
          {:ok, personal} <- Inventory.personal_snapshot(user_id),
@@ -77,6 +94,17 @@ defmodule SpaceNova.World.SurfaceEquipment do
   end
 
   def preview(user_id, entry_id, proposal, facts) do
+    with {:ok, %{kind: "territorial_claim"} = descriptor} <- preview_asset(user_id, entry_id, facts),
+         {:ok, equipment} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
+         {:ok, pose} <- TerritorialClaim.candidate(facts, proposal, TerritorialClaim.rows(facts.region_id), equipment) do
+      {:ok, Map.merge(descriptor, %{pose: pose, territory: Territory.bounds(pose.x, pose.z)})}
+    else
+      {:ok, _} -> preview_bound(user_id, entry_id, proposal, facts)
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp preview_bound(user_id, entry_id, proposal, facts) do
     with true <- facts[:user_id] == user_id and facts[:connected] == true and
                    facts[:ground_supported] == true,
          {:ok, personal} <- Inventory.personal_snapshot(user_id),
@@ -128,15 +156,20 @@ defmodule SpaceNova.World.SurfaceEquipment do
       manifest = ConstructionBlueprints.manifest(blueprint)
       descriptor = %{blueprint: blueprint, surface_revision: facts.surface_revision,
         collision: manifest["collision"], interaction: manifest["interaction"],
-        granite_held: held, can_confirm: false, status: "survey_only"}
+        granite_held: held, can_confirm: false, status: "survey_only", half: Territory.half()}
       if is_nil(proposal) do
         {:ok, descriptor}
       else
-        with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision),
-             {:ok, existing} <- region_bounds(facts.region_id, facts.surface_revision),
+        with {:ok, plot} <- TerritorialClaim.owned_bounds(user_id, facts.region_id, facts.surface_revision),
+             {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
+             {:ok, existing} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
              {:ok, pose} <- EquipmentPlacement.validate(manifest, proposal, facts.pilot,
-               existing ++ facts.occupied_bounds ++ EquipmentCollision.protected_bounds(), terrain) do
+               Enum.map(existing, & &1.bounds) ++ facts.occupied_bounds ++ Territory.protected_bounds(), terrain),
+             true <- Territory.contains?(plot, pose.bounds) do
           {:ok, Map.put(descriptor, :pose, pose)}
+        else
+          {:error, _} = error -> error
+          _ -> {:error, :outside_owned_territory}
         end
       end
     else

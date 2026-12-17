@@ -2,12 +2,12 @@ defmodule SpaceNova.World.EquipmentRestoration do
   @moduledoc """
   Restore durable equipment collision before the authoritative map starts.
   No owner login or client asset is needed to make a persisted object solid.
-  This is a startup snapshot, not a live mutation service.
+  Also prepares complete snapshots for serialized local claim settlement.
   """
   import Ecto.Query
   alias Core.World.{CompiledSurface, EarthArrival, EquipmentCollision}
   alias SpaceNova.Repo
-  alias SpaceNova.World.PlacedEquipment
+  alias SpaceNova.World.{PlacedEquipment, TerritorialClaim}
 
   def start_world(opts) do
     with :ok <- restore() do
@@ -19,19 +19,39 @@ defmodule SpaceNova.World.EquipmentRestoration do
     case CompiledSurface.current() do
       nil -> :ok
       %{id: revision} ->
-        region = EarthArrival.region_id()
-        limit = EquipmentCollision.limit() + 1
-        rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region, limit: ^limit)
-
-        with true <- length(rows) <= EquipmentCollision.limit(),
-             {:ok, colliders} <- descriptors(rows, revision),
-             :ok <- CompiledSurface.restore_equipment(revision, colliders) do
-          :ok
-        else
-          {:error, _} = error -> error
-          _ -> {:error, :equipment_collision_capacity}
+        with {:ok, colliders} <- candidate(EarthArrival.region_id(), revision) do
+          CompiledSurface.restore_equipment(revision, colliders)
         end
     end
+  end
+
+  @doc "Load both legacy assets and starter claim consoles as one collision snapshot."
+  def candidate(region, revision) do
+    limit = EquipmentCollision.limit() + 1
+    rows = Repo.all(from p in PlacedEquipment, where: p.region_id == ^region, limit: ^limit)
+    claims = TerritorialClaim.rows(region)
+    with true <- length(rows) + length(claims) <= EquipmentCollision.limit(),
+         {:ok, legacy} <- descriptors(rows, revision),
+         {:ok, consoles} <- claim_descriptors(claims, revision, legacy) do
+      {:ok, legacy ++ consoles}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :equipment_collision_capacity}
+    end
+  end
+
+  defp claim_descriptors(rows, revision, legacy) do
+    alias Core.World.Territory
+    Enum.reduce_while(rows, {:ok, []}, fn row, {:ok, acc} ->
+      with {:ok, console} <- TerritorialClaim.descriptor(row, revision),
+           true <- Territory.claimable?(console.territory,
+             Enum.map(acc, & &1.territory) ++ Enum.map(legacy, & &1.bounds)) do
+        {:cont, {:ok, [console | acc]}}
+      else
+        {:error, _} = error -> {:halt, error}
+        _ -> {:halt, {:error, :overlapping_persisted_claims}}
+      end
+    end)
   end
 
   defp descriptors(rows, revision) do

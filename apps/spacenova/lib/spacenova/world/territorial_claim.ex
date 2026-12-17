@@ -1,0 +1,76 @@
+defmodule SpaceNova.World.TerritorialClaim do
+  use Ecto.Schema
+  import Ecto.Query
+  alias Core.World.{CompiledSurface, EquipmentCollision, EquipmentPlacement, Territory}
+  alias SpaceNova.Repo
+
+  @primary_key {:id, Ecto.UUID, autogenerate: true}
+  schema "territorial_claims" do
+    field :user_id, :integer
+    field :source_entry_id, Ecto.UUID
+    field :request_key, :string
+    field :region_id, :string
+    field :surface_revision, :string
+    field :x, :float
+    field :y, :float
+    field :z, :float
+    field :yaw, :float
+    timestamps(type: :utc_datetime_usec)
+  end
+
+  def rows(region) do
+    limit = EquipmentCollision.limit() + 1
+    Repo.all(from c in __MODULE__, where: c.region_id == ^region, limit: ^limit)
+  end
+
+  def descriptor(%__MODULE__{surface_revision: revision} = row, revision) do
+    territory = Territory.bounds(row.x, row.z)
+    # The built-in console is conservatively enclosed by its rotated box.
+    extent = 0.4 * (abs(:math.cos(row.yaw)) + abs(:math.sin(row.yaw)))
+    bounds = %{min_x: row.x - extent, max_x: row.x + extent,
+      min_z: row.z - extent, max_z: row.z + extent}
+    if is_number(row.y) and abs(row.yaw) <= :math.pi() and Territory.claimable?(territory, []) do
+      {:ok, %{id: row.id, kind: "territorial_claim", x: row.x, y: row.y, z: row.z,
+        yaw: row.yaw, bounds: bounds, territory: territory, height_m: 1.2}}
+    else
+      {:error, {:invalid_territorial_claim, row.id}}
+    end
+  end
+  def descriptor(row, _), do: {:error, {:claim_surface_revision_mismatch, row.id}}
+
+  def candidate(facts, proposal, claims, equipment) do
+    with true <- SpaceNova.World.SurfaceGathering.crafting_available?(facts),
+         false <- Enum.any?(claims, &(&1.user_id == facts.user_id)),
+         true <- Enum.all?(claims, &(&1.surface_revision == facts.surface_revision)),
+         {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :territory),
+         {:ok, pose} <- EquipmentPlacement.validate(Territory.manifest(), proposal, facts.pilot,
+           Enum.map(equipment, & &1.bounds) ++ facts.occupied_bounds, terrain),
+         plot = Territory.bounds(pose.x, pose.z),
+         true <- Territory.claimable?(plot, Enum.map(claims, &Territory.bounds(&1.x, &1.z)) ++
+           Enum.map(equipment, & &1.bounds)),
+         true <- Territory.supported?(plot, terrain.ground) do
+      {:ok, pose}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :territory_unavailable}
+    end
+  end
+
+  def owned_bounds(user_id, region, revision) do
+    case Repo.get_by(__MODULE__, user_id: user_id, region_id: region) do
+      %__MODULE__{surface_revision: ^revision, x: x, z: z} -> {:ok, Territory.bounds(x, z)}
+      _ -> {:error, :territorial_claim_required}
+    end
+  end
+
+  def snapshot(facts) do
+    with {:ok, snapshot} <- CompiledSurface.equipment_snapshot(facts.surface_revision) do
+      own = Repo.get_by(__MODULE__, user_id: facts.user_id, region_id: facts.region_id)
+      instances = Enum.map(snapshot.instances, fn row ->
+        if row[:kind] == "territorial_claim",
+          do: Map.put(row, :owned, own != nil and own.id == row.id), else: row
+      end)
+      {:ok, Map.merge(snapshot, %{instances: instances, territory_protected_bounds: Territory.protected_bounds()})}
+    end
+  end
+end

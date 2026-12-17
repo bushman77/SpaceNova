@@ -647,6 +647,60 @@ defmodule SpaceNova.IndustrialInventory do
 
   def place_equipment(_, _, _, _, _, _, _), do: {:error, :invalid_placement_request}
 
+  @doc "Commission a starter territorial claim using a live authenticated map callback."
+  def claim_territory(user_id, entry_id, request_key, proposal, facts)
+      when is_integer(user_id) and is_binary(entry_id) and is_binary(request_key) and
+             byte_size(request_key) in 1..128 and is_map(proposal) and is_map(facts) do
+    alias SpaceNova.World.{TerritorialClaim, EquipmentRestoration, SurfaceGathering}
+    alias Core.World.{CompiledSurface, EquipmentCollision}
+
+    result = Repo.transaction(fn ->
+      lock_account!(user_id)
+      Ecto.Adapters.SQL.query!(Repo, "SELECT pg_advisory_xact_lock($1::bigint)", [6_031_251_401])
+      unless facts[:user_id] == user_id and SurfaceGathering.crafting_available?(facts),
+        do: Repo.rollback(:placement_not_authorized)
+
+      region = facts.region_id
+      revision = facts.surface_revision
+      case Repo.get_by(TerritorialClaim, user_id: user_id, request_key: request_key) do
+        %TerritorialClaim{} = claim ->
+          unless claim.source_entry_id == entry_id and claim.region_id == region and
+                   claim.surface_revision == revision and claim.x == proposal[:x] and
+                   claim.z == proposal[:z] and claim.yaw == proposal[:yaw],
+            do: Repo.rollback(:request_key_conflict)
+          {claim, unwrap!(EquipmentRestoration.candidate(region, revision))}
+        nil ->
+          storage = Repo.get_by(Storage, user_id: user_id, kind: "personal", anchor_id: "personal")
+          if is_nil(storage), do: Repo.rollback(:storage_unavailable)
+          storage = lock_storage!(user_id, storage.id)
+          before = load(storage)
+          if Container.validate(before, Catalog.all()) != :ok, do: Repo.rollback(:invalid_inventory)
+          entry = Enum.find(before.entries, &(&1.id == entry_id))
+          unless match?(%Entry{item_id: "territorial_claim", slot: nil, quantity: 1}, entry) and entry.condition > 0,
+            do: Repo.rollback(:item_unavailable)
+          equipment = unwrap!(EquipmentRestoration.candidate(region, revision))
+          if length(equipment) >= EquipmentCollision.limit(), do: Repo.rollback(:equipment_collision_capacity)
+          pose = unwrap!(TerritorialClaim.candidate(facts, proposal, TerritorialClaim.rows(region), equipment))
+          claim = Repo.insert!(%TerritorialClaim{user_id: user_id, source_entry_id: entry_id,
+            request_key: request_key, region_id: region, surface_revision: revision,
+            x: pose.x * 1.0, y: pose.y * 1.0, z: pose.z * 1.0, yaw: pose.yaw * 1.0})
+          rows = unwrap!(EquipmentRestoration.candidate(region, revision))
+          # Validate the full candidate snapshot before consuming the kit.
+          _ = unwrap!(CompiledSurface.prepare_equipment(revision, rows))
+          persist!(storage, before, %{before | entries: Enum.reject(before.entries, &(&1.id == entry_id))})
+          {claim, rows}
+      end
+    end)
+
+    with {:ok, {claim, rows}} <- result,
+         :ok <- CompiledSurface.restore_equipment(claim.surface_revision, rows),
+         {:ok, descriptor} <- TerritorialClaim.descriptor(claim, claim.surface_revision) do
+      {:ok, Map.put(descriptor, :owned, true)}
+    end
+  end
+
+  def claim_territory(_, _, _, _, _), do: {:error, :invalid_placement_request}
+
   def approved_placement_binding(%{item_id: item_id, key: key, revision: revision, root: root} = binding)
        when is_binary(item_id) and is_binary(key) and is_binary(revision) and is_binary(root) do
     # The binding must be explicitly configured on the server; no client or

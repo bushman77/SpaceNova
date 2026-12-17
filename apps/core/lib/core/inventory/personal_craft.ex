@@ -12,6 +12,8 @@ defmodule Core.Inventory.PersonalCraft do
      %{"scrap_metal" => 3, "plant_fibre" => 2, "polymer_scrap" => 1, "copper_wire" => 1}},
     {"basic_research_bench", "Basic Research Bench", :equipment, nil, 2200, 1600,
      %{"scrap_metal" => 3, "branch" => 2, "copper_wire" => 1, "salvaged_energy_cell" => 1}},
+    {"territorial_claim", "Territorial Claim", :equipment, nil, 1600, 1200,
+     %{"scrap_metal" => 3, "copper_wire" => 1, "basic_polymer" => 1, "salvaged_energy_cell" => 1}},
     {"construction_projector", "Construction Projector", :tool, nil, 1000, 700,
      %{"scrap_metal" => 2, "copper_wire" => 1, "basic_polymer" => 1}},
     {"fibre_wraps", "Fibre Wraps", :equipment, :hands, 150, 300, %{"plant_fibre" => 4}},

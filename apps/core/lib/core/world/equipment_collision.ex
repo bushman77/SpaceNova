@@ -14,8 +14,8 @@ defmodule Core.World.EquipmentCollision do
 
   def build(rows) when is_list(rows) and length(rows) <= @limit do
     Enum.reduce_while(rows, {:ok, %{}}, fn
-      %{id: id, bounds: bounds}, {:ok, acc} when is_binary(id) and byte_size(id) > 0 ->
-        if valid_bounds?(bounds) and not Map.has_key?(acc, id) and
+      %{id: id, bounds: bounds} = row, {:ok, acc} when is_binary(id) and byte_size(id) > 0 ->
+        if valid_instance_bounds?(row) and not Map.has_key?(acc, id) and
              not overlaps?(bounds, @protected) and
              Enum.all?(acc, fn {_, other} -> not overlaps?(bounds, other) end) do
           {:cont, {:ok, Map.put(acc, id, bounds)}}
@@ -29,6 +29,12 @@ defmodule Core.World.EquipmentCollision do
   end
 
   def build(_), do: {:error, :invalid_equipment_collision_snapshot}
+
+  defp valid_instance_bounds?(%{kind: "territorial_claim", bounds: b, x: x, z: z, territory: t}) do
+    Core.World.Territory.valid_bounds?(b) and t == Core.World.Territory.bounds(x, z) and
+      Core.World.Territory.claimable?(t, []) and Core.World.Territory.contains?(t, b)
+  end
+  defp valid_instance_bounds?(%{bounds: b}), do: valid_bounds?(b)
 
   def valid_bounds?(%{min_x: x0, max_x: x1, min_z: z0, max_z: z1})
       when is_number(x0) and is_number(x1) and is_number(z0) and is_number(z1) do

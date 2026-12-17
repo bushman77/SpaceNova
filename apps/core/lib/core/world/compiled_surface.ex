@@ -28,17 +28,23 @@ defmodule Core.World.CompiledSurface do
   def commission(_), do: {:error, :invalid_compiled_surface}
 
   @doc """
-  Install the complete restored equipment collision snapshot before map startup.
-  Failure leaves the previous immutable snapshot intact. Runtime placement
-  writers must later serialize commit and snapshot replacement in MapServer.
+  Install a complete equipment collision snapshot before startup or from a
+  serialized MapServer placement callback. Failure preserves the old snapshot.
   """
   def restore_equipment(revision, rows) do
+    with {:ok, updated} <- prepare_equipment(revision, rows) do
+      :persistent_term.put(@key, updated)
+      :ok
+    end
+  end
+
+  @doc "Validate a full candidate snapshot without mutating live collision."
+  def prepare_equipment(revision, rows) do
     with %{id: ^revision} = candidate <- current(),
          {:ok, equipment} <- EquipmentCollision.build(rows),
          updated = Map.merge(candidate, %{equipment: equipment, equipment_instances: Enum.sort_by(rows, & &1.id)}),
          true <- valid?(updated, 0.0, 8.0) and valid?(updated, 0.0, 0.0) do
-      :persistent_term.put(@key, updated)
-      :ok
+      {:ok, updated}
     else
       {:error, _} = error -> error
       _ -> {:error, :equipment_collision_revision_unavailable}
@@ -76,17 +82,19 @@ defmodule Core.World.CompiledSurface do
   def ground(_, _, _), do: {:error, :unsupported_ground}
 
   @doc """
-  Limited candidate survey; placement remains restricted to the original
-  flat settlement profile. Wider walking support does not commission construction.
+  The default retains the original settlement survey constraints. The territory
+  profile allows local wilderness ground elevations for starter claim consoles
+  and owned construction surveys; it does not commission permanent structures.
   """
-  def equipment_candidate(revision) do
+  def equipment_candidate(revision, profile \\ :settlement) do
     case current() do
       %{id: ^revision, index: index} = candidate ->
         {:ok,
          %{
+           half: if(profile == :territory, do: Core.World.Territory.half(), else: 60.0),
            ground: fn x, z -> ground(candidate, x, z) end,
            clear: fn b, {low, high} ->
-             low >= -0.2 and high <= 2.0 and
+             (profile == :territory or (low >= -0.2 and high <= 2.0)) and
                CompiledLocalIndex.clear?(
                  index, b.min_x, b.max_x, b.min_z, b.max_z,
                  min(high, low + 0.22), high
