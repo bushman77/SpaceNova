@@ -68,4 +68,20 @@ defmodule Core.Inventory.PersonalCraftTest do
     assert {:ok, result} = PersonalCraft.craft(original, "territorial_claim", "claim", catalog)
     assert [%Entry{id: "claim", item_id: "territorial_claim", quantity: 1, slot: nil}] = result.entries
   end
+  test "starter recipes expose purposeful crafting groups without changing inventory categories" do
+    recipes = PersonalCraft.recipes(Catalog.all())
+    assert Map.new(recipes, &{&1.id, &1.group}) == %{
+      "basic_polymer" => "materials",
+      "basic_power_pack" => "power",
+      "basic_cutter" => "tools",
+      "basic_research_bench" => "field_equipment",
+      "territorial_claim" => "field_equipment",
+      "construction_projector" => "tools",
+      "fibre_wraps" => "wearables",
+      "improvised_boots" => "wearables",
+      "scrap_vest" => "wearables",
+      "utility_sling" => "wearables"
+    }
+    assert {:ok, %{category: :equipment}} = Catalog.fetch("territorial_claim", Catalog.all())
+  end
 end

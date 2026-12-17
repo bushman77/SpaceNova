@@ -2423,6 +2423,14 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
 
 /* Crafting has its own full-width pane, separate from carried equipment. */
 .mmo-inventory-window:has([data-inventory-pane="crafting"]:not([hidden])) {max-width:70rem}
+.pilot-craft-categories {display:flex; flex-wrap:wrap; gap:.4rem; margin:.2rem 0 .85rem; padding-bottom:.8rem; border-bottom:1px solid #334155;}
+.pilot-craft-categories[hidden] {display:none}
+.pilot-craft-category {padding:.45rem .7rem; border:1px solid #334155; border-radius:.35rem; color:#94a3b8; background:#101a2c; font-size:.74rem; cursor:pointer;}
+.pilot-craft-category:hover,.pilot-craft-category[aria-pressed="true"] {color:#cffafe; border-color:#67e8f9; background:#103347;}
+.pilot-craft-category:focus-visible {outline:2px solid #67e8f9; outline-offset:2px;}
+.pilot-craft-sections {display:grid; gap:1rem;}
+.pilot-craft-section {min-width:0}
+.pilot-craft-section h3 {font-weight:700; font-size:.75rem; letter-spacing:.06em; color:#a5f3fc; margin-bottom:.55rem;}
 .pilot-crafting-recipes {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:.75rem;}
 .pilot-craft-card {display:flex; flex-direction:column; align-items:flex-start; gap:.55rem; min-width:0; padding:.85rem; border:1px solid #334155; border-radius:.45rem; background:#0b1526; font-size:.78rem;}
 .pilot-craft-card strong {color:#cffafe; overflow-wrap:anywhere;}

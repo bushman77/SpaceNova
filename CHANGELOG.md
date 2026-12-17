@@ -1,3 +1,9 @@
+## 2026-12-16 — Crafting recipe categories
+
+- Personal crafting now has five functional groups: Materials (Basic Polymer), Tools (Basic Cutter, Construction Projector), Power (Basic Power Pack), Clothing & Gear (four starter wearables), and Field Equipment (Basic Research Bench, Territorial Claim). The All filter presents grouped sections; individual category buttons show recipe counts and filter the grid. Empty groups are omitted, unknown or missing group metadata stays visible under Other.
+- Recipe groups are explicit server-supplied presentation metadata, independent of inventory categories, crafting eligibility, ingredients, output quantities, equipment slots, and settlement. Selection survives inventory refresh and retry; no change to the existing authenticated request/receipt flow.
+- Verified: 97 available Node game tests passed, including category filtering, fallback, selection persistence and craft timeout replay; added an ExUnit assertion for the server recipe mapping. Elixir/Mix and manual native layout verification remain pending; no database migration required.
+
 ## 2026-12-16 — Dedicated crafting tab
 
 - Moved personal recipes out of the backpack into **Crafting**, a full-width top-level inventory tab beside Personal. Recipes use a responsive card grid; the selected-item inspector is hidden while crafting, and the top tab bar stays accessible when scrolling.

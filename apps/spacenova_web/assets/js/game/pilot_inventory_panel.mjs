@@ -65,6 +65,23 @@ export function wearableSlots(entries = []) {
   return slots
 }
 
+// Server-provided recipe group IDs are distinct from inventory item categories.
+// Unknown/missing groups remain visible, including during mixed-version updates.
+export const CRAFT_GROUPS = [
+  {id:"materials",label:"Materials"},
+  {id:"tools",label:"Tools"},
+  {id:"power",label:"Power"},
+  {id:"wearables",label:"Clothing & Gear"},
+  {id:"field_equipment",label:"Field Equipment"},
+  {id:"other",label:"Other"},
+]
+export function groupCraftingRecipes(recipes = []) {
+  const groups = CRAFT_GROUPS.map(group=>({...group,recipes:[]}))
+  const byId = new Map(groups.map(group=>[group.id,group]))
+  for (const recipe of recipes) (byId.get(recipe.group)||byId.get("other")).recipes.push(recipe)
+  return groups.filter(group=>group.recipes.length)
+}
+
 const glyphs = {equipment:"▣", tool:"⚒", material:"◆", component:"⚙",
   consumable:"✚", laser:"ϟ", generator:"◈", cargo:"▧"}
 const glyph = category => glyphs[category] || "◇"
@@ -98,6 +115,7 @@ export class PilotInventoryPanel {
     this.mutate = mutate
     this.mutating = false
     this.pendingCraft = new Map()
+    this.craftGroup = "all"
     this.onOpen = onOpen
     this.onPreview = onPreview
     this.onConstruction = onConstruction
@@ -209,6 +227,7 @@ export class PilotInventoryPanel {
     if (!area) return
     const crafting = this.data?.personal?.crafting
     const list = this.root.querySelector("#pilot-craft-recipes")
+    const categories = this.root.querySelector("#pilot-craft-categories")
     const compact = this.root.querySelector("#pilot-inventory-compact")
     if (compact) {
       compact.hidden = !crafting?.enabled
@@ -221,12 +240,39 @@ export class PilotInventoryPanel {
       unavailable.textContent = crafting?.enabled ? "No recipes available." : "Personal crafting is unavailable here."
     }
     if (!list) return
-    if (!crafting?.enabled || this.tab !== "crafting") return list.replaceChildren()
+    if (!crafting?.enabled || this.tab !== "crafting" || !recipes.length) {
+      list.replaceChildren()
+      if (categories) {
+        categories.hidden = true
+        categories.replaceChildren()
+      }
+      return
+    }
+    const groups = groupCraftingRecipes(recipes)
+    if (this.craftGroup !== "all" && !groups.some(group=>group.id===this.craftGroup)) this.craftGroup = "all"
+    if (categories) {
+      categories.hidden = false
+      categories.replaceChildren(...[{id:"all",label:"All",recipes},...groups].map(group=>{
+        const button = document.createElement("button")
+        button.type = "button"
+        button.className = "pilot-craft-category"
+        button.dataset.craftGroup = group.id
+        button.setAttribute("aria-pressed",String(group.id===this.craftGroup))
+        button.textContent = group.label + " (" + group.recipes.length + ")"
+        button.addEventListener("click",()=>{
+          this.craftGroup = group.id
+          this.renderCrafting()
+          this.resetScroll()
+          categories.querySelector?.('[data-craft-group="'+group.id+'"]')?.focus({preventScroll:true})
+        })
+        return button
+      }))
+    }
     const held = new Map()
     for (const item of personalBag(this.data.personal.entries)) {
       if (item.condition > 0) held.set(item.item_id, (held.get(item.item_id) || 0) + item.quantity)
     }
-    list.replaceChildren(...recipes.map(recipe => {
+    const recipeCard = recipe => {
       const card = document.createElement("div")
       card.className = "pilot-craft-card"
       const name = document.createElement("strong")
@@ -253,6 +299,23 @@ export class PilotInventoryPanel {
       })
       card.append(name, requirements, button)
       return card
+    }
+    const visible = this.craftGroup==="all"?groups:groups.filter(group=>group.id===this.craftGroup)
+    list.replaceChildren(...visible.map(group=>{
+      const section = document.createElement("section")
+      section.className = "pilot-craft-section"
+      section.dataset.craftSection = group.id
+      section.setAttribute("aria-label",group.label)
+      if (this.craftGroup==="all") {
+        const heading = document.createElement("h3")
+        heading.textContent=group.label
+        section.append(heading)
+      }
+      const grid = document.createElement("div")
+      grid.className = "pilot-crafting-recipes"
+      grid.replaceChildren(...group.recipes.map(recipeCard))
+      section.append(grid)
+      return section
     }))
   }
 

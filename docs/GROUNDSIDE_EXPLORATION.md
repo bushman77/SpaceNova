@@ -146,3 +146,9 @@ The recipe grid uses the authenticated backpack quantities and the existing
 personal-craft request/receipt protocol. Stack merging remains in Personal /
 Backpack; equipment inspection is separate from crafting. Craft availability
 still comes from the server's current surface context.
+
+Crafting recipes now include a server-defined `group` (presentation metadata,
+not an inventory item category or a technology prerequisite). The five starter
+groups are Materials, Tools, Power, Clothing & Gear, and Field Equipment. All
+lists the grouped recipes; choose a group to narrow the view. No unavailable or
+unrecognized recipe is fabricated, and unknown metadata is displayed as Other.

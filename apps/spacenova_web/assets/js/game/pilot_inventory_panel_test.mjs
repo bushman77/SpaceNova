@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
-import {PilotInventoryPanel, creditLabel, cargoRows, equipmentRows,
+import {PilotInventoryPanel, groupCraftingRecipes, creditLabel, cargoRows, equipmentRows,
   installedRows, inventoryCells, inventoryCondition, personalBag, wearableSlots, heldSlots, heldSlotActions} from "./pilot_inventory_panel.mjs"
 
 const source = name => readFileSync(new URL(name, import.meta.url), "utf8")
@@ -191,7 +191,7 @@ test("crafting hides equipment details, preserves authenticated recipe state and
     focus(){},
   })}
   for(const id of ["#pilot-inventory-title","#pilot-inventory-details","#pilot-inventory-message",
-    "#pilot-personal-crafting","#pilot-craft-recipes","#pilot-craft-unavailable","#pilot-inventory-compact",
+    "#pilot-personal-crafting","#pilot-craft-recipes","#pilot-craft-categories","#pilot-craft-unavailable","#pilot-inventory-compact",
     "#pilot-inventory-stack-count",".mmo-inventory-window"])nodes.set(id,doc.createElement("div"))
   const panes=["personal","crafting","cargo"].map(tab=>({dataset:{inventoryPane:tab},hidden:false}))
   const tabs=["personal","crafting","cargo"].map(tab=>({...doc.createElement("button"),dataset:{inventoryTab:tab}}))
@@ -210,25 +210,41 @@ test("crafting hides equipment details, preserves authenticated recipe state and
     assert.equal(nodes.get("#pilot-inventory-details").hidden,true)
     assert.deepEqual(panes.map(p=>p.hidden),[true,false,true])
     const reply={personal:{entries:[{id:"f",item_id:"plant_fibre",quantity:5,condition:10000}],
-      crafting:{enabled:true,recipes:[{id:"ready",name:"Ready",inputs:[{item_id:"plant_fibre",name:"Plant fibre",quantity:2}]},
-        {id:"missing",name:"Missing",inputs:[{item_id:"granite",name:"Granite",quantity:3}]}]}}}
+      crafting:{enabled:true,recipes:[{id:"ready",name:"Ready",group:"materials",inputs:[{item_id:"plant_fibre",name:"Plant fibre",quantity:2}]},
+        {id:"missing",name:"Missing",group:"tools",inputs:[{item_id:"granite",name:"Granite",quantity:3}]}]}}}
     nextFetch(true,reply)
     const list=nodes.get("#pilot-craft-recipes")
+    const categories=nodes.get("#pilot-craft-categories")
+    const cards=()=>list.children.flatMap(section=>section.children.at(-1).children)
+    const category=id=>categories.children.find(button=>button.dataset.craftGroup===id)
     assert.equal(list.children.length,2)
-    assert.equal(list.children[0].children[1].textContent,"Plant fibre 5/2")
-    assert.equal(list.children[0].children[2].disabled,false)
-    assert.equal(list.children[1].children[2].disabled,true)
-    list.children[0].children[2].click()
+    assert.deepEqual(list.children.map(section=>section.dataset.craftSection),["materials","tools"])
+    assert.equal(category("all")["aria-pressed"],"true")
+    category("tools").click()
+    assert.equal(category("tools")["aria-pressed"],"true")
+    assert.equal(cards().length,1)
+    assert.equal(cards()[0].children[0].textContent,"Missing")
+    category("materials").click()
+    assert.equal(cards().length,1)
+    category("all").click()
+    assert.equal(cards()[0].children[1].textContent,"Plant fibre 5/2")
+    assert.equal(cards()[0].children[2].disabled,false)
+    assert.equal(cards()[1].children[2].disabled,true)
+    cards()[0].children[2].click()
     assert.equal(sent[0].event,"personal_craft")
     assert.equal(sent[0].payload.recipe_id,"ready")
-    assert.equal(list.children[0].children[2].disabled,true)
+    assert.equal(cards()[0].children[2].disabled,true)
     sent[0].done(false,{reason:"timeout"})
-    assert.equal(list.children[0].children[2].textContent,"Retry craft")
-    list.children[0].children[2].click()
+    category("tools").click()
+    assert.equal(cards()[0].children[0].textContent,"Missing")
+    category("materials").click()
+    assert.equal(cards()[0].children[2].textContent,"Retry craft")
+    cards()[0].children[2].click()
     assert.equal(sent[1].payload.request_key,sent[0].payload.request_key)
     sent[1].done(true,{})
     nextFetch(true,reply)
-    assert.equal(list.children[0].children[2].textContent,"Craft")
+    assert.equal(cards()[0].children[2].textContent,"Craft")
+    assert.equal(category("materials")["aria-pressed"],"true")
     nodes.get(".mmo-inventory-window").scrollTop=100
     panel.selectTab("personal")
     assert.equal(nodes.get(".mmo-inventory-window").scrollTop,0)
@@ -237,14 +253,30 @@ test("crafting hides equipment details, preserves authenticated recipe state and
     assert.equal(nodes.get("#pilot-inventory-compact").hidden,false)
     panel.selectTab("crafting")
     assert.equal(nodes.get("#pilot-inventory-details").hidden,true)
-    assert.equal(list.children.length,2)
+    assert.equal(list.children.length,1)
+    assert.equal(category("materials")["aria-pressed"],"true")
+    panel.data={personal:{crafting:{enabled:true,recipes:[reply.personal.crafting.recipes[1]]},entries:[]}}
+    panel.render()
+    assert.equal(category("all")["aria-pressed"],"true")
+    assert.equal(cards()[0].children[0].textContent,"Missing")
     panel.data={personal:{crafting:{enabled:false},entries:[]}}
     panel.render()
     assert.equal(list.children.length,0)
     assert.equal(nodes.get("#pilot-craft-unavailable").hidden,false)
+    assert.equal(categories.hidden,true)
     assert.equal(nodes.get("#pilot-inventory-compact").hidden,true)
   }finally{
     if(previousDocument===undefined)delete globalThis.document
     else globalThis.document=previousDocument
   }
+})
+
+
+test("recipe groups remain ordered and never drop unfamiliar or older recipe metadata",()=>{
+  const recipes=[{id:"claim",group:"field_equipment"},{id:"polymer",group:"materials"},
+    {id:"unknown",group:"future"},{id:"legacy"},{id:"pack",group:"power"},{id:"cutter",group:"tools"}]
+  assert.deepEqual(groupCraftingRecipes(recipes).map(group=>[group.id,group.recipes.map(recipe=>recipe.id)]),
+    [["materials",["polymer"]],["tools",["cutter"]],["power",["pack"]],
+      ["field_equipment",["claim"]],["other",["unknown","legacy"]]])
+  assert.deepEqual(groupCraftingRecipes([]),[])
 })
