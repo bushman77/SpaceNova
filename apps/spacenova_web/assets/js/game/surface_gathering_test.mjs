@@ -184,3 +184,69 @@ test("salvage collection removes meshes and their local resources, retaining sha
   gathering.clear()
   assert.equal(disposedTexture,1)
 })
+
+test("equipped projector is visible before research and never invokes cutter fire",()=>{
+  const calls=[],projects=[],prompt={style:{},textContent:""}
+  const channel={state:"joined",push(event,payload){
+    const call={event,payload,handlers:{}};calls.push(call)
+    return {receive(kind,handler){call.handlers[kind]=handler;return this}}
+  }}
+  const interior={node:new THREE.Group()},context={id:"zone",channel,interior}
+  const gathering=new SurfaceGathering({querySelector:()=>prompt},()=>{},(blueprint,slot)=>{
+    projects.push({id:blueprint.id,slot});return true
+  })
+  const pose={x:0,y:0,z:0,yaw:0,pitch:0}
+  const time=performance.now()
+  gathering.sync(context,pose,true,time)
+  const power={slots:{primary:{item_id:"basic_cutter",ready:true,name:"Basic Cutter"},
+    secondary:{item_id:"construction_projector",ready:false,projector_ready:true,name:"Construction Projector"}},
+    charge_j:60000,capacity_j:60000,cost_j:6000}
+  calls[0].handlers.ok({enabled:true,surface_revision:"zone",nodes:[],power,construction_blueprints:[]})
+  gathering.selectSlot("secondary")
+  gathering.sync(context,pose,true,time+10)
+  const state=gathering.state
+  assert.equal(state.projectorView.root.visible,true)
+  assert.match(prompt.textContent,/Research Basic masonry/)
+  assert.equal(gathering.press("mouse-left"),true)
+  assert.equal(projects.length,0)
+  assert.equal(gathering.trigger.held,false)
+  assert.equal(state.cut,null)
+  assert.equal(state.effect,null)
+  state.message=""
+  state.blueprints=[{id:"granite_foundation",name:"Granite foundation"},{id:"granite_wall",name:"Granite wall"}]
+  gathering.sync(context,pose,true,time+20)
+  assert.match(prompt.textContent,/Granite foundation.*Cycle blueprint/)
+  assert.equal(gathering.cycleBlueprint(),true)
+  gathering.sync(context,{...pose,yaw:.4},true,time+30)
+  assert.match(prompt.textContent,/Granite wall/)
+  assert.equal(gathering.press("mouse-left"),true)
+  assert.deepEqual(projects,[{id:"granite_wall",slot:"secondary"}])
+  gathering.sync(context,pose,false,time+40,true)
+  assert.equal(state.projectorView.root.visible,true,"projector remains visible with survey active")
+  gathering.selectSlot("primary")
+  gathering.sync(context,pose,true,time+50)
+  assert.equal(state.projectorView.root.visible,false)
+  assert.equal(state.cutterView.root.visible,true)
+  assert.equal(gathering.cycleBlueprint(),false)
+  assert.equal(calls.some(c=>c.event==="cut_surface_resource"),false)
+  gathering.clear()
+  assert.equal(interior.node.children.length,0)
+})
+test("depleted projector remains visible but cannot request a projection",()=>{
+  const projects=[],prompt={style:{},textContent:""}
+  const channel={state:"joined",push(){return {receive(){return this}}}}
+  const context={id:"zone",channel,interior:{node:new THREE.Group()}}
+  const gathering=new SurfaceGathering({querySelector:()=>prompt},null,(...args)=>{projects.push(args);return true})
+  const pose={x:0,y:0,z:0,yaw:0,pitch:0}
+  const time=performance.now()
+  gathering.sync(context,pose,true,time)
+  Object.assign(gathering.state,{enabled:true,blueprints:[{id:"granite_wall",name:"Granite wall"}],
+    power:{slots:{primary:{item_id:"construction_projector",projector_ready:false,projector_reason:"power_pack_depleted"}},
+      charge_j:0,capacity_j:60000}})
+  gathering.sync(context,pose,true,time+10)
+  assert.equal(gathering.state.projectorView.root.visible,true)
+  assert.match(prompt.textContent,/power pack depleted/)
+  gathering.press("mouse-left")
+  assert.equal(projects.length,0)
+  gathering.clear()
+})

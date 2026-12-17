@@ -1,3 +1,9 @@
+## 2026-12-16 — Visible held construction projector
+
+- Selecting the Construction Projector in either held slot now renders a distinct original teal industrial first-person tool with optical lenses, a status display and pack-charge bars. New held-slot equips select that slot immediately after the authoritative acknowledgement. The model stays visible while a construction survey is active and is disposed when the surface context changes.
+- The authenticated surface snapshot now includes researched construction blueprints only for a functioning equipped projector, alongside separate projector readiness (not cutter readiness). The HUD explains missing masonry research or power instead of suggesting a mining cutter. B cycles blueprints, LMB/RT opens the selected preview, scroll rotates and a subsequent LMB checks the survey; Escape cancels. E retains gathering/interaction. Input never starts a cut with a projector, and neither preview nor survey places a structure or consumes materials/charge. Permanent construction remains uncommissioned.
+- Verified: 88 available Node game tests passed, including three projector visibility, pose/power and mode-isolation regressions; client JS syntax passed. Added server snapshot assertions for locked and acquired designs. Mix/ExUnit, asset build and native playtest are pending because Elixir is unavailable here.
+
 ## 2026-12-16 — Portable research bench and masonry construction projector (survey)
 
 - Added ungated starter recipes: Basic Research Bench (3 scrap metal, 2 branches, 1 copper wire, 1 salvaged energy cell) and Construction Projector (2 scrap metal, 1 copper wire, 1 basic polymer). The projector fits either held slot and has original inventory artwork. Its survey requires an equipped charged power pack; moving the preview does not drain charge or materials.

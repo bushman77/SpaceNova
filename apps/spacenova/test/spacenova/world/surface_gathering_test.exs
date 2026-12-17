@@ -243,6 +243,8 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     pack = Enum.find(entries, &(&1.item_id == "basic_power_pack"))
     assert {:ok, _} = Inventory.equip(pilot.id, bag.id, pack.id)
+    assert {:ok, %{construction_blueprints: [], power: %{slots: %{"secondary" => %{item_id: "construction_projector", projector_ready: true, ready: false}}}}} =
+      SurfaceGathering.snapshot(near)
     assert {:error, _} = SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", near)
     assert {:error, :return_to_earth_settlement} =
       Inventory.starter_research(facts(pilot.id, 85.0, 20.0), foundation, "start")
@@ -277,6 +279,8 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     refute Research.researched?(other.id, masonry)
     assert SurfaceEquipment.construction_blueprints(other.id) == []
     assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 3
+    assert {:ok, %{construction_blueprints: designs}} = SurfaceGathering.snapshot(near)
+    assert Enum.map(designs, & &1.id) == ["granite_foundation", "granite_wall", "granite_doorway"]
     assert SpaceNova.Skills.practice_counts(pilot.id) == %{mechanical_engineering: 1, construction: 1}
     assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot.id)
     assert Enum.find(entries, &(&1.item_id == "granite")).quantity == 6

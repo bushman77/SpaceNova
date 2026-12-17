@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import {aimedMineral,depositHit,sameDeposit,CutterTrigger,miningTransition,cutterBeamEnd} from "./surface_cutter.mjs"
 import {createCutterView,updateCutterView} from "./surface_cutter_view.mjs"
+import {createProjectorView,updateProjectorView} from "./surface_projector_view.mjs"
 import {resourceColliders} from "./resource_collision.mjs"
 import {isSalvage,createSalvageArt,createSalvageMesh} from "./surface_salvage_art.mjs"
 import {createMiningArt,createMineralMesh,mineralImpact,createMiningBeam,updateMiningBeam,
@@ -70,9 +71,10 @@ function dispose(group) {
 }
 function same(a,b) {return a && b && a.id === b.id && a.channel === b.channel && a.interior === b.interior}
 export class SurfaceGathering {
-  constructor(root, onGather) {
+  constructor(root, onGather, onProject) {
     this.root = root
     this.onGather = onGather
+    this.onProject = onProject
     this.prompt = root.querySelector("#surface-gather-prompt")
     this.state = null
     this.activeSlot = "primary"
@@ -88,15 +90,37 @@ export class SurfaceGathering {
     }
     return true
   }
+  currentBlueprint(s=this.state){
+    return s?.blueprints?.find(b=>b.id===s.blueprintId)||s?.blueprints?.[0]||null
+  }
+  selectedProjector(s=this.state){
+    const active=s?.power?.slots?.[this.activeSlot]
+    return s?.enabled&&active?.item_id==="construction_projector"?active:null
+  }
+  projectorReady(s=this.state){
+    return this.selectedProjector(s)?.projector_ready===true&&s?.power?.charge_j>0
+  }
+  cycleBlueprint(){
+    const s=this.state
+    if(!this.selectedProjector(s))return false
+    if(!s.blueprints?.length){
+      this.message(s,"Research Basic masonry in Technology [I]")
+      s.nextPoll=0;return true
+    }
+    const index=s.blueprints.findIndex(b=>b.id===this.currentBlueprint(s)?.id)
+    const next=s.blueprints[(index+1)%s.blueprints.length]
+    s.blueprintId=next.id;s.message=""
+    return true
+  }
   refreshEquipment(){
     this.release()
     if(this.state){this.state.power=null;this.state.nextPoll=0}
   }
-  gamepadTrigger(held){
+  gamepadTrigger(held,interactive=true){
     held=!!held
     if(held===this.gamepadDown)return
     this.gamepadDown=held
-    if(held)this.press("gamepad")
+    if(held&&interactive)this.press("gamepad")
     else this.release("gamepad")
   }
   collidersFor(revision) {
@@ -108,6 +132,7 @@ export class SurfaceGathering {
     if (this.state) {
       for (const object of this.state.objects.values()) dispose(object)
       if(this.state.cutterView)dispose(this.state.cutterView.root)
+      if(this.state.projectorView)dispose(this.state.projectorView.root)
       for(const burst of this.state.bursts)dispose(burst.group)
       this.state.art?.dispose()
       this.state.salvageArt?.dispose()
@@ -115,13 +140,13 @@ export class SurfaceGathering {
     this.state = null
     if (this.prompt) this.prompt.style.display = "none"
   }
-  sync(context, pose, interactive, time) {
+  sync(context, pose, interactive, time, projecting=false) {
     if (!context) {if(this.state) this.clear(); return}
     if (!same(this.state?.context,context)) {
       this.clear()
       this.state = {context, nodes:[], colliders:[], objects:new Map(), enabled:false, busy:false,
         polling:false, nextPoll:0, nearest:null, reach:2, cutReach:4, power:null,
-        rechargeAvailable:false, cut:null, cutterView:null, effect:null, art:null, salvageArt:null, bursts:[], nextCutAt:0, message:"", until:0}
+        rechargeAvailable:false, cut:null, cutterView:null, projectorView:null, blueprints:[], blueprintId:null, effect:null, art:null, salvageArt:null, bursts:[], nextCutAt:0, message:"", until:0}
     }
     const s = this.state
     s.bursts=s.bursts.filter(burst=>{
@@ -134,6 +159,7 @@ export class SurfaceGathering {
     s.nearest = mineral || hand
     const active=s.power?.slots?.[this.activeSlot]
     const showCutter=interactive&&s.enabled&&active?.item_id==="basic_cutter"
+    const showProjector=(interactive||projecting)&&!!this.selectedProjector(s)
     const hit=mineral?depositHit(mineral,pose,s.cutReach):null
     if(!showCutter||!active.ready)this.release()
     const firing=showCutter&&active.ready&&this.trigger.held
@@ -152,6 +178,14 @@ export class SurfaceGathering {
         charge:s.power?.capacity_j?s.power.charge_j/s.power.capacity_j:0,
         hit,firing,cutting:!!s.cut,progress:s.cut?.progress??0})
     }else if(s.cutterView)s.cutterView.root.visible=false
+    if(showProjector){
+      if(!s.projectorView){
+        s.projectorView=createProjectorView()
+        s.context.interior.node.add(s.projectorView.root)
+      }
+      updateProjectorView(s.projectorView,pose,{ready:this.projectorReady(s),
+        charge:s.power?.capacity_j?s.power.charge_j/s.power.capacity_j:0,projecting})
+    }else if(s.projectorView)s.projectorView.root.visible=false
     if(firing){
       if(!s.effect){
         s.art??=createMiningArt()
@@ -172,7 +206,12 @@ export class SurfaceGathering {
     const power = s.power?.charge_j == null ? "" : " · Pack "+Math.floor(100*s.power.charge_j/s.power.capacity_j)+"%"
     const recharge = s.rechargeAvailable && s.power?.charge_j != null &&
       s.power.charge_j < s.power.capacity_j ? " · [R] Recharge pack" : ""
-    const label = !interactive ? "" : message || (s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
+    const blueprint=this.currentBlueprint(s)
+    const projectorLabel=showProjector?(!blueprint?"Research Basic masonry in Technology [I]":
+      !this.projectorReady(s)?String(active?.projector_reason||"power pack required").replaceAll("_"," "):
+      blueprint.name+" · [B] Cycle blueprint · [LMB / RT] Project"):null
+    const label = !interactive ? "" : message || (projectorLabel?projectorLabel+power+recharge+held:
+      s.cut ? "Cutting "+(s.cut.node.label||s.cut.node.name)+" · "+Math.floor(100*s.cut.progress)+"%"+power :
       firing ? "Cutter firing · Aim at a deposit"+power :
       ((s.nearest ? (s.busy ? "Gathering…" :
         s.nearest.method==="cut" ? "[Hold LMB / E / RT] Cut "+(s.nearest.label||s.nearest.name)+" · "+s.nearest.quantity+
@@ -196,7 +235,7 @@ export class SurfaceGathering {
         if(reply?.enabled===false){
           this.release()
           for(const object of s.objects.values())dispose(object)
-          s.objects.clear();s.nodes=[];s.colliders=[];s.enabled=false;s.power=null;s.nearest=null
+          s.objects.clear();s.nodes=[];s.colliders=[];s.enabled=false;s.power=null;s.nearest=null;s.blueprints=[];s.blueprintId=null
           return
         }
         // The map installs its collider snapshot before returning this
@@ -208,6 +247,8 @@ export class SurfaceGathering {
         s.reach=Number.isFinite(reply.reach)?Math.min(2,reply.reach):2
         s.cutReach=Number.isFinite(reply.cut_reach)?Math.min(4,reply.cut_reach):4
         s.power=reply.power??null
+        s.blueprints=Array.isArray(reply.construction_blueprints)?reply.construction_blueprints.filter(b=>b&&typeof b.id==="string"&&typeof b.name==="string").slice(0,32):[]
+        if(!s.blueprints.some(b=>b.id===s.blueprintId))s.blueprintId=s.blueprints[0]?.id??null
         s.rechargeAvailable=reply.recharge_available===true
         const nodes=reply.nodes.filter(n=>n&&typeof n.id==="string"&&typeof n.name==="string"&&
           [n.x,n.y,n.z].every(Number.isFinite)&&Number.isInteger(n.quantity)&&n.quantity>0&&
@@ -244,6 +285,17 @@ export class SurfaceGathering {
     if(!s?.enabled||s.busy)return false
     if(source==="keyboard"&&s.nearest?.method==="hand")return this.gather()
     const selected=s.power?.slots?.[this.activeSlot]
+    if(selected?.item_id==="construction_projector"){
+      if(!["mouse-left","gamepad"].includes(source))return false
+      const blueprint=this.currentBlueprint(s)
+      if(!blueprint){this.message(s,"Research Basic masonry in Technology [I]");return true}
+      if(!this.projectorReady(s)){
+        this.message(s,String(selected.projector_reason||"power pack required").replaceAll("_"," "))
+        s.nextPoll=0;return true
+      }
+      if(this.onProject?.(blueprint,this.activeSlot)!==true)this.message(s,"Construction projection unavailable")
+      return true
+    }
     if(!selected?.ready){
       if(source==="keyboard"&&s.nearest?.method!=="cut"&&selected?.item_id!=="basic_cutter")return false
       this.message(s,selected?.reason==="cutter_required"?

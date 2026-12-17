@@ -55,8 +55,21 @@ defmodule Core.Inventory.CutterPower do
         {:ok, _} -> nil
         {:error, why} -> why
       end
-      {slot, %{ready: is_nil(reason), reason: reason, name: name,
-        item_id: if(entry, do: entry.item_id, else: nil)}}
+      status = %{ready: is_nil(reason), reason: reason, name: name,
+        item_id: if(entry, do: entry.item_id, else: nil)}
+      status =
+        if entry && entry.item_id == "construction_projector" do
+          projector_reason = cond do
+            entry.condition <= 0 -> :projector_damaged
+            is_nil(pack) -> :power_pack_required
+            charge(pack) <= 0 -> :power_pack_depleted
+            true -> nil
+          end
+          Map.merge(status, %{projector_ready: is_nil(projector_reason), projector_reason: projector_reason})
+        else
+          status
+        end
+      {slot, status}
     end)
     %{slots: slots, charge_j: if(pack, do: charge(pack), else: nil),
       capacity_j: @capacity, cost_j: @cost, duration_ms: @duration_ms, output_w: @output_w}
