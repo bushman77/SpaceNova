@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import {ConstructionStrip} from "./construction_strip.mjs"
 import {graniteModel,piecePose} from "./granite_pieces.mjs"
 import {demolitionTarget,demolitionPayload} from "./construction_demolition.mjs"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
@@ -58,7 +59,13 @@ export const constructionPreviewModel=graniteModel
 function same(a,b){return a&&b&&a.id===b.id&&a.interior===b.interior&&a.channel===b.channel}
 
 export class EquipmentGhost {
-  constructor({root,context,focus,onClaimPlaced}){
+  constructor({root,context,focus,onClaimPlaced,getBlueprints,onBlueprint,inputBlocked}){
+    this.getBlueprints=getBlueprints;this.onBlueprint=onBlueprint;this.inputBlocked=inputBlocked
+    const strip=root.querySelector("#construction-strip")
+    if(strip)this.strip=new ConstructionStrip(strip,step=>{
+      this.cyclePiece(step)
+      this.focus?.()
+    })
     this.context=context;this.focus=focus;this.onClaimPlaced=onClaimPlaced;this.generation=0;this.active=null
     this.panel=root.querySelector("#equipment-placement-preview")
     this.status=root.querySelector("#equipment-preview-status")
@@ -73,23 +80,50 @@ export class EquipmentGhost {
     this.confirm=root.querySelector("#equipment-preview-confirm")
     this.confirm?.addEventListener("click",()=>this.active?.demolition?this.demolish():this.active?.construction?this.placeFoundation():this.placeClaim())
     root.querySelector("#equipment-preview-cancel")?.addEventListener("click",()=>{this.cancel();this.focus?.()})
-    window.addEventListener("wheel",e=>{
-      if((this.active?.construction||this.active?.projectorClaim)&&this.active.model&&e.deltaY!==0){
-        e.preventDefault();e.stopImmediatePropagation()
-        const s=this.active
-        if(s.blueprintId==="granite_foundation"){
-          if(e.ctrlKey&&!s.foundationTarget?.foundation)s.lift=Math.max(-1,Math.min(18,(s.lift||0)-Math.sign(e.deltaY)))
-        }else s.rotation+=Math.sign(e.deltaY)*Math.PI/(s.construction?2:12)
-        s.checked=null;this.frame()
-      }
-    },{capture:true,passive:false})
+    window.addEventListener("wheel",e=>this.wheel(e),{capture:true,passive:false})
     window.addEventListener("keydown",e=>{
       if(this.active&&e.code==="Escape"){e.preventDefault();e.stopImmediatePropagation();this.cancel();this.focus?.()}
     },true)
   }
+  cyclePiece(step){
+    const s=this.active,designs=this.getBlueprints?.()
+    if(!s?.construction||s.busy||this.inputBlocked?.()||!designs?.length||!Number.isInteger(step))return
+    const index=designs.findIndex(b=>b.id===s.blueprintId)
+    if(index<0)return
+    const next=designs[(index+step%designs.length+designs.length)%designs.length]
+    if(next.id!==s.blueprintId)this.startConstruction(next,s.slot)
+  }
+  wheel(e){
+    const s=this.active,delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY
+    if(!(s?.construction||s?.projectorClaim)||!delta||this.inputBlocked?.())return
+    e.preventDefault();e.stopImmediatePropagation()
+    if(s.busy)return
+    // Accumulate small trackpad deltas without skipping through the entire list.
+    const mode=e.ctrlKey?"lift":e.shiftKey?"turn":"select"
+    if(e.timeStamp-this.wheelTime>160||this.wheelMode!==mode||
+       Math.sign(delta)!==Math.sign(this.wheelDelta))this.wheelDelta=0
+    this.wheelMode=mode;this.wheelTime=e.timeStamp
+    this.wheelDelta+=delta
+    if(!e.deltaMode&&Math.abs(this.wheelDelta)<32)return
+    this.wheelDelta=0
+    const step=Math.sign(delta)
+    if(s.construction&&!e.ctrlKey&&!e.shiftKey){
+      this.cyclePiece(step)
+      return
+    }
+    if(!s.model)return
+    if(s.blueprintId==="granite_foundation"){
+      if(!e.ctrlKey||s.foundationTarget?.foundation)return
+      s.lift=Math.max(-1,Math.min(18,(s.lift||0)-step))
+    }else if(!e.ctrlKey)s.rotation+=step*Math.PI/(s.construction?2:12)
+    else return
+    s.checked=null;this.frame()
+  }
   available(){return !!this.panel&&!!this.context()}
   message(text){if(this.status)this.status.textContent=text}
   cancel(){
+    this.strip?.hide()
+    this.wheelDelta=0
     this.generation++
     disposeEquipmentModel(this.active?.group)
     disposeEquipmentModel(this.active?.grid?.root)
@@ -103,7 +137,7 @@ export class EquipmentGhost {
     if(this.mode){this.mode.hidden=true;this.mode.textContent="Demolish [X]"}
     if(this.survey)this.survey.textContent="Check placement"
     if(this.rotate)this.rotate.hidden=false
-    if(this.hint)this.hint.textContent="B / Shift+B cycle · Scroll rotates · LMB / RT checks, press again to build · X demolish · Esc cancel"
+    if(this.hint)this.hint.textContent="Check placement, then confirm · Esc cancel"
   }
   async start(item,{projector=false,slot=null}={}){
     this.cancel()
@@ -157,12 +191,22 @@ export class EquipmentGhost {
       this.message("Preview unavailable: "+(error?.message||String(error)))
     }
   }
+  syncStrip(state){
+    if(!this.strip)return
+    const designs=this.getBlueprints?.()
+    if(state.stripDesigns===designs&&Object.hasOwn(state,"stripDesigns"))return
+    state.stripDesigns=designs
+    this.strip.show(designs?.some(b=>b.id===state.blueprintId)?designs:[state.blueprint],state.blueprintId)
+  }
   async startConstruction(blueprint,slot){
     this.cancel()
     const ctx=this.context()
     if(!ctx||!this.panel)return
     const token=this.generation
-    const state={ctx,rotation:0,construction:true,blueprintId:blueprint.id,slot,checked:null}
+    const state={ctx,rotation:0,construction:true,blueprintId:blueprint.id,slot,checked:null,blueprint}
+    this.onBlueprint?.(blueprint.id)
+    if(this.hint)this.hint.textContent="Wheel or B selects · Shift + wheel rotates · Ctrl + wheel lifts · LMB / RT checks, then builds · Esc exits"
+    this.syncStrip(state)
     this.active=state;this.panel.hidden=false
     if(this.mode)this.mode.hidden=false
     if(this.title)this.title.textContent=blueprint.name+" · construction projector"
@@ -282,6 +326,7 @@ export class EquipmentGhost {
     if(!state)return
     const ctx=this.context()
     if(!same(state.ctx,ctx)){this.cancel();return}
+    if(state.construction)this.syncStrip(state)
     if(!state.group)return
     if(state.demolition)return this.frameDemolition(state,ctx)
     const free=equipmentProposal(ctx.pose,state.rotation)

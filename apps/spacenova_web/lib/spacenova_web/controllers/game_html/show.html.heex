@@ -17,7 +17,20 @@
       <button type="button" id="equipment-preview-mode" hidden class="rounded border border-rose-500/70 px-3 py-1 text-rose-200">Demolish [X]</button>
       <button type="button" id="equipment-preview-cancel" class="rounded border border-slate-600 px-3 py-1">Cancel</button>
     </div>
-    <p id="equipment-preview-hint" class="mt-2 text-xs text-slate-400">B / Shift+B cycle · Scroll rotates · LMB / RT checks, press again to build · X demolish · Esc cancel</p>
+    <p id="equipment-preview-hint" class="mt-2 text-xs text-slate-400">Check placement, then confirm · Esc cancel</p>
+  </section>
+  <section id="construction-strip" hidden aria-label="Construction pieces">
+    <div class="build-details" aria-live="polite" aria-atomic="true">
+      <span class="build-group"></span>
+      <strong class="build-name"></strong>
+      <span class="build-cost"></span>
+      <span class="build-count"></span>
+    </div>
+    <div class="build-carousel">
+      <button type="button" data-step="-1" aria-label="Previous piece" title="Previous piece · Wheel up">‹</button>
+      <div class="build-pieces"></div>
+      <button type="button" data-step="1" aria-label="Next piece" title="Next piece · Wheel down">›</button>
+    </div>
   </section>
   <%!-- Invisible pointer surface, not a 2D renderer. The atlas owns 2D navigation. --%>
   <div

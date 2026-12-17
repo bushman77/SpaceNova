@@ -2,7 +2,7 @@
 
 ## Portable research and construction projector (first slice)
 
-Craft the Basic Research Bench and carry it into the Earth settlement; open Inventory → Technology to perform foundation engineering, followed by Basic masonry. Foundation research consumes 2 scrap metal and 1 branch; masonry consumes 3 granite total. The bench deploys for the interaction only and is powered by the salvaged cell in its craft recipe. Craft and equip the Construction Projector and a charged pack. The selected handheld projector is visible in first person even before acquiring masonry, with a HUD explanation. Equipping in primary or secondary automatically selects that slot; switch with 1/2. With researched masonry, press B to cycle the designs and LMB/RT to open the projection (or select a design via the item's inventory actions). A subsequent left click checks the survey; Escape cancels. Walk/turn to move the hologram, scroll or click Rotate to change yaw and click Check placement to validate the conservative envelope with the server. Green indicates a valid local candidate with enough granite; red indicates blockage or insufficient granite. A separate confirmation builds a valid piece inside your own claim.
+Craft the Basic Research Bench and carry it into the Earth settlement; open Inventory → Technology to perform foundation engineering, followed by Basic masonry. Foundation research consumes 2 scrap metal and 1 branch; masonry consumes 3 granite total. The bench deploys for the interaction only and is powered by the salvaged cell in its craft recipe. Craft and equip the Construction Projector and a charged pack. The selected handheld projector is visible in first person even before acquiring masonry, with a HUD explanation. Equipping in primary or secondary automatically selects that slot; switch with 1/2. With researched masonry, press B to cycle the designs and LMB/RT to open the projection (or select a design via the item's inventory actions). A subsequent left click checks the survey; Escape cancels. Walk/turn to move the hologram, use Shift + wheel or click Rotate to change piece yaw and click Check placement to validate the conservative envelope with the server. Green indicates a valid local candidate with enough granite; red indicates blockage or insufficient granite. A separate confirmation builds a valid piece inside your own claim.
 
 **Pilot progression:** The HUD's Progression button opens the Technology / Skills tabs. Successful polymer, power-pack and cutter crafting record practice in chemistry, energy systems and mechanical engineering; a completed powered deposit cut records mining practice. Only newly settled receipts count; failures and replays do not. This does not alter item availability, skill competency or research. Existing starter hand recipes are still ungated. See [Skill progression](SKILL_PROGRESSION.md) and [Technology graph](TECHNOLOGY_GRAPH.md).
 
@@ -161,8 +161,14 @@ Other pilots receive the geometry through the periodic equipment snapshot.
 
 Equip a charged pack and Construction Projector. After Basic masonry research,
 choose a group in the equipped projector's inventory actions or cycle designs
-with B. During projection Shift+B cycles backwards. Aim at a cell, scroll
-to rotate in quarter turns, press LMB/RT to check and press again to build.
+with B. During construction the bottom row shows nearby researched designs
+in a loop. Wheel down or B advances right. Wheel up or Shift+B moves left.
+With the cursor free, click an icon or arrow to select. The highlighted piece
+shows the base granite price. For foundations the upper panel includes all
+blocks needed to reach the floor. Switching pieces resets placement approval.
+Shift + wheel rotates pieces in quarter turns. Ctrl + wheel adjusts the first
+foundation height. Claim previews still use plain wheel for 15° rotation.
+Aim at a cell, press LMB/RT to check and press again to build.
 Escape cancels. Stand clear of the piece and within 4 m of its centre.
 
 | Group | Designs | Attachment |
@@ -216,6 +222,10 @@ to confirm. Remove the roof before its last support, then clear the pieces
 and any access ramp before removing their foundations. Keep the remaining
 grid connected to its centre. Remove the console last to recover its kit.
 Refunds and receipt retirement share the inventory transaction.
+
+Pending desktop check — scroll through all 20 icons in both directions,
+confirm the highlighted piece matches the projection, try rotation and lift,
+then switch tools to check the row disappears.
 
 Pending live check with two clients — check the protected edge hint, then
 go beyond 256 m and use a wooded slope. Confirm the console sits level, raise the

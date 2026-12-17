@@ -1,3 +1,8 @@
+## 2026-12-17 — Construction piece selector
+
+- The construction projector now shows a bottom row of selectable icons for all 20 masonry designs. Scroll to choose a piece, use Shift + wheel to rotate and Ctrl + wheel to adjust the first foundation. Claim rotation is unchanged.
+- All 126 available Node tests passed. Added coverage for selection, icons, cost, delayed replies, wheel modifiers and cancellation. Reviewed the rendered SVG icons. Mix was unavailable locally and the full desktop layout and gameplay remain unverified. No migration or new zone assets required.
+
 ## 2026-12-17 — Granite cutter yield
 
 - A large granite deposit now yields 12 granite per cut, up from two. Hand pickups still give one and iron deposits still give two. Existing receipts, energy costs and cooldowns are unchanged.

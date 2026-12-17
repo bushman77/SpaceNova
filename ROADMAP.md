@@ -1,3 +1,8 @@
+## 2026-12-17 — Construction piece selector
+
+- The bottom construction selector follows researched designs and shows the current group, name and base cost. Verify pointer lock, wheel direction, rotation and foundation lift in the desktop playtest.
+- All 126 available Node tests passed. Added coverage for selection, icons, cost, delayed replies, wheel modifiers and cancellation. Reviewed the rendered SVG icons. Mix was unavailable locally and the full desktop layout and gameplay remain unverified. No migration or new zone assets required.
+
 ## 2026-12-17 — Granite cutter yield
 
 - Each full granite deposit now supplies two standard foundation blocks. Check backpack capacity and the pace of hillside construction in the next playtest.

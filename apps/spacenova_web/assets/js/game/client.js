@@ -618,13 +618,7 @@ class SpaceClient {
       const projection=this.equipmentGhost?.active
       if(event.code==="KeyB"&&projection?.construction){
         event.preventDefault();event.stopImmediatePropagation()
-        if(projection.busy)return
-        const s=this.surfaceGathering.state
-        if(!s?.blueprints?.length)return
-        const i=s.blueprints.findIndex(b=>b.id===projection.blueprintId)
-        const next=s.blueprints[(i+(event.shiftKey?-1:1)+s.blueprints.length)%s.blueprints.length]
-        s.blueprintId=next.id
-        this.equipmentGhost.startConstruction(next,projection.slot)
+        this.equipmentGhost.cyclePiece(event.shiftKey?-1:1)
         return
       }
       if(event.code==="KeyX"){
@@ -661,6 +655,12 @@ class SpaceClient {
     })
     this.equipmentGhost = new EquipmentGhost({
       root: this.root,
+      getBlueprints: () => this.surfaceGathering.state?.blueprints,
+      onBlueprint: id => {
+        if(this.surfaceGathering.state)this.surfaceGathering.state.blueprintId=id
+      },
+      inputBlocked: () => this.inventoryPanel?.opened || this.globalChat?.editing ||
+        this.outfittingPanel?.opened || this.tradePanel?.opened || document.hidden,
       context: () => {
         const id = compiledSurfaceId(this.stationPosition)
         const interior = this.stereoView?.hangar
