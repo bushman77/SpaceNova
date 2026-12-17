@@ -1,7 +1,7 @@
 import * as THREE from "three"
 
-export const CLAIM_HALF=5
-export const TERRITORY_HALF=256
+export const CLAIM_HALF=5, CONSOLE_RELIEF=1.25
+export const TERRITORY_HALF=8000
 export const PROTECTED={min_x:-75,max_x:75,min_z:-75,max_z:75}
 export const claimBounds=(x,z)=>({min_x:x-CLAIM_HALF,max_x:x+CLAIM_HALF,min_z:z-CLAIM_HALF,max_z:z+CLAIM_HALF})
 export const overlaps=(a,b)=>a.min_x<=b.max_x&&a.max_x>=b.min_x&&a.min_z<=b.max_z&&a.max_z>=b.min_z
@@ -11,13 +11,47 @@ export function validPlot(b){
     b.min_x>=-TERRITORY_HALF&&b.max_x<=TERRITORY_HALF&&b.min_z>=-TERRITORY_HALF&&b.max_z<=TERRITORY_HALF&&
     Math.abs(b.max_x-b.min_x-10)<1e-6&&Math.abs(b.max_z-b.min_z-10)<1e-6
 }
+// Local axes are east (+x) and south (+z). Touching a protected edge
+// still counts as overlap, so round the shortest exit up past that edge.
+function exitHint(plot,zone){
+  const moves=[[zone.max_x-plot.min_x,"east"],[plot.max_x-zone.min_x,"west"],
+    [zone.max_z-plot.min_z,"south"],[plot.max_z-zone.min_z,"north"]]
+  const [metres,direction]=moves.sort((a,b)=>a[0]-b[0])[0]
+  return "move "+(Math.floor(metres)+1)+" m "+direction
+}
+export function claimBlocker(b,world){
+  if(!b)return "Invalid claim area"
+  if(world.territories?.some(t=>t.owned))return "You already have a claim in this region"
+  if(!validPlot(b)){
+    const moves=[[b.max_x-TERRITORY_HALF,"west"],[-TERRITORY_HALF-b.min_x,"east"],
+      [b.max_z-TERRITORY_HALF,"north"],[-TERRITORY_HALF-b.min_z,"south"]]
+    return "Zone edge · move "+moves.filter(([n])=>n>0).map(([n,d])=>Math.ceil(n)+" m "+d).join(" and ")
+  }
+  const zone=overlaps(PROTECTED,b)?PROTECTED:world.settlementBounds?.find(a=>overlaps(a,b))
+  if(zone)return "Protected settlement · "+exitHint(b,zone)
+  const other=world.territories?.find(t=>overlaps(t.territory,b))
+  if(other)return "Another claim · "+exitHint(b,other.territory)
+  const obstacle=world.placementBounds?.find(a=>overlaps(a,b))
+  if(obstacle)return "Plot overlaps equipment · "+exitHint(b,obstacle)
+  for(const i of [0,5,10])for(const j of [0,5,10]){
+    if(!Number.isFinite(world.ground(b.min_x+i,b.min_z+j)))return "Part of the plot has no supported ground · shift the claim"
+  }
+  return ""
+}
 export function claimable(b,world){
-  return validPlot(b)&&!world.territories?.some(t=>t.owned)&&
-    ![PROTECTED,...(world.territories||[]).map(t=>t.territory),...(world.placementBounds||[])].some(a=>overlaps(a,b))&&
-    [0,5,10].every(i=>[0,5,10].every(j=>Number.isFinite(world.ground(b.min_x+i,b.min_z+j))))
+  return !claimBlocker(b,world)
 }
 export function withinOwnedClaim(b,world){
   return !!world.territories?.some(t=>t.owned&&contains(t.territory,b))
+}
+
+// The skirt embeds into the hillside below the level console. It occupies
+// the same horizontal collider and is omitted once a foundation is built.
+export function consoleFooting(){
+  const skirt=new THREE.Mesh(new THREE.BoxGeometry(.74,CONSOLE_RELIEF,.74),
+    new THREE.MeshStandardMaterial({color:0x26363d,roughness:.9}))
+  skirt.position.y=-CONSOLE_RELIEF/2
+  return skirt
 }
 
 // Built-in temporary original pedestal art. The independent, fixed physical

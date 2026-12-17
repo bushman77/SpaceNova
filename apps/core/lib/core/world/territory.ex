@@ -1,21 +1,30 @@
 defmodule Core.World.Territory do
   @moduledoc """
-  Starter Earth claim policy. The land envelope is independent of the solid
-  console footprint. Only this bounded wilderness is commissioned for claims.
+  Continental Gateway land policy. The entire plot must clear existing and
+  reserved settlement footprints, including their construction setbacks.
   """
-  @half 256.0
   @claim_half 5.0
-  @protected %{min_x: -75.0, max_x: 75.0, min_z: -75.0, max_z: 75.0}
+  @setback 15.0
+  # Register planned NPC sites here before land opens for claims.
+  @settlements [
+    %{min_x: -60.0, max_x: 60.0, min_z: -60.0, max_z: 60.0}
+  ]
 
-  def half, do: @half
-  def protected_bounds, do: [@protected]
+  def half, do: Core.World.CompiledSurface.half()
+  def console_relief, do: 1.25
+  def protected_bounds, do: Enum.map(@settlements, &buffered/1)
+
+  def buffered(b) do
+    %{min_x: b.min_x - @setback, max_x: b.max_x + @setback,
+      min_z: b.min_z - @setback, max_z: b.max_z + @setback}
+  end
 
   def bounds(x, z), do: %{min_x: x - @claim_half, max_x: x + @claim_half,
     min_z: z - @claim_half, max_z: z + @claim_half}
 
   def valid_bounds?(%{min_x: x0, max_x: x1, min_z: z0, max_z: z1})
       when is_number(x0) and is_number(x1) and is_number(z0) and is_number(z1),
-    do: x0 >= -@half and x1 <= @half and z0 >= -@half and z1 <= @half and x0 < x1 and z0 < z1
+    do: x0 >= -half() and x1 <= half() and z0 >= -half() and z1 <= half() and x0 < x1 and z0 < z1
   def valid_bounds?(_), do: false
 
   def contains?(a, b) do
@@ -28,7 +37,7 @@ defmodule Core.World.Territory do
   end
 
   def claimable?(b, existing) do
-    valid_bounds?(b) and Enum.all?([@protected | existing], &(not overlaps?(b, &1)))
+    valid_bounds?(b) and Enum.all?(protected_bounds() ++ existing, &(not overlaps?(b, &1)))
   end
 
   def supported?(b, ground) do

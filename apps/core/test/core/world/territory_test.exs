@@ -6,7 +6,54 @@ defmodule Core.World.TerritoryTest do
     refute Territory.claimable?(Territory.bounds(79.9, 0), [])
     refute Territory.claimable?(Territory.bounds(80, 0), [])
     assert Territory.claimable?(Territory.bounds(80.01, 0), [])
-    refute Territory.claimable?(Territory.bounds(252, 0), [])
+    assert Territory.claimable?(Territory.bounds(252, 0), [])
+    assert Territory.claimable?(Territory.bounds(-7995, 7995), [])
+    refute Territory.claimable?(Territory.bounds(-7995, 7995.05), [])
+  end
+
+  test "a planned settlement reserves a fifteen metre setback beyond its footprint" do
+    reserve = Territory.buffered(%{min_x: 415, max_x: 485, min_z: 15, max_z: 85})
+    refute Territory.claimable?(Territory.bounds(505, 50), [reserve])
+    assert Territory.claimable?(Territory.bounds(505.05, 50), [reserve])
+  end
+
+  test "a distant console seats on the uphill edge and still requires a usable approach" do
+    alias Core.World.EquipmentPlacement
+    target = %{x: 640.0, z: 0.0, yaw: 0.0}
+    pilot = %{x: 640.0, z: 2.5}
+    terrain = %{half: Territory.half(), relief: Territory.console_relief(),
+      ground: fn _, z -> {:ok, 25.0 - 0.7 * z} end, clear: fn _, _ -> true end}
+    assert Territory.supported?(Territory.bounds(640, 0), terrain.ground)
+    assert {:ok, pose} = EquipmentPlacement.validate(Territory.manifest(), target, pilot, [], terrain)
+    assert_in_delta pose.y, 25.28, 0.0001
+    cliff = %{terrain | ground: fn _, z -> {:ok, if(z > 0.6, do: 20.0, else: 25.0)} end}
+    assert {:error, :placement_blocked} =
+      EquipmentPlacement.validate(Territory.manifest(), target, pilot, [], cliff)
+  end
+
+  test "remote trunk clearing and recovery leave static collision in place" do
+    alias Core.World.CompiledLocalIndex
+    face = fn x ->
+      for {a, y, z} <- [{x + 0.5, -0.5, 0.0}, {x + 0.35355, -0.5, 0.35355},
+                         {x + 0.5, 3.0, 0.0}], into: <<>> do
+        <<a::little-float-32, y::little-float-32, z::little-float-32>>
+      end
+    end
+    base = %{min_x: 10, min_z: 0, nx: 1, nz: 1, cell: 64,
+      offsets: <<0::little-32, 1::little-32>>, triangles: face.(642.0)}
+    index = CompiledLocalIndex.build(Map.merge(base, %{without_trees: base,
+      offsets: <<0::little-32, 2::little-32>>, triangles: base.triangles <> face.(640.0)}))
+    clear = fn grid, x, survey ->
+      CompiledLocalIndex.clear?(grid, x, x + 0.7, 0.0, 0.5, 0.2, 2.0, survey)
+    end
+    refute clear.(index, 640.0, false)
+    assert clear.(index, 640.0, true)
+    refute clear.(index, 642.0, true)
+    area = %{min_x: 638.0, max_x: 639.8, min_z: -1.0, max_z: 1.0}
+    cleared = CompiledLocalIndex.clear_footprints(index, [area])
+    assert clear.(cleared, 640.0, false)
+    refute clear.(cleared, 642.0, false)
+    refute clear.(CompiledLocalIndex.clear_footprints(cleared, []), 640.0, false)
   end
 
   test "overlap and complete containment check the whole plot" do

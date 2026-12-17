@@ -10,7 +10,7 @@ Development increment, 2026-12-16. The verified Continental Gateway EQG remains 
 
 Starter resource generations use existing durable per-pilot grant receipts. The first generation is 0; subsequent generations are keyed by the previous receipt ID. An old client request cannot collect a replacement generation. Existing one-shot receipts are recognized and their nodes become available after the same 60-second cooldown. There is no inventory accrual while disconnected. Other pilots retain independent depletion in this first playtest. Resource values, respawn cooldown and outer candidate sites are provisional; shared depletion and regional ecology are later decisions. Four rings of candidate field nodes are filtered by real ground and local clearance; their actual accessibility requires a playtest. Client snapshots reconcile every three seconds without relogging.
 
-Placement remains constrained to the original commissioned settlement profile. No new quests, power effects or crafting changes are introduced.
+Legacy equipment placement retains the original settlement profile. Claims and masonry use the regional rules below. No new quests, power effects or crafting changes are introduced.
 
 ## Regional traversal increment
 
@@ -114,13 +114,22 @@ The tool and reticle are regional Three.js scene objects rather than a desktop-o
 
 ## Territorial Claim starter commissioning
 
-The Gateway's protected area is the full ±75 m square; starter claims are
-limited to the ±256 m local wilderness, with 5 m half-width plots. All
-horizontal plot edges must clear the protected area and other plots. These
-coordinates are conservative provisional Earth Arrival policy, not a global
-planet-wide zoning system. The strict foundation validator still applies to
-the separate console footprint. The land envelope never affects movement.
-The server permits construction only in the pilot's own plot.
+The full 10 × 10 m plot must fit inside the 16 km Gateway region, with both
+centre coordinates between −7,995 and +7,995 m. The old 256 m cutoff is gone.
+The server checks all 121 ground samples and blocks plots that touch another
+claim, equipment or a settlement reserve. The pilot can build only within
+their own plot. The land envelope itself never blocks movement.
+
+The Gateway equipment area extends 60 m on each axis. A 15 m setback keeps
+the existing ±75 m exclusion, including the graded outskirts. A claim centre
+must therefore be more than 80 m from the origin on at least one axis.
+Before opening an area for claims, register the rectangles of existing or
+planned NPC sites in `Core.World.Territory` under `@settlements`. The server
+adds the setback and sends the resulting rectangles in
+`territory_protected_bounds`. Only the Gateway is registered so far. Check
+existing saves for conflicts before adding a reserve to an occupied region,
+as restoration also checks zoning. The projector identifies the blocker and
+gives a direction and distance to clear an overlapping boundary.
 
 The kit is crafted from three scrap metal, one copper wire, one basic polymer
 and one salvaged energy cell. With a charged power pack, select the equipped
@@ -174,7 +183,10 @@ Moving doors, ladders, upper decks and free stacking remain future work.
 ### Hillside construction and clearing
 
 The 10 × 10 m territory contains 25 square 2 m cells. The console can span
-up to 0.65 m of relief. The first foundation snaps below it. Ctrl+scroll
+up to 1.25 m of relief beneath its box and at the interaction point. It stays
+level at the high side with a footing below. Ground still needs walkable
+support, and each foundation has its own height limits. The first foundation
+snaps below the console and replaces the footing. Ctrl+scroll
 adjusts the first top in 10 cm steps from 5 cm to 1.95 m above the highest
 sample. Keep the bottom embedded. A 30 cm step is the normal limit onto a
 foundation. Leave a free cell inside the claim for stairs or a ramp if needed.
@@ -189,7 +201,10 @@ unsupported pieces and duplicate placements are rejected.
 Only installed consoles, foundations and access pieces clear their footprints.
 Gateway tree trunks and their matching crossed planes, plus nearby intersecting
 resource nodes, disappear together with their collision. Static scenery remains
-protected. No zone files change. Following demolition, a vacated area recovers
+protected. The server retains the verified original collision data to identify
+added trunks in the regional cells around construction. The client caches
+up to eight decoded regional cells and updates trees by footprint. No zone
+files change. Following demolition, a vacated area recovers
 on an equipment snapshot after 60 seconds with pilots clear. Rebuilding keeps
 the area clear. This grace period is in memory and ends on server restart.
 Harvest cooldowns still apply.
@@ -202,7 +217,8 @@ and any access ramp before removing their foundations. Keep the remaining
 grid connected to its centre. Remove the console last to recover its kit.
 Refunds and receipt retirement share the inventory transaction.
 
-Pending live check with two clients — use a gentle wooded slope, raise the
+Pending live check with two clients — check the protected edge hint, then
+go beyond 256 m and use a wooded slope. Confirm the console sits level, raise the
 centre by 50 cm, add a downhill neighbour, fit a doorway and roof there,
 then approach via stairs. Check walking through the opening and collision with
 the piers. Reconnect, check both clients see the same pieces, demolish and

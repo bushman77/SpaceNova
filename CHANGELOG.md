@@ -1,3 +1,8 @@
+## 2026-12-17 — Regional hillside claims
+
+- Claims now use supported land across the 16 km Gateway region. The projector gives a direction out of settlement reserves and neighbouring plots. The console stays level on a footing across up to 1.25 m of relief. Tree clearing and recovery now reach regional cells.
+- All 122 available Node tests passed, including a 70% slope at 640 m, reserve boundaries, survey invalidation and remote trunk recovery. Added ExUnit coverage for these terrain, zoning and collision rules. Local Mix checks were unavailable. The two-client hillside playtest in docs/GROUNDSIDE_EXPLORATION.md is pending. No new migration or zone rebuild is required.
+
 ## 2026-12-17 — Granite shelter construction and hillside access
 
 - Basic masonry now supplies 20 original designs in seven groups. Build and dismantle single-storey shelters with walk-through doorways, supported roofs and terrain-height stairs or ramps. The new claim pieces migration is required.

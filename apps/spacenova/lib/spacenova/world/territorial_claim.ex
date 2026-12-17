@@ -55,7 +55,7 @@ defmodule SpaceNova.World.TerritorialClaim do
          true <- Enum.all?(claims, &(&1.surface_revision == facts.surface_revision)),
          {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :clearing),
          {:ok, pose} <- EquipmentPlacement.validate(Territory.manifest(), proposal, facts.pilot,
-           Enum.map(equipment, & &1.bounds) ++ facts.occupied_bounds, Map.put(terrain, :relief, 0.65)),
+           Enum.map(equipment, & &1.bounds) ++ facts.occupied_bounds, Map.put(terrain, :relief, Territory.console_relief())),
          plot = Territory.bounds(pose.x, pose.z),
          true <- Territory.claimable?(plot, Enum.map(claims, &Territory.bounds(&1.x, &1.z)) ++
            Enum.map(equipment, & &1.bounds)),

@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import * as THREE from "three"
+import {createLocalCollision} from "./compiled_local_collision.mjs"
 import {claimBounds,claimable,withinOwnedClaim,claimConsole,claimHologram,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
 import {validateEquipmentSnapshot,withEquipmentCollision} from "./equipment_snapshot_collision.mjs"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
@@ -9,7 +10,7 @@ const world={ground:()=>7,clearBox:()=>true,step:(x,z,nx,nz)=>({x:nx,z:nz})}
 test("whole claim avoids settlement, other claims and edge of supported sector",()=>{
   assert.equal(claimable(claimBounds(80,0),world),false)
   assert.equal(claimable(claimBounds(80.01,0),world),true)
-  assert.equal(claimable(claimBounds(252,0),world),false)
+  assert.equal(claimable(claimBounds(252,0),world),true)
   assert.equal(claimable(claimBounds(99,0),{...world,territories:[{territory:claimBounds(90,0),owned:false}]}),false)
   assert.equal(claimable(claimBounds(100.01,0),{...world,territories:[{territory:claimBounds(90,0),owned:true}]}),false)
   assert.equal(claimable(claimBounds(90,0),{...world,ground:(x)=>x===85?null:7}),false)
@@ -18,7 +19,7 @@ test("claimed plot permits only fully contained own structures",()=>{
   const own={...world,territories:[{territory:claimBounds(90,0),owned:true}]}
   assert.equal(withinOwnedClaim({min_x:88,max_x:92,min_z:-1,max_z:1},own),true)
   assert.equal(withinOwnedClaim({min_x:94,max_x:96,min_z:-1,max_z:1},own),false)
-  const descriptor={half:256,blueprint:{id:"wall"},collision:{size_m:[2,1,.4]},interaction:{position_m:[0,0,.5],radius_m:1}}
+  const descriptor={half:8000,blueprint:{id:"wall"},collision:{size_m:[2,1,.4]},interaction:{position_m:[0,0,.5],radius_m:1}}
   assert.ok(equipmentPreviewPose(descriptor,{x:90,z:0,yaw:0},{x:90,z:2.5},own))
   assert.equal(equipmentPreviewPose(descriptor,{x:90,z:0,yaw:0},{x:90,z:2.5},world),null)
 })
@@ -61,7 +62,7 @@ test("claim projection spans the complete world-aligned plot and follows terrain
 test("first foundation snaps to the owned unbuilt pedestal only, without bypassing terrain or occupancy",()=>{
   const row={id:"claim",kind:"territorial_claim",owned:true,x:90,y:7,z:0,yaw:.5,height_m:1.2,
     bounds:{min_x:89.5,max_x:90.5,min_z:-.5,max_z:.5},territory:claimBounds(90,0),foundation:null}
-  const descriptor={half:256,blueprint:{id:"granite_foundation"},claim_anchor:{id:"claim",x:90,z:0,yaw:0},
+  const descriptor={half:8000,blueprint:{id:"granite_foundation"},claim_anchor:{id:"claim",x:90,z:0,yaw:0},
     collision:{size_m:[2,2,2]},interaction:{position_m:[0,0,0],radius_m:1}}
   const local={...world,territories:[row],placementBounds:[row.bounds]}
   const proposal=snapClaimFoundation(descriptor,{x:90.4,z:.3,yaw:.9},local)
@@ -96,4 +97,64 @@ test("installed slab supports walking and preserves the pedestal obstacle",()=>{
   assert.equal(combined.step(90,.72,90,.6),null)
   assert.ok(combined.placementBounds.some(b=>b.min_x===89&&b.max_x===91))
   assert.throws(()=>validateEquipmentSnapshot({...snapshot,instances:[{...row,foundation:{...row.foundation,top_y:20}}]},"r"))
+})
+
+const kit={kind:"territorial_claim",entry_id:"kit",surface_revision:"r",half:8000,
+  collision:{size_m:[.8,1.2,.8]},interaction:{position_m:[0,0,.75],radius_m:1.5}}
+test("a distant hillside accepts a level console, centre cube and downhill extension",()=>{
+  // A 70% grade spanning two regional cells on each axis.
+  const hill=createLocalCollision({
+    positions:new Float32Array([630,32,-10,650,32,-10,630,18,10,650,18,10]),
+    indices:new Uint32Array([0,1,2,1,3,2]),triangleFlags:new Uint32Array([65536,65536])
+  })
+  const target={x:640,z:0,yaw:0},pilot={x:640,z:2.5}
+  const pose=equipmentPreviewPose(kit,target,pilot,hill)
+  assert.ok(Math.abs(pose.y-25.28)<1e-6)
+  const row={...target,y:pose.y,id:"c",owned:true,kind:kit.kind,bounds:pose.bounds,
+    territory:claimBounds(640,0),height_m:1.2}
+  const descriptor={half:8000,blueprint:{id:"granite_foundation"},claim_anchor:row,
+    collision:{size_m:[2,2,2]},interaction:{position_m:[0,0,0],radius_m:1}}
+  const local=()=>withEquipmentCollision(hill,validateEquipmentSnapshot({
+    surface_revision:"r",protected_bounds:[],instances:[row]},"r"))
+  const centre=equipmentPreviewPose(descriptor,target,pilot,local(),[row.bounds])
+  assert.ok(Math.abs(centre.foundation.top_y-25.85)<1e-6)
+  row.foundation={top_y:centre.foundation.top_y,thickness_m:2,bounds:{min_x:639,max_x:641,min_z:-1,max_z:1}}
+  const down=equipmentPreviewPose(descriptor,{...target,z:2},{...pilot,z:4.5},local(),local().placementBounds)
+  assert.equal(down.foundation.blocks,2)
+  assert.equal(down.foundation.top_y,centre.foundation.top_y)
+  assert.equal(equipmentPreviewPose(kit,target,pilot,{...hill,ground:(_,z)=>z<0?20:25}),null)
+})
+test("server settlement reserves block whole plots and the outer edge stays bounded",()=>{
+  const reserved={min_x:400,max_x:500,min_z:0,max_z:100}
+  const snapshot={instances:[],protected_bounds:[],surface_revision:"r",territory_protected_bounds:[reserved]}
+  const local=withEquipmentCollision(world,validateEquipmentSnapshot(snapshot,"r"))
+  assert.equal(claimable(claimBounds(505,50),local),false)
+  assert.equal(claimable(claimBounds(505.05,50),local),true)
+  assert.equal(claimable(claimBounds(-7995,7995),local),true)
+  assert.equal(claimable(claimBounds(-7995,7995.05),local),false)
+  assert.throws(()=>validateEquipmentSnapshot({...snapshot,territory_protected_bounds:[{}]},"r"))
+})
+test("projector directs the pilot out of town and invalidates a survey over missing ground",async()=>{
+  const {EquipmentGhost}=await import("./equipment_ghost.mjs")
+  const ghost=Object.create(EquipmentGhost.prototype)
+  const channel={push(){return {receive(key,cb){if(key==="ok")cb({...kit,can_confirm:true});return this}}}}
+  const ctx={id:"r",channel,pose:{x:79,z:2.5,yaw:0,y:7},world,interior:{node:new THREE.Group()}}
+  Object.assign(ghost,{context:()=>ctx,generation:0,panel:{},status:{},survey:{},confirm:{},rotate:{}})
+  await ghost.start({id:"kit"},{projector:true})
+  assert.match(ghost.status.textContent,/Protected settlement · move 2 m east/)
+  assert.equal(ghost.survey.disabled,true)
+  ctx.pose.x=640
+  ghost.frame()
+  assert.equal(ghost.survey.disabled,false)
+  await ghost.toolAction()
+  assert.equal(ghost.active.approved,true)
+  ctx.world={...world,ground:(x,z)=>x===643&&z===1?null:7}
+  ghost.frame()
+  assert.match(ghost.status.textContent,/no supported ground/)
+  assert.equal(ghost.confirm.disabled,true)
+  assert.equal(ghost.active.approved,false)
+  ctx.world={...world,territories:[{territory:claimBounds(650,0)}]}
+  ghost.frame()
+  assert.match(ghost.status.textContent,/Another claim · move 1 m west/)
+  ghost.cancel()
 })

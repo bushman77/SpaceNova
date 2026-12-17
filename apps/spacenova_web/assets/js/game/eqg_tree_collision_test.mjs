@@ -54,3 +54,18 @@ test("cleared trunk and render indices disappear and regrow together",()=>{
   assert.deepEqual(render.array,indices)
   assert.equal(world.step(-.9,0,-.6,0),null)
 })
+
+test("regional trunk clearing crosses a 64 m cell boundary and restores cached collision",()=>{
+  const original=fixture()
+  for(let i=0;i<original.positions.length;i+=3)original.positions[i]+=640
+  const {trees,mesh}=withGatewayTreeCollision(original,GATEWAY_TREE_SHA)
+  const world=createLocalCollision(mesh),render={array:original.indices.slice()}
+  const update=gatewayClearing(trees,render)
+  assert.equal(world.step(639.1,0,639.4,0),null)
+  update([{min_x:638,max_x:639.8,min_z:-1,max_z:1}])
+  assert.equal(world.step(639.1,0,639.4,0),0)
+  assert.equal(new Set(render.array.slice(6)).size,1)
+  update([])
+  assert.deepEqual(render.array,original.indices)
+  assert.equal(world.step(639.1,0,639.4,0),null)
+})

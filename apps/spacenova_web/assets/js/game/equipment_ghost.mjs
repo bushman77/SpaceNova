@@ -3,7 +3,7 @@ import {graniteModel,piecePose} from "./granite_pieces.mjs"
 import {demolitionTarget,demolitionPayload} from "./construction_demolition.mjs"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
 import {claimRow,gridCell,cellStatus,gridAim,createConstructionGrid,updateConstructionGrid,claimSurfaces} from "./construction_grid.mjs"
-import {claimConsole,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
+import {claimConsole,consoleFooting,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
 
 export function equipmentProposal(pose, rotation=0) {
   return {
@@ -122,12 +122,13 @@ export class EquipmentGhost {
       if(descriptor.entry_id!==item.id||descriptor.surface_revision!==ctx.id)throw Error("Equipment context changed")
       if(descriptor.kind==="territorial_claim"){
         if(token!==this.generation||!same(ctx,this.context()))return
-        model=claimConsole()
+        model=claimConsole();model.add(consoleFooting())
         model.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}})
         const group=new THREE.Group(),claimArea=createClaimAreaProjection()
         group.add(model,claimArea.root);ctx.interior.node.add(group)
         Object.assign(state,{descriptor,group,model,claimArea,claim:true})
         if(this.title)this.title.textContent="Territorial Claim · 10 × 10 m"
+        if(this.hint)this.hint.textContent="Walk to position · Scroll rotates · Check placement, then confirm · Esc cancel"
         this.rotate.disabled=false;this.frame();return
       }
       const bytes=await readEquipmentAsset(descriptor)
@@ -292,11 +293,11 @@ export class EquipmentGhost {
     if(state.grid)updateConstructionGrid(state.grid,row,ctx.world)
     state.foundationTarget=state.construction?claimFoundationTarget(state.descriptor,proposal,ctx.world):null
     const piece=state.construction&&state.blueprintId!=="granite_foundation"
+    let blocked=""
     let pose=piece?piecePose(state.descriptor.blueprint,row,proposal,ctx.pose,ctx.world):
-      equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[])
+      equipmentPreviewPose(state.descriptor,proposal,ctx.pose,ctx.world,ctx.world.placementBounds||[],message=>{blocked=message})
     if(piece)state.foundationTarget=pose?{id:row.id,cell:pose.cell}:null
     const key=JSON.stringify(proposal)
-    if(!pose){state.checked=null;state.approved=false}
     if(state.key!==key){state.key=key;state.checked=null;state.approved=false;state.rejected=false;state.requestKey=null}
     state.proposal=proposal
     const ground=ctx.world.ground(proposal.x,proposal.z)
@@ -308,8 +309,12 @@ export class EquipmentGhost {
     state.group.rotation.y=proposal.yaw
     if(state.claim){
       state.claimArea.root.rotation.y=-proposal.yaw
-      if(!updateClaimAreaProjection(state.claimArea,ctx.world,proposal.x,state.group.position.y,proposal.z))pose=null
+      if(!updateClaimAreaProjection(state.claimArea,ctx.world,proposal.x,state.group.position.y,proposal.z)){
+        pose=null
+        blocked ||= "Part of the plot has no supported ground · shift the claim"
+      }
     }
+    if(!pose){state.checked=null;state.approved=false;state.rejected=false}
     state.pose=pose
     const required=state.construction?blocks*state.descriptor.blueprint.granite:0
     const enough=!state.construction||state.descriptor.granite_held>=required
@@ -336,14 +341,14 @@ export class EquipmentGhost {
         state.descriptor.blueprint.socket==="access"?"Aim at an empty cell · rotate the high end toward a raised foundation":
         state.descriptor.blueprint.socket==="roof"?"Select a clear cell with a full wall or pillar":
         "Aim at a free position on a built cell · rotate or step back"
+      if(!reason&&blocked)reason=blocked
       if(!reason&&!pose&&state.blueprintId==="granite_foundation"&&cell){
         const dx=Math.abs(ctx.pose.x-cell.x),dz=Math.abs(ctx.pose.z-cell.z)
         reason=Math.hypot(dx,dz)>4?"Move within 4 m of the selected cell":
           dx<=1.3&&dz<=1.3?"Step outside the selected cell":"Uneven or obstructed ground"
       }
       this.message(state.checked||(gridLabel+(pose?(enough?"Ready · check placement":"Insufficient granite"):
-        reason||"Placement blocked"+(state.claim?" · leave protected Gateway and avoid other claims":
-          state.construction?" · move within reach and use supported, clear terrain":""))+cost))
+        reason||"Placement blocked"+(state.construction?" · move within reach and use supported, clear terrain":""))+cost))
     }
   }
   toolAction(){

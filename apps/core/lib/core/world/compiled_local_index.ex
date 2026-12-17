@@ -9,19 +9,26 @@ defmodule Core.World.CompiledLocalIndex do
   @vertical_limit 10_000.0
 
   def build(index) do
-    near = build_near(index)
-    trunks = case Map.get(index, :without_trees) do
-      nil -> %{}
-      base ->
-        original = build_near(base)
-        Enum.reduce(near, %{}, fn {cell, tris}, acc ->
-          static = MapSet.new(Map.get(original, cell, []))
-          Enum.reduce(tris, acc, fn tri, trees ->
-            if MapSet.member?(static, tri), do: trees, else: add_trunk(tri, trees)
-          end)
-        end)
-    end
-    %{near: near, source: Map.delete(index, :without_trees), trunks: trunks, hidden: MapSet.new()}
+    %{near: build_near(index), source: Map.delete(index, :without_trees),
+      base: Map.get(index, :without_trees), hidden: MapSet.new()}
+  end
+
+  # Only decode cells touched by a build or survey. Keep the fine movement
+  # index local, even for claims kilometres away from the settlement.
+  defp trunks(%{base: nil}, _areas), do: %{}
+  defp trunks(%{source: source, base: base}, areas) do
+    # A touching trunk can extend one full diameter past the plot edge.
+    cells = for b <- areas,
+      z <- floor((b.min_z - 1.5) / source.cell)..floor((b.max_z + 1.5) / source.cell),
+      x <- floor((b.min_x - 1.5) / source.cell)..floor((b.max_x + 1.5) / source.cell),
+      into: MapSet.new(), do: {x, z}
+
+    Enum.reduce(cells, %{}, fn {x, z}, acc ->
+      static = MapSet.new(source_cell(base, x, z))
+      Enum.reduce(source_cell(source, x, z), acc, fn tri, trees ->
+        if MapSet.member?(static, tri), do: trees, else: add_trunk(tri, trees)
+      end)
+    end)
   end
 
   # Each Gateway trunk face is emitted as (A,B,A') and (B,B',A').
@@ -47,7 +54,7 @@ defmodule Core.World.CompiledLocalIndex do
   defp add_trunk(_, acc), do: acc
 
   def clear_footprints(index, areas) do
-    hidden = for {tri, {x, z, r}} <- index.trunks,
+    hidden = for {tri, {x, z, r}} <- trunks(index, areas),
       Core.World.ConstructionClearing.covered?(areas, x, z, r + 0.001), into: MapSet.new(), do: tri
     %{index | hidden: hidden}
   end
@@ -174,12 +181,17 @@ defmodule Core.World.CompiledLocalIndex do
   defp preferred?(y, best), do: abs(y) < abs(best) or (abs(y) == abs(best) and y > best)
 
   def clear?(index, x0, x1, z0, z1, low, high, clearing \\ false) do
+    ignored = if clearing do
+      trunks(index, [%{min_x: x0, max_x: x1, min_z: z0, max_z: z1}])
+    else
+      %{}
+    end
     Enum.all?(candidates(index,x0,x1,z0,z1), fn {a, b, c, d, e, f, ax, ay, az, ux, uy, uz, vx, vy, vz, _, support} = tri ->
           # A sloped terrain triangle may have a large AABB. Clip the actual
           # triangle against the swept body box, not just its global bounds.
           # Extra sole clearance applies only to walkable support triangles.
           floor = if support, do: low + 0.25, else: low
-          MapSet.member?(index.hidden, tri) or (clearing and Map.has_key?(index.trunks, tri)) or
+          MapSet.member?(index.hidden, tri) or Map.has_key?(ignored, tri) or
             b < x0 or a > x1 or d < z0 or c > z1 or f < floor or e > high or
             not intersects?([{ax, ay, az}, {ax + ux, ay + uy, az + uz},
               {ax + vx, ay + vy, az + vz}], x0, x1, floor, high, z0, z1)

@@ -1,3 +1,8 @@
+## 2026-12-17 — Regional hillside claims
+
+- Regional claim placement and hillside console support are implemented. The Gateway retains a 15 m setback around its equipment area. Register future NPC sites before opening their land for claims. Only the Gateway site is currently defined.
+- All 122 available Node tests passed, including a 70% slope at 640 m, reserve boundaries, survey invalidation and remote trunk recovery. Added ExUnit coverage for these terrain, zoning and collision rules. Local Mix checks were unavailable. The two-client hillside playtest in docs/GROUNDSIDE_EXPLORATION.md is pending. No new migration or zone rebuild is required.
+
 ## 2026-12-17 — Granite shelter construction and hillside access
 
 - Basic masonry now supplies 20 original designs in seven groups. Build and dismantle single-storey shelters with walk-through doorways, supported roofs and terrain-height stairs or ramps. The new claim pieces migration is required.

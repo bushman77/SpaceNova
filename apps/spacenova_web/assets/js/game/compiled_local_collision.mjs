@@ -61,12 +61,27 @@ export function createLocalCollision(mesh){
     }
   }
   for(const [key,ids] of coarse)coarse.set(key,Uint32Array.from(ids))
+  // A moving plot samples 121 points, usually in the same few regional
+  // cells. Reuse decoded faces while retaining each tree's live hidden flag.
+  const recent=new Map()
+  function* decode(ids){for(const id of ids)yield triangle(id)}
+  function regional(key){
+    if(recent.has(key))return recent.get(key)
+    const ids=coarse.get(key)
+    if(!ids)return []
+    if(ids.length>4096)return decode(ids)
+    const faces=Array.from(ids,triangle)
+    if(recent.size>=8)recent.delete(recent.keys().next().value)
+    recent.set(key,faces)
+    return faces
+  }
   function* candidates(a,b,c,d){
     const near=a>=-NEAR&&b<=NEAR&&c>=-NEAR&&d<=NEAR
-    const size=near?CELL:COARSE,grid=near?cells:coarse
+    const size=near?CELL:COARSE
     for(let iz=Math.floor(c/size);iz<=Math.floor(d/size);iz++){
       for(let ix=Math.floor(a/size);ix<=Math.floor(b/size);ix++){
-        for(const value of grid.get(ix+","+iz)||[])yield near?value:triangle(value)
+        const key=ix+","+iz
+        yield* (near?cells.get(key)||[]:regional(key))
       }
     }
   }

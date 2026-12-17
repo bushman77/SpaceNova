@@ -2,7 +2,7 @@ import * as THREE from "three"
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js"
 import {readEquipmentDigest,disposeEquipmentModel} from "./equipment_ghost.mjs"
 import {validateEquipmentSnapshot,withEquipmentCollision} from "./equipment_snapshot_collision.mjs"
-import {claimConsole,claimHologram} from "./territorial_claim.mjs"
+import {claimConsole,consoleFooting,claimHologram} from "./territorial_claim.mjs"
 import {graniteModel} from "./granite_pieces.mjs"
 import {claimSurfaces} from "./construction_grid.mjs"
 
@@ -54,7 +54,7 @@ export class SurfaceEquipmentInstances {
     const {context}=s
     const snapshot=validateEquipmentSnapshot(await request(context.channel),context.id)
     if(this.state!==s)return
-    const key=JSON.stringify([snapshot.instances,snapshot.recovering])
+    const key=JSON.stringify([snapshot.instances,snapshot.recovering,snapshot.territory_protected_bounds,snapshot.protected_bounds])
     if(key===s.key&&s.world){s.status="";return}
     const group=new THREE.Group(),models=new Map()
     const loader=new GLTFLoader()
@@ -90,6 +90,10 @@ export class SurfaceEquipmentInstances {
           throw Error("Placed model exceeds persisted collision envelope")
         group.add(root)
         if(row.kind==="territorial_claim"){
+          if(!row.foundation){
+            const skirt=consoleFooting()
+            root.add(skirt);models.set("footing:"+row.id,skirt)
+          }
           for(const p of row.pieces||[]){
             const {model}=graniteModel(p.blueprint,false)
             model.position.set(p.x,p.y,p.z);model.rotation.y=p.yaw

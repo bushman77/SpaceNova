@@ -77,16 +77,29 @@ export function withGatewayTreeCollision(mesh,sha){
 // Every crossed tree owns eight consecutive triangles. Degenerate only
 // those triangles in the runtime index, keeping an untouched copy to regrow.
 export function gatewayClearing(trees,attribute){
-  const local=(trees||[]).filter(t=>Math.abs(t.x)<=257&&Math.abs(t.z)<=257)
-  const original=new Map()
+  const cells=new Map(),original=new Map()
+  for(const tree of trees||[]){
+    const key=Math.floor(tree.x/64)+","+Math.floor(tree.z/64)
+    if(!cells.has(key))cells.set(key,[])
+    cells.get(key).push(tree)
+  }
+  let cleared=new Set()
   return areas=>{
-    for(const tree of local){
-      const start=tree.indexStart
-      const hidden=areas.some(b=>{
-        const dx=Math.max(0,b.min_x-tree.x,tree.x-b.max_x)
-        const dz=Math.max(0,b.min_z-tree.z,tree.z-b.max_z)
-        return dx*dx+dz*dz<=(tree.radius+.001)**2
-      })
+    const next=new Set()
+    for(const b of areas){
+      // Include trunks whose centres fall just outside the occupied cell.
+      for(let i=Math.floor((b.min_x-1)/64);i<=Math.floor((b.max_x+1)/64);i++){
+        for(let j=Math.floor((b.min_z-1)/64);j<=Math.floor((b.max_z+1)/64);j++){
+          for(const tree of cells.get(i+","+j)||[]){
+            const dx=Math.max(0,b.min_x-tree.x,tree.x-b.max_x)
+            const dz=Math.max(0,b.min_z-tree.z,tree.z-b.max_z)
+            if(dx*dx+dz*dz<=(tree.radius+.001)**2)next.add(tree)
+          }
+        }
+      }
+    }
+    for(const tree of new Set([...cleared,...next])){
+      const start=tree.indexStart,hidden=next.has(tree)
       if(hidden===!!tree.hidden)continue
       tree.hidden=hidden
       if(hidden){
@@ -98,5 +111,6 @@ export function gatewayClearing(trees,attribute){
       }
       attribute.needsUpdate=true
     }
+    cleared=next
   }
 }

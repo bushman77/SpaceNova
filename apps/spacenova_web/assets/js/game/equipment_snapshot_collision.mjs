@@ -20,6 +20,9 @@ export function validateEquipmentSnapshot(snapshot,revision){
     throw Error("Invalid equipment snapshot")
   if(snapshot.recovering!=null&&(!Array.isArray(snapshot.recovering)||
     snapshot.recovering.some(b=>!validBounds(b,TERRITORY_HALF))))throw Error("Invalid recovering footprint")
+  const zones=snapshot.territory_protected_bounds
+  if(zones!==undefined&&(!Array.isArray(zones)||zones.length>LIMIT||!zones.every(b=>validBounds(b,TERRITORY_HALF))))
+    throw Error("Invalid settlement bounds")
   const ids=new Set(),bounds=[],plots=[]
   for(const row of snapshot.instances){
     const claim=row?.kind==="territorial_claim"
@@ -37,7 +40,7 @@ export function validateEquipmentSnapshot(snapshot,revision){
       if(!validPlot(t)||row.height_m!==1.2||typeof row.owned!=="boolean"||
         Object.keys(expected).some(k=>Math.abs(t[k]-expected[k])>1e-6)||
         Math.abs(row.bounds.max_x-row.x-extent)>1e-6||Math.abs(row.bounds.max_z-row.z-extent)>1e-6||
-        !contains(t,row.bounds)||overlaps(t,PROTECTED)||plots.some(p=>overlaps(p,t)))
+        !contains(t,row.bounds)||overlaps(t,PROTECTED)||zones?.some(b=>overlaps(t,b))||plots.some(p=>overlaps(p,t)))
         throw Error("Invalid territorial claim")
       const f=row.foundation
       if(f!=null){
@@ -108,6 +111,7 @@ export function withEquipmentCollision(world,snapshot){
   }
   return {
     ground,terrainGround:world.ground,clearBox:world.clearBox,placementBounds,
+    settlementBounds:snapshot.territory_protected_bounds||[PROTECTED],
     territories:snapshot.instances.filter(row=>row.kind==="territorial_claim"),
     step(x,z,nx,nz){
       if(!clear(x,z,nx,nz))return null
