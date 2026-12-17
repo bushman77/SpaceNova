@@ -42,7 +42,7 @@ defmodule SpaceNova.World.TerritorialClaim do
         yaw: row.yaw, bounds: bounds, territory: territory, height_m: 1.2, foundation: foundation,
         foundation_tiles: tiles}}
     else
-      {:error, {:invalid_territorial_claim, row.id}}
+      _ -> {:error, {:invalid_territorial_claim, row.id}}
     end
   end
   def descriptor(row, _), do: {:error, {:claim_surface_revision_mismatch, row.id}}
