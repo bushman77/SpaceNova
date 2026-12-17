@@ -1,3 +1,8 @@
+## 2026-12-17 — Larger territorial claims
+
+- Expanded standard claims to 22 × 22 m with 121 foundation positions. The migration keeps existing structures in place and retains 10 × 10 m plots where expansion would conflict. The projector displays actual plot dimensions.
+- All 132 available Node tests passed, including full-grid walking, corner snapping, retained limits and projector labels. Checked the migration selection query with ten synthetic SQLite cases. Added ExUnit coverage for expanded and retained plots. Mix was unavailable locally. ExUnit, live save migration and desktop playtesting remain pending.
+
 ## 2026-12-17 — Granite shelters
 
 - Granite foundations and pieces now use textured stone and mortar. E or R3 operates owned doors. Roofs snap overhead and span supported rows. Switching away from the projector hides the boundary.

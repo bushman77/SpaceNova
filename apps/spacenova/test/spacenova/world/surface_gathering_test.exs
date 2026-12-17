@@ -307,14 +307,14 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
         %{x: 92.5, z: 20.0, yaw: 0.0})
     # First isolate player collision, then move clear so the same proposal
     # reaches the territory-boundary validation rather than failing earlier.
-    overlapping = %{wild | pilot: %{wild.pilot | x: 94.0}}
+    overlapping = %{wild | pilot: %{wild.pilot | x: 100.0}}
     assert {:error, :placement_blocked} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", overlapping,
-        %{x: 95.0, z: 20.0, yaw: 0.0})
-    edge = %{wild | pilot: %{wild.pilot | x: 93.0}}
+        %{x: 101.0, z: 20.0, yaw: 0.0})
+    edge = %{wild | pilot: %{wild.pilot | x: 99.0}}
     assert {:error, :outside_owned_territory} =
       SurfaceEquipment.construction_project(pilot.id, "granite_wall", "secondary", edge,
-        %{x: 95.0, z: 20.0, yaw: 0.0})
+        %{x: 101.0, z: 20.0, yaw: 0.0})
 
     snap = %{x: 90.0, z: 17.5, yaw: 0.0}
     assert {:ok, %{claim_anchor: %{id: ^claim_id}, can_confirm: false}} =
@@ -477,6 +477,19 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, ^floor_y} = CompiledSurface.walking_ground(90.0, 18.4)
   end
 
+  test "a grandfathered console near the setback keeps its original building limits" do
+    alias SpaceNova.World.TerritorialClaim
+    alias Core.World.ClaimFoundation
+    revision = "eqg:" <> @sha
+    claim = %TerritorialClaim{grid_radius: 2, surface_revision: revision, x: 82.0, z: 0.0,
+      y: 0.05, yaw: 0.0, foundation_top_y: 0.2, foundation_request_key: "base"}
+    assert {:ok, %{grid_radius: 2, territory: %{min_x: 77.0, max_x: 87.0}}} =
+      TerritorialClaim.descriptor(claim, revision)
+    assert {:error, _} = TerritorialClaim.descriptor(%{claim | grid_radius: 5}, revision)
+    assert {:error, :foundation_grid_required} =
+      ClaimFoundation.cell(%{x: 88.0, z: 0.0, yaw: 0.0}, claim)
+  end
+
   test "claim confirmation is durable, consumes once and protects the whole plot" do
     alias SpaceNova.World.{SurfaceEquipment, TerritorialClaim, EquipmentRestoration}
     pilot = player_account_fixture()
@@ -491,7 +504,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert {:ok, %{entries: [%{id: ^kit}]}} = Inventory.personal_snapshot(pilot.id)
     wild = facts(pilot.id, 90.0, 20.0) |> Map.put(:occupied_bounds, [])
     pose = %{x: 90.0, z: 17.5, yaw: 0.0}
-    assert {:ok, %{can_confirm: true, territory: %{min_x: 85.0, max_x: 95.0}}} =
+    assert {:ok, %{can_confirm: true, territory: %{min_x: 79.0, max_x: 101.0}}} =
       SurfaceEquipment.preview(pilot.id, kit, pose, wild)
     assert {:ok, %{id: id, owned: true}} = Inventory.claim_territory(pilot.id, kit, "first", pose, wild)
     assert {:ok, %{entries: []}} = Inventory.personal_snapshot(pilot.id)
@@ -501,10 +514,10 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     refute CompiledSurface.valid?(90.0, 17.5)
     assert CompiledSurface.valid?(92.0, 18.0)
     assert {:ok, %{instances: [%{id: ^id, owned: true}]}} = TerritorialClaim.snapshot(wild)
-    competitor = facts(rival.id, 97.0, 20.0) |> Map.put(:occupied_bounds, [])
+    competitor = facts(rival.id, 110.0, 20.0) |> Map.put(:occupied_bounds, [])
     assert {:ok, %{instances: [%{id: ^id, owned: false}]}} = TerritorialClaim.snapshot(competitor)
     assert {:error, :territory_unavailable} =
-      Inventory.claim_territory(rival.id, other_kit, "overlap", %{x: 97.0, z: 17.5, yaw: 0.0}, competitor)
+      Inventory.claim_territory(rival.id, other_kit, "overlap", %{x: 110.0, z: 17.5, yaw: 0.0}, competitor)
     assert {:ok, %{entries: [%{id: ^other_kit}]}} = Inventory.personal_snapshot(rival.id)
     assert :ok = EquipmentRestoration.restore()
     refute CompiledSurface.valid?(90.0, 17.5)

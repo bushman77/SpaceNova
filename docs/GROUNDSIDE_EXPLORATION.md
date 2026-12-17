@@ -114,15 +114,28 @@ The tool and reticle are regional Three.js scene objects rather than a desktop-o
 
 ## Territorial Claim starter commissioning
 
-The full 10 × 10 m plot must fit inside the 16 km Gateway region, with both
-centre coordinates between −7,995 and +7,995 m. The old 256 m cutoff is gone.
-The server checks all 121 ground samples and blocks plots that touch another
+Run `CI=true mix ecto.migrate` before restarting. The expansion migration keeps
+the console and all existing structures in place. It adds three cells per
+side around eligible plots. Claims touching a settlement setback or crossing
+the zone boundary at the new size keep their original 10 × 10 m area.
+Two existing claims whose expanded squares would touch or overlap both keep
+their original size. The migration makes this choice once. Each cell still
+requires terrain support and clear space when building.
+
+The projector displays the saved dimensions. The centre is cell 6,6 on
+an 11 × 11 grid and cell 3,3 on a retained 5 × 5 grid. Saved coordinates
+are relative to the console, so existing tiles keep their identifiers.
+The larger area reserves land only. Vegetation clears under built footprints.
+
+The full 22 × 22 m plot must fit inside the 16 km Gateway region, with both
+centre coordinates between −7,989 and +7,989 m. The old 256 m cutoff is gone.
+The server checks all 529 ground samples and blocks plots that touch another
 claim, equipment or a settlement reserve. The pilot can build only within
 their own plot. The land envelope itself never blocks movement.
 
 The Gateway equipment area extends 60 m on each axis. A 15 m setback keeps
 the existing ±75 m exclusion, including the graded outskirts. A claim centre
-must therefore be more than 80 m from the origin on at least one axis.
+must therefore be more than 86 m from the origin on at least one axis.
 Before opening an area for claims, register the rectangles of existing or
 planned NPC sites in `Core.World.Territory` under `@settlements`. The server
 adds the setback and sends the resulting rectangles in
@@ -134,7 +147,7 @@ gives a direction and distance to clear an overlapping boundary.
 The kit is crafted from three scrap metal, one copper wire, one basic polymer
 and one salvaged energy cell. With a charged power pack, select the equipped
 Construction Projector and an owned kit automatically opens the preview if
-the pilot has no claim. The full 10 × 10 m ground projection follows sampled
+the pilot has no claim. The full 22 × 22 m ground projection follows sampled
 terrain and stays world-aligned as the console rotates. Green means locally
 valid, red means blocked; only the server may authorize placement. LMB/RT
 checks the proposal and a separate press (or Confirm claim) commissions it.
@@ -201,7 +214,7 @@ remove roofs overhead. Construction remains single-storey.
 
 ### Hillside construction and clearing
 
-The 10 × 10 m territory contains 25 square 2 m cells. The console can span
+The 22 × 22 m territory contains 121 square 2 m cells. The console can span
 up to 1.25 m of relief beneath its box and at the interaction point. It stays
 level at the high side with a footing below. Ground still needs walkable
 support, and each foundation has its own height limits. The first foundation

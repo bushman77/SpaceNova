@@ -8,17 +8,17 @@ import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./
 
 const world={ground:()=>7,clearBox:()=>true,step:(x,z,nx,nz)=>({x:nx,z:nz})}
 test("whole claim avoids settlement, other claims and edge of supported sector",()=>{
-  assert.equal(claimable(claimBounds(80,0),world),false)
-  assert.equal(claimable(claimBounds(80.01,0),world),true)
+  assert.equal(claimable(claimBounds(86,0),world),false)
+  assert.equal(claimable(claimBounds(86.01,0),world),true)
   assert.equal(claimable(claimBounds(252,0),world),true)
-  assert.equal(claimable(claimBounds(99,0),{...world,territories:[{territory:claimBounds(90,0),owned:false}]}),false)
-  assert.equal(claimable(claimBounds(100.01,0),{...world,territories:[{territory:claimBounds(90,0),owned:true}]}),false)
-  assert.equal(claimable(claimBounds(90,0),{...world,ground:(x)=>x===85?null:7}),false)
+  assert.equal(claimable(claimBounds(112,0),{...world,territories:[{territory:claimBounds(90,0),owned:false}]}),false)
+  assert.equal(claimable(claimBounds(112.01,0),{...world,territories:[{territory:claimBounds(90,0),owned:true}]}),false)
+  assert.equal(claimable(claimBounds(90,0),{...world,ground:(x)=>x===79?null:7}),false)
 })
 test("claimed plot permits only fully contained own structures",()=>{
   const own={...world,territories:[{territory:claimBounds(90,0),owned:true}]}
   assert.equal(withinOwnedClaim({min_x:88,max_x:92,min_z:-1,max_z:1},own),true)
-  assert.equal(withinOwnedClaim({min_x:94,max_x:96,min_z:-1,max_z:1},own),false)
+  assert.equal(withinOwnedClaim({min_x:100,max_x:102,min_z:-1,max_z:1},own),false)
   const descriptor={half:8000,blueprint:{id:"wall"},collision:{size_m:[2,1,.4]},interaction:{position_m:[0,0,.5],radius_m:1}}
   assert.ok(equipmentPreviewPose(descriptor,{x:90,z:0,yaw:0},{x:90,z:2.5},own))
   assert.equal(equipmentPreviewPose(descriptor,{x:90,z:0,yaw:0},{x:90,z:2.5},world),null)
@@ -33,7 +33,7 @@ test("the pedestal is solid but the territory is walkable",()=>{
   const box=new THREE.Box3().setFromObject(claimConsole())
   assert.ok(box.min.x>=-.4&&box.max.x<=.4&&box.max.y<=1.2)
   const hologram=new THREE.Box3().setFromObject(claimHologram())
-  assert.equal(hologram.max.x-hologram.min.x,10)
+  assert.equal(hologram.max.x-hologram.min.x,22)
   assert.throws(()=>validateEquipmentSnapshot({...snap,instances:[{...row,territory:claimBounds(91,0)}]},"r"))
 })
 
@@ -43,11 +43,11 @@ test("claim projection spans the complete world-aligned plot and follows terrain
   const slope={ground:(x,z)=>{reads++;return 7+(x-90)*.2+z*.1}}
   assert.equal(updateClaimAreaProjection(area,slope,90,7,0),true)
   const box=new THREE.Box3().setFromObject(area.root)
-  assert.equal(box.min.x,-5);assert.equal(box.max.x,5)
-  assert.equal(box.min.z,-5);assert.equal(box.max.z,5)
+  assert.equal(box.min.x,-11);assert.equal(box.max.x,11)
+  assert.equal(box.min.z,-11);assert.equal(box.max.z,11)
   const pos=area.surface.attributes.position
-  assert.ok(Math.abs(pos.getY(0)-(-1.5+.08))<1e-6)
-  assert.ok(Math.abs(pos.getY(pos.count-1)-(1.5+.08))<1e-6)
+  assert.ok(Math.abs(pos.getY(0)-(-3.3+.08))<1e-6)
+  assert.ok(Math.abs(pos.getY(pos.count-1)-(3.3+.08))<1e-6)
   const before=reads
   assert.equal(updateClaimAreaProjection(area,slope,90,7,0),true)
   assert.equal(reads,before,"stationary previews reuse the sampled geometry")
@@ -104,7 +104,7 @@ const kit={kind:"territorial_claim",entry_id:"kit",surface_revision:"r",half:800
 test("a distant hillside accepts a level console, centre cube and downhill extension",()=>{
   // A 70% grade spanning two regional cells on each axis.
   const hill=createLocalCollision({
-    positions:new Float32Array([630,32,-10,650,32,-10,630,18,10,650,18,10]),
+    positions:new Float32Array([620,39,-20,660,39,-20,620,11,20,660,11,20]),
     indices:new Uint32Array([0,1,2,1,3,2]),triangleFlags:new Uint32Array([65536,65536])
   })
   const target={x:640,z:0,yaw:0},pilot={x:640,z:2.5}
@@ -128,10 +128,10 @@ test("server settlement reserves block whole plots and the outer edge stays boun
   const reserved={min_x:400,max_x:500,min_z:0,max_z:100}
   const snapshot={instances:[],protected_bounds:[],surface_revision:"r",territory_protected_bounds:[reserved]}
   const local=withEquipmentCollision(world,validateEquipmentSnapshot(snapshot,"r"))
-  assert.equal(claimable(claimBounds(505,50),local),false)
-  assert.equal(claimable(claimBounds(505.05,50),local),true)
-  assert.equal(claimable(claimBounds(-7995,7995),local),true)
-  assert.equal(claimable(claimBounds(-7995,7995.05),local),false)
+  assert.equal(claimable(claimBounds(511,50),local),false)
+  assert.equal(claimable(claimBounds(511.05,50),local),true)
+  assert.equal(claimable(claimBounds(-7989,7989),local),true)
+  assert.equal(claimable(claimBounds(-7989,7989.05),local),false)
   assert.throws(()=>validateEquipmentSnapshot({...snapshot,territory_protected_bounds:[{}]},"r"))
 })
 test("projector directs the pilot out of town and invalidates a survey over missing ground",async()=>{
@@ -139,9 +139,10 @@ test("projector directs the pilot out of town and invalidates a survey over miss
   const ghost=Object.create(EquipmentGhost.prototype)
   const channel={push(){return {receive(key,cb){if(key==="ok")cb({...kit,can_confirm:true});return this}}}}
   const ctx={id:"r",channel,pose:{x:79,z:2.5,yaw:0,y:7},world,interior:{node:new THREE.Group()}}
-  Object.assign(ghost,{context:()=>ctx,generation:0,panel:{},status:{},survey:{},confirm:{},rotate:{}})
+  Object.assign(ghost,{context:()=>ctx,generation:0,panel:{},title:{},status:{},survey:{},confirm:{},rotate:{}})
   await ghost.start({id:"kit"},{projector:true})
-  assert.match(ghost.status.textContent,/Protected settlement · move 2 m east/)
+  assert.match(ghost.title.textContent,/22 × 22 m/)
+  assert.match(ghost.status.textContent,/Protected settlement · move 8 m east/)
   assert.equal(ghost.survey.disabled,true)
   ctx.pose.x=640
   ghost.frame()
@@ -153,7 +154,7 @@ test("projector directs the pilot out of town and invalidates a survey over miss
   assert.match(ghost.status.textContent,/no supported ground/)
   assert.equal(ghost.confirm.disabled,true)
   assert.equal(ghost.active.approved,false)
-  ctx.world={...world,territories:[{territory:claimBounds(650,0)}]}
+  ctx.world={...world,territories:[{territory:claimBounds(662,0)}]}
   ghost.frame()
   assert.match(ghost.status.textContent,/Another claim · move 1 m west/)
   ghost.cancel()

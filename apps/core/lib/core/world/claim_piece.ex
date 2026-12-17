@@ -1,6 +1,8 @@
 defmodule Core.World.ClaimPiece do
   @moduledoc "Derive placement, structural support and collision from bounded claim grid records."
   alias Core.World.{ClaimFoundation, ConstructionBlueprints}
+  @max_pieces Core.World.Territory.max_pieces()
+  @cells Core.World.Territory.cell_range()
   @directions [{0, -1}, {-1, 0}, {0, 1}, {1, 0}]
   @supports ~w(wall doorway wide_passage window slit_wall column pillar)
   def sockets, do: ~w(edge0 edge1 edge2 edge3 floor roof post access)
@@ -46,7 +48,7 @@ defmodule Core.World.ClaimPiece do
   end
   defp rise(_, _, _, _, _), do: {:ok, 0.0}
 
-  def restore(%{pieces: records} = claim) when is_map(records) and map_size(records) <= 175 do
+  def restore(%{pieces: records} = claim) when is_map(records) and map_size(records) <= @max_pieces do
     cells = ClaimFoundation.built_cells(claim)
     pieces = for {k, %{"key" => receipt} = r} <- Enum.sort(records),
                  is_binary(receipt) and byte_size(receipt) in 1..128,
@@ -94,8 +96,9 @@ defmodule Core.World.ClaimPiece do
 
   defp describe(%{foundation_top_y: top} = claim,
                 %{"i" => i, "j" => j, "q" => q, "id" => id, "rise" => rise} = record)
-       when i in -2..2 and j in -2..2 and q in 0..3 and is_number(top) and is_number(rise) do
-    with {:ok, b} <- ConstructionBlueprints.fetch(id),
+       when i in @cells and j in @cells and q in 0..3 and is_number(top) and is_number(rise) do
+    with true <- ClaimFoundation.inside?(claim, {i, j}),
+         {:ok, b} <- ConstructionBlueprints.fetch(id),
          true <- b.socket != "foundation",
          open = Map.get(record, "open", true),
          true <- is_boolean(open),

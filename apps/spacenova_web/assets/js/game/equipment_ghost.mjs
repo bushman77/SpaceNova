@@ -4,7 +4,7 @@ import {graniteModel,piecePose} from "./granite_pieces.mjs"
 import {demolitionTarget,demolitionPayload} from "./construction_demolition.mjs"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
 import {claimRow,gridCell,cellStatus,gridAim,createConstructionGrid,updateConstructionGrid,claimSurfaces} from "./construction_grid.mjs"
-import {claimConsole,consoleFooting,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
+import {gridRadius,CLAIM_SIZE,claimConsole,consoleFooting,createClaimAreaProjection,updateClaimAreaProjection,colorClaimArea} from "./territorial_claim.mjs"
 
 export function equipmentProposal(pose, rotation=0) {
   return {
@@ -161,7 +161,7 @@ export class EquipmentGhost {
         const group=new THREE.Group(),claimArea=createClaimAreaProjection()
         group.add(model,claimArea.root);ctx.interior.node.add(group)
         Object.assign(state,{descriptor,group,model,claimArea,claim:true})
-        if(this.title)this.title.textContent="Territorial Claim · 10 × 10 m"
+        if(this.title)this.title.textContent="Territorial Claim · "+CLAIM_SIZE+" × "+CLAIM_SIZE+" m"
         if(this.hint)this.hint.textContent="Walk to position · Scroll rotates · Check placement, then confirm · Esc cancel"
         this.rotate.disabled=false;this.frame();return
       }
@@ -219,6 +219,11 @@ export class EquipmentGhost {
          descriptor.can_confirm!==false)throw Error("Construction context changed")
       const [w,h,d]=descriptor.collision.size_m
       if(JSON.stringify(descriptor.blueprint.size_m)!==JSON.stringify([w,h,d]))throw Error("Construction envelope changed")
+      const claim=claimRow(descriptor,ctx.world)
+      if(this.title&&claim){
+        const side=2*gridRadius(claim)+1
+        this.title.textContent=blueprint.name+" · "+side+" × "+side+" grid · "+(2*side)+" × "+(2*side)+" m"
+      }
       const art=constructionPreviewModel(descriptor.blueprint)
       const group=new THREE.Group(),box=new THREE.BoxGeometry(w,h,d)
       const outline=new THREE.LineSegments(new THREE.EdgesGeometry(box),new THREE.LineBasicMaterial({color:0x41de99}))
@@ -380,8 +385,9 @@ export class EquipmentGhost {
       const cost=state.construction?" · Granite "+state.descriptor.granite_held+"/"+required+
         (state.blueprintId==="granite_foundation"?(row?.foundation?" · "+blocks+" block"+(blocks===1?"":"s"):
         " · Ctrl + scroll · lift "+(.15+proposal.lift*.1).toFixed(2)+" m"):""):""
+      const centre=gridRadius(row)+1
       const gridLabel=state.blueprintId==="granite_foundation"&&row?
-        (cell?"Cell "+(cell.i+3)+", "+(cell.j+3)+" · ":""):""
+        (cell?"Cell "+(cell.i+centre)+", "+(cell.j+centre)+" · ":""):""
       let reason=state.blueprintId==="granite_foundation"&&row?cellStatus(row,cell):""
       if(piece&&!pose)reason=!row?.foundation?"Build your centre foundation first":
         state.descriptor.blueprint.socket==="access"?"Aim at an empty cell · rotate the high end toward a raised foundation":

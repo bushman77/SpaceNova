@@ -1,15 +1,23 @@
 import * as THREE from "three"
 
-export const CLAIM_HALF=5, CONSOLE_RELIEF=1.25
+export const GRID_RADIUS=5, CONSOLE_RELIEF=1.25
+export const gridRadius=row=>row?.grid_radius??GRID_RADIUS
+export const claimHalf=row=>2*gridRadius(row)+1
+export const CLAIM_HALF=claimHalf(),CLAIM_SIZE=2*CLAIM_HALF
 export const TERRITORY_HALF=8000
 export const PROTECTED={min_x:-75,max_x:75,min_z:-75,max_z:75}
-export const claimBounds=(x,z)=>({min_x:x-CLAIM_HALF,max_x:x+CLAIM_HALF,min_z:z-CLAIM_HALF,max_z:z+CLAIM_HALF})
+export function claimBounds(x,z,row){
+  const half=claimHalf(row)
+  return {min_x:x-half,max_x:x+half,min_z:z-half,max_z:z+half}
+}
 export const overlaps=(a,b)=>a.min_x<=b.max_x&&a.max_x>=b.min_x&&a.min_z<=b.max_z&&a.max_z>=b.min_z
 export const contains=(a,b)=>a.min_x<=b.min_x&&a.max_x>=b.max_x&&a.min_z<=b.min_z&&a.max_z>=b.max_z
-export function validPlot(b){
+export function validPlot(b,row){
+  const size=2*claimHalf(row)
+  if(![2,GRID_RADIUS].includes(gridRadius(row)))return false
   return b&&[b.min_x,b.max_x,b.min_z,b.max_z].every(Number.isFinite)&&
     b.min_x>=-TERRITORY_HALF&&b.max_x<=TERRITORY_HALF&&b.min_z>=-TERRITORY_HALF&&b.max_z<=TERRITORY_HALF&&
-    Math.abs(b.max_x-b.min_x-10)<1e-6&&Math.abs(b.max_z-b.min_z-10)<1e-6
+    Math.abs(b.max_x-b.min_x-size)<1e-6&&Math.abs(b.max_z-b.min_z-size)<1e-6
 }
 // Local axes are east (+x) and south (+z). Touching a protected edge
 // still counts as overlap, so round the shortest exit up past that edge.
@@ -33,7 +41,7 @@ export function claimBlocker(b,world){
   if(other)return "Another claim · "+exitHint(b,other.territory)
   const obstacle=world.placementBounds?.find(a=>overlaps(a,b))
   if(obstacle)return "Plot overlaps equipment · "+exitHint(b,obstacle)
-  for(const i of [0,5,10])for(const j of [0,5,10]){
+  for(const i of [0,CLAIM_HALF,CLAIM_SIZE])for(const j of [0,CLAIM_HALF,CLAIM_SIZE]){
     if(!Number.isFinite(world.ground(b.min_x+i,b.min_z+j)))return "Part of the plot has no supported ground · shift the claim"
   }
   return ""
@@ -74,9 +82,10 @@ export function claimConsole(){
 }
 
 // The hologram is not a collider. Vertical corners and top/bottom edges make
-// the entire 10 m parcel visible, independent of console rotation.
-export function claimHologram(){
-  const geo=new THREE.BoxGeometry(10,3,10)
+// the entire parcel visible, independent of console rotation.
+export function claimHologram(row){
+  const size=2*claimHalf(row)
+  const geo=new THREE.BoxGeometry(size,3,size)
   const outline=new THREE.LineSegments(new THREE.EdgesGeometry(geo),
     new THREE.LineBasicMaterial({color:0x41de99,transparent:true,opacity:.85,depthWrite:false}))
   geo.dispose()
@@ -87,7 +96,7 @@ export function claimHologram(){
 // Projected footprint only, never a collider. Keep a bright perimeter and a
 // low translucent skirt so players can see the entire plot on uneven ground.
 export function createClaimAreaProjection(){
-  const steps=10, side=steps+1, positions=new Float32Array(side*side*3), indices=[]
+  const steps=CLAIM_SIZE, side=steps+1, positions=new Float32Array(side*side*3), indices=[]
   for(let i=0;i<steps;i++)for(let j=0;j<steps;j++){
     const a=i*side+j,b=a+side
     indices.push(a,b,a+1,a+1,b,b+1)

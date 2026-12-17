@@ -120,7 +120,7 @@ export class SurfaceEquipmentInstances {
           }
         }
         if(row.kind==="territorial_claim"&&row.owned){
-          const volume=claimHologram();volume.material.opacity=.28
+          const volume=claimHologram(row);volume.material.opacity=.28
           volume.position.set(row.x,row.y+1.5,row.z)
           boundaries.add(volume);models.set("boundary:"+row.id,volume)
         }

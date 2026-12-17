@@ -1,3 +1,8 @@
+## 2026-12-17 — Larger territorial claims
+
+- The 11 × 11 claim grid now covers snapping, walking support, doors and demolition. Verify a migrated base in the desktop client and build out to an outer corner. Check that two close neighbours retain their original plots.
+- All 132 available Node tests passed, including full-grid walking, corner snapping, retained limits and projector labels. Checked the migration selection query with ten synthetic SQLite cases. Added ExUnit coverage for expanded and retained plots. Mix was unavailable locally. ExUnit, live save migration and desktop playtesting remain pending.
+
 ## 2026-12-17 — Granite shelters
 
 - Single-storey shelters now support closable doors and spanning roofs. Check the finish, overhead aiming, tool changes and door state with two desktop clients before expanding to upper floors.

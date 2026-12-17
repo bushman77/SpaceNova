@@ -3,7 +3,14 @@ defmodule Core.World.Territory do
   Continental Gateway land policy. The entire plot must clear existing and
   reserved settlement footprints, including their construction setbacks.
   """
-  @claim_half 5.0
+  # Radius in whole 2 m cells on either side of the central console.
+  @grid_radius 5
+  def grid_radius, do: @grid_radius
+  def grid_radius(row), do: Map.get(row, :grid_radius, @grid_radius)
+  def valid_radius?(r), do: r in [2, @grid_radius]
+  def cell_range, do: -@grid_radius..@grid_radius
+  def max_pieces, do: 7 * (2 * @grid_radius + 1) * (2 * @grid_radius + 1)
+
   @setback 15.0
   # Register planned NPC sites here before land opens for claims.
   @settlements [
@@ -19,8 +26,12 @@ defmodule Core.World.Territory do
       min_z: b.min_z - @setback, max_z: b.max_z + @setback}
   end
 
-  def bounds(x, z), do: %{min_x: x - @claim_half, max_x: x + @claim_half,
-    min_z: z - @claim_half, max_z: z + @claim_half}
+  def bounds(row), do: bounds(row.x, row.z, grid_radius(row))
+  def bounds(x, z), do: bounds(x, z, @grid_radius)
+  def bounds(x, z, radius) do
+    half = 2 * radius + 1
+    %{min_x: x - half, max_x: x + half, min_z: z - half, max_z: z + half}
+  end
 
   def valid_bounds?(%{min_x: x0, max_x: x1, min_z: z0, max_z: z1})
       when is_number(x0) and is_number(x1) and is_number(z0) and is_number(z1),
@@ -43,8 +54,11 @@ defmodule Core.World.Territory do
   def supported?(b, ground) do
     # A 1 m sample grid checks that the entire plot has ground. The console
     # itself still requires the stricter foundation and static collision check.
-    Enum.all?(for(i <- 0..10, j <- 0..10, do: {b.min_x + i, b.min_z + j}), fn {x, z} ->
-      match?({:ok, y} when is_number(y), ground.(x, z))
+    steps = round(b.max_x - b.min_x)
+    Enum.all?(0..steps, fn i ->
+      Enum.all?(0..steps, fn j ->
+        match?({:ok, y} when is_number(y), ground.(b.min_x + i, b.min_z + j))
+      end)
     end)
   end
 

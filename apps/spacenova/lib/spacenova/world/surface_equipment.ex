@@ -191,7 +191,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
                {:ok, existing} <- EquipmentRestoration.candidate(facts.region_id, facts.surface_revision),
                {:ok, pose} <- EquipmentPlacement.validate(manifest, proposal, facts.pilot,
                  placement_bounds(existing) ++ facts.occupied_bounds ++ Territory.protected_bounds(), terrain),
-               true <- Territory.contains?(Territory.bounds(claim.x, claim.z), pose.bounds) do
+               true <- Territory.contains?(Territory.bounds(claim), pose.bounds) do
             {:ok, Map.put(descriptor, :pose, pose)}
           else
             {:error, _} = error -> error
@@ -315,7 +315,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
          end),
          {:ok, pose} <- EquipmentPlacement.validate(Core.World.ConstructionBlueprints.manifest(blueprint),
            proposal, facts.pilot, occupied ++ facts.occupied_bounds ++ Territory.protected_bounds(), Map.put(terrain, :relief, 2.0)),
-         true <- Territory.contains?(Territory.bounds(claim.x, claim.z), pose.bounds),
+         true <- Territory.contains?(Territory.bounds(claim), pose.bounds),
          {:ok, foundation} <- ClaimFoundation.column(claim, cell, pose.y, pose.terrain_low, lift),
          top = foundation.top_y,
          true <- (cell != {0, 0} or ClaimFoundation.valid?(foundation, claim.x, claim.y, claim.z)),

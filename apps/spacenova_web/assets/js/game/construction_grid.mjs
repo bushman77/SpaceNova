@@ -1,6 +1,8 @@
 import * as THREE from "three"
 
-export const GRID_HALF=5, CELL_SIZE=2
+import {CLAIM_HALF,gridRadius,claimHalf} from "./territorial_claim.mjs"
+
+export const GRID_HALF=CLAIM_HALF, CELL_SIZE=2
 export const tileBounds=(x,z)=>({min_x:x-1,max_x:x+1,min_z:z-1,max_z:z+1})
 export const tileKey=(i,j)=>i+":"+j
 export const sameBounds=(a,b)=>!!a&&!!b&&["min_x","max_x","min_z","max_z"].every(k=>Math.abs(a[k]-b[k])<1e-6)
@@ -14,7 +16,7 @@ export function claimSurfaces(row){
 export function gridCell(proposal,row){
   if(!row||proposal.yaw!==0)return null
   const i=Math.round((proposal.x-row.x)/2),j=Math.round((proposal.z-row.z)/2)
-  if(!Number.isInteger(i)||!Number.isInteger(j)||Math.abs(i)>2||Math.abs(j)>2||
+  if(!Number.isInteger(i)||!Number.isInteger(j)||Math.abs(i)>gridRadius(row)||Math.abs(j)>gridRadius(row)||
      Math.abs(proposal.x-(row.x+2*i))>1e-6||Math.abs(proposal.z-(row.z+2*j))>1e-6)return null
   return {i,j,x:row.x+2*i,z:row.z+2*j,yaw:0}
 }
@@ -31,24 +33,18 @@ export function snapGrid(manifest,proposal,world){
   const row=claimRow(manifest,world)
   if(!row)return proposal
   const dx=proposal.x-row.x,dz=proposal.z-row.z
-  if(manifest.blueprint?.id==="granite_foundation"){
-    // The first slab has exactly one destination; no precise aiming needed.
-    if(!row.foundation)return {x:row.x,z:row.z,yaw:0}
-    if(Math.abs(dx)>5.001||Math.abs(dz)>5.001)return {...proposal,yaw:0}
-    const i=Math.max(-2,Math.min(2,Math.round(dx/2)))
-    const j=Math.max(-2,Math.min(2,Math.round(dz/2)))
-    return {x:row.x+2*i,z:row.z+2*j,yaw:0}
-  }
-  if(manifest.blueprint?.socket&&Math.abs(dx)<=5.001&&Math.abs(dz)<=5.001){
-    const q=Math.round(proposal.yaw/(Math.PI/2))
-    const center=v=>Math.max(-4,Math.min(4,2*Math.round(v/2)))
-    return {x:row.x+center(dx),z:row.z+center(dz),yaw:Math.atan2(Math.sin(q*Math.PI/2),Math.cos(q*Math.PI/2))}
-  }
-  if(!["wall","doorway"].includes(manifest.blueprint?.shape)||Math.abs(dx)>5.001||Math.abs(dz)>5.001)return proposal
+  const foundation=manifest.blueprint?.id==="granite_foundation"
+  if(foundation&&!row.foundation)return {x:row.x,z:row.z,yaw:0}
+  const half=claimHalf(row),limit=half-1
+  if(Math.abs(dx)>half+.001||Math.abs(dz)>half+.001)return foundation?{...proposal,yaw:0}:proposal
+  const center=v=>Math.max(-limit,Math.min(limit,CELL_SIZE*Math.round(v/CELL_SIZE)))
   const q=Math.round(proposal.yaw/(Math.PI/2)),yaw=Math.atan2(Math.sin(q*Math.PI/2),Math.cos(q*Math.PI/2))
-  const center=v=>Math.max(-4,Math.min(4,2*Math.round(v/2)))
+  if(foundation||manifest.blueprint?.socket){
+    return {x:row.x+center(dx),z:row.z+center(dz),yaw:foundation?0:yaw}
+  }
+  if(!["wall","doorway"].includes(manifest.blueprint?.shape))return proposal
   const inset=manifest.collision.size_m[2]/2+.001
-  const edge=v=>Math.max(-5+inset,Math.min(5-inset,2*Math.round((v-1)/2)+1))
+  const edge=v=>Math.max(-half+inset,Math.min(half-inset,2*Math.round((v-1)/2)+1))
   return q%2===0?{x:row.x+center(dx),z:row.z+edge(dz),yaw}:{x:row.x+edge(dx),z:row.z+center(dz),yaw}
 }
 // Centre-screen placement ray. Looking down selects closer ground; the
@@ -73,7 +69,7 @@ export function gridAim(pose,world,fallback,roofY){
 // Only drawn in construction mode: a world-aligned terrain-following grid.
 // Built slabs share one level, so lines follow their tops when crossing them.
 export function createConstructionGrid(){
-  const geometry=new THREE.BufferGeometry(),positions=new Float32Array(6*20*2*2*3)
+  const geometry=new THREE.BufferGeometry(),positions=new Float32Array((GRID_HALF+1)*(4*GRID_HALF)*2*2*3)
   geometry.setAttribute("position",new THREE.BufferAttribute(positions,3))
   const root=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({
     color:0x78dce1,transparent:true,opacity:.76,depthWrite:false
@@ -84,7 +80,8 @@ export function createConstructionGrid(){
 export function updateConstructionGrid(grid,row,world){
   grid.root.visible=!!row
   if(!row)return
-  const key=row.id+":"+row.x+":"+row.z
+  const half=claimHalf(row)
+  const key=[row.id,row.x,row.z,half].join(":")
   if(grid.key===key&&grid.world===world)return
   grid.world=world;grid.key=key
   const attr=grid.root.geometry.attributes.position
@@ -93,8 +90,8 @@ export function updateConstructionGrid(grid,row,world){
     const y=world.ground(x,z)
     return Number.isFinite(y)?[x,y+.065,z]:null
   }
-  for(let i=0;i<=5;i++)for(let j=0;j<20;j++){
-    const a=-5+2*i,b=-5+j*.5,c=b+.5
+  for(let i=0;i<=half;i++)for(let j=0;j<4*half;j++){
+    const a=-half+CELL_SIZE*i,b=-half+j*.5,c=b+.5
     for(const [u,v] of [[[row.x+a,row.z+b],[row.x+a,row.z+c]],[[row.x+b,row.z+a],[row.x+c,row.z+a]]]){
       const p=point(...u),q=point(...v)
       if(p&&q){attr.setXYZ(n++,...p);attr.setXYZ(n++,...q)}

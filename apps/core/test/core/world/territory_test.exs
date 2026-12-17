@@ -3,18 +3,18 @@ defmodule Core.World.TerritoryTest do
   alias Core.World.Territory
 
   test "a console outside the settlement cannot claim protected land" do
-    refute Territory.claimable?(Territory.bounds(79.9, 0), [])
-    refute Territory.claimable?(Territory.bounds(80, 0), [])
-    assert Territory.claimable?(Territory.bounds(80.01, 0), [])
+    refute Territory.claimable?(Territory.bounds(85.9, 0), [])
+    refute Territory.claimable?(Territory.bounds(86, 0), [])
+    assert Territory.claimable?(Territory.bounds(86.01, 0), [])
     assert Territory.claimable?(Territory.bounds(252, 0), [])
-    assert Territory.claimable?(Territory.bounds(-7995, 7995), [])
-    refute Territory.claimable?(Territory.bounds(-7995, 7995.05), [])
+    assert Territory.claimable?(Territory.bounds(-7989, 7989), [])
+    refute Territory.claimable?(Territory.bounds(-7989, 7989.05), [])
   end
 
   test "a planned settlement reserves a fifteen metre setback beyond its footprint" do
     reserve = Territory.buffered(%{min_x: 415, max_x: 485, min_z: 15, max_z: 85})
-    refute Territory.claimable?(Territory.bounds(505, 50), [reserve])
-    assert Territory.claimable?(Territory.bounds(505.05, 50), [reserve])
+    refute Territory.claimable?(Territory.bounds(511, 50), [reserve])
+    assert Territory.claimable?(Territory.bounds(511.05, 50), [reserve])
   end
 
   test "a distant console seats on the uphill edge and still requires a usable approach" do
@@ -58,11 +58,43 @@ defmodule Core.World.TerritoryTest do
 
   test "overlap and complete containment check the whole plot" do
     plot = Territory.bounds(90, 0)
-    refute Territory.claimable?(Territory.bounds(100, 0), [plot])
-    assert Territory.claimable?(Territory.bounds(100.01, 0), [plot])
+    refute Territory.claimable?(Territory.bounds(112, 0), [plot])
+    assert Territory.claimable?(Territory.bounds(112.01, 0), [plot])
     assert Territory.contains?(plot, %{min_x: 86, max_x: 88, min_z: -1, max_z: 1})
-    refute Territory.contains?(plot, %{min_x: 94, max_x: 96, min_z: -1, max_z: 1})
-    refute Territory.supported?(plot, fn x, _ -> if x == 85, do: :error, else: {:ok, 0} end)
+    refute Territory.contains?(plot, %{min_x: 100, max_x: 102, min_z: -1, max_z: 1})
+    refute Territory.supported?(plot, fn x, _ -> if x == 101, do: :error, else: {:ok, 0} end)
+  end
+
+  test "all 121 cells restore and support walking, including the far corners" do
+    alias Core.World.{ClaimFoundation, ClaimPiece, ConstructionBlueprints}
+
+    cells = ClaimFoundation.grid()
+    assert length(cells) == 121
+    receipts = for cell <- cells, cell != {0, 0}, into: %{} do
+      key = ClaimFoundation.key(cell)
+      {key, "tile-" <> key}
+    end
+    claim = %{x: 90.0, z: 0.0, grid_radius: 5, foundation_top_y: 1.0,
+      foundation_request_key: "centre", foundation_tiles: receipts, pieces: %{}}
+    assert {:ok, tiles} = ClaimFoundation.extensions(claim)
+    assert length(tiles) == 120
+    row = %{x: 90.0, z: 0.0, grid_radius: 5, kind: "territorial_claim",
+      foundation: ClaimFoundation.descriptor(90.0, 0.0, 1.0), foundation_tiles: tiles}
+    assert ClaimFoundation.valid_extensions?(row)
+    assert ClaimFoundation.support([row], 100.5, -10.5) == 1.0
+    assert ClaimFoundation.support([row], 101.1, -10.5) == nil
+    corner = %{x: 100.0, z: -10.0, yaw: 0.0}
+    assert {:ok, {5, -5}} = ClaimFoundation.cell(corner, claim)
+    assert {:error, :foundation_grid_required} = ClaimFoundation.cell(%{corner | x: 102.0}, claim)
+    assert {:ok, door} = ConstructionBlueprints.fetch("granite_doorway")
+    assert {:ok, %{i: 5, j: -5}, _} = ClaimPiece.project(claim, door, corner, %{})
+    assert :ok = ClaimFoundation.removable(claim, {5, -5})
+
+    small = %{claim | grid_radius: 2}
+    assert length(ClaimFoundation.grid(small)) == 25
+    assert {:error, :foundation_grid_required} = ClaimFoundation.cell(corner, small)
+    assert {:error, :invalid_foundation_grid} = ClaimFoundation.extensions(small)
+    refute ClaimFoundation.valid_extensions?(%{row | grid_radius: 2})
   end
 
   test "columns keep one level and preserve legacy receipts alongside deeper cells" do

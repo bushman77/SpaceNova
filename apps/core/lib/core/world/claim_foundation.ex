@@ -1,9 +1,11 @@
 defmodule Core.World.ClaimFoundation do
   @moduledoc """
-  A bounded 5 by 5 grid of ground-supported granite columns. The first slab supports the
+  A bounded grid of ground-supported granite columns. The first slab supports the
   console and establishes a shared top elevation for extensions. Structural colliders are
   derived separately from the attached pieces.
   """
+  alias Core.World.Territory
+  @max_half 2 * Territory.grid_radius() + 1
   @thickness 2.0
   @rise 0.15
   def thickness, do: @thickness
@@ -19,14 +21,24 @@ defmodule Core.World.ClaimFoundation do
   def valid?(_, _, _, _), do: false
 
   def key({i, j}), do: "#{i}:#{j}"
-  def grid, do: for(i <- -2..2, j <- -2..2, do: {i, j})
+  def grid, do: grid(%{})
+  def grid(row) do
+    r = Territory.grid_radius(row)
+    for i <- -r..r, j <- -r..r, do: {i, j}
+  end
 
-  def cell(%{x: x, z: z, yaw: yaw}, %{x: cx, z: cz})
+  def inside?(row, {i, j}) do
+    r = Territory.grid_radius(row)
+    is_integer(i) and is_integer(j) and abs(i) <= r and abs(j) <= r
+  end
+
+  def cell(%{x: x, z: z, yaw: yaw}, %{x: cx, z: cz} = claim)
       when is_number(x) and is_number(z) and is_number(yaw) do
-    if yaw == 0.0 and abs(x - cx) <= 4.000001 and abs(z - cz) <= 4.000001 do
+    limit = 2 * Territory.grid_radius(claim) + 1.0e-6
+    if yaw == 0.0 and abs(x - cx) <= limit and abs(z - cz) <= limit do
       i = round((x - cx) / 2)
       j = round((z - cz) / 2)
-      if i in -2..2 and j in -2..2 and abs(x - (cx + 2 * i)) <= 1.0e-6 and
+      if inside?(claim, {i, j}) and abs(x - (cx + 2 * i)) <= 1.0e-6 and
            abs(z - (cz + 2 * j)) <= 1.0e-6, do: {:ok, {i, j}}, else: {:error, :foundation_grid_required}
     else
       {:error, :foundation_grid_required}
@@ -68,11 +80,12 @@ defmodule Core.World.ClaimFoundation do
     end
   end
   def column(_, _, _, _, _), do: {:error, :invalid_foundation_height}
-  def built_cells(claim), do: Enum.filter(grid(), &is_binary(receipt(claim, &1)))
+  def built_cells(claim), do: Enum.filter(grid(claim), &is_binary(receipt(claim, &1)))
   def adjacent?({i, j}, cells), do: Enum.any?(cells, fn {a, b} -> abs(i-a) + abs(j-b) == 1 end)
   def buildable(claim, cell) do
     cells = built_cells(claim)
     cond do
+      not inside?(claim, cell) -> {:error, :foundation_grid_required}
       cell in cells -> {:error, :foundation_already_built}
       Map.has_key?(Map.get(claim, :pieces, %{}), Core.World.ClaimPiece.key(cell, "access")) ->
         {:error, :remove_approach_first}
@@ -125,13 +138,14 @@ defmodule Core.World.ClaimFoundation do
 
   def valid_extensions?(%{foundation: foundation, x: x, z: z} = row) do
     tiles = Map.get(row, :foundation_tiles, [])
-    if is_list(tiles) and length(tiles) <= 24 and Enum.all?(tiles, &is_map/1) do
+    side = 2 * Territory.grid_radius(row) + 1
+    if is_list(tiles) and length(tiles) < side * side and Enum.all?(tiles, &is_map/1) do
       cells = Enum.map(tiles, fn t -> {Map.get(t, :i), Map.get(t, :j)} end)
-      length(Enum.uniq(cells)) == length(cells) and Enum.all?(cells, &(&1 in grid() and &1 != {0, 0})) and
+      length(Enum.uniq(cells)) == length(cells) and Enum.all?(cells, &(inside?(row, &1) and &1 != {0, 0})) and
         connected?(cells, [{0, 0}]) and
         Enum.all?(tiles, fn t ->
           cell = {Map.get(t, :i), Map.get(t, :j)}
-          if cell in grid() and cell != {0, 0} and is_map(foundation) do
+          if inside?(row, cell) and cell != {0, 0} and is_map(foundation) do
             {i, j} = cell
             Map.get(t, :bounds) == bounds(x + 2.0*i, z + 2.0*j) and Map.get(t, :top_y) == Map.get(foundation, :top_y) and
               Map.get(t, :thickness_m) in [2.0, 4.0, 6.0]
@@ -148,7 +162,7 @@ defmodule Core.World.ClaimFoundation do
   def surfaces(row), do: List.wrap(Map.get(row, :foundation)) ++ Map.get(row, :foundation_tiles, [])
   def support(rows, x, z) do
     Enum.find_value(rows, fn
-      %{kind: "territorial_claim", x: cx, z: cz} = row when abs(x-cx) <= 5 and abs(z-cz) <= 5 ->
+      %{kind: "territorial_claim", x: cx, z: cz} = row when abs(x-cx) <= @max_half and abs(z-cz) <= @max_half ->
         Core.World.ClaimPiece.approach(Map.get(row, :pieces, []), x, z) || Enum.find_value(surfaces(row), fn %{bounds: b, top_y: top} ->
           if x >= b.min_x and x <= b.max_x and z >= b.min_z and z <= b.max_z, do: top
         end)

@@ -1,6 +1,6 @@
 // Restored objects are horizontally solid, matching Core. No model-derived
 // collision, stacking or client-owned transform authority.
-import {claimBounds,validPlot,contains,PROTECTED,TERRITORY_HALF} from "./territorial_claim.mjs"
+import {gridRadius,claimBounds,validPlot,contains,PROTECTED,TERRITORY_HALF} from "./territorial_claim.mjs"
 import {claimSurfaces,tileBounds,tileKey,sameBounds,adjacent} from "./construction_grid.mjs"
 const LIMIT=512,RADIUS=.30
 const inside=(a,b)=>a.min_x<=b.min_x+1e-6&&a.max_x>=b.max_x-1e-6&&a.min_z<=b.min_z+1e-6&&a.max_z>=b.max_z-1e-6
@@ -35,9 +35,10 @@ export function validateEquipmentSnapshot(snapshot,revision){
        bounds.some(b=>overlaps(b,row.bounds))||snapshot.protected_bounds.some(b=>overlaps(b,row.bounds)))
       throw Error("Invalid restored equipment instance")
     if(claim){
-      const t=row.territory,expected=claimBounds(row.x,row.z)
+      const t=row.territory,expected=claimBounds(row.x,row.z,row)
+      const radius=gridRadius(row),capacity=(2*radius+1)**2
       const extent=.4*(Math.abs(Math.cos(row.yaw))+Math.abs(Math.sin(row.yaw)))
-      if(!validPlot(t)||row.height_m!==1.2||typeof row.owned!=="boolean"||
+      if(!validPlot(t,row)||row.height_m!==1.2||typeof row.owned!=="boolean"||
         Object.keys(expected).some(k=>Math.abs(t[k]-expected[k])>1e-6)||
         Math.abs(row.bounds.max_x-row.x-extent)>1e-6||Math.abs(row.bounds.max_z-row.z-extent)>1e-6||
         !contains(t,row.bounds)||overlaps(t,PROTECTED)||zones?.some(b=>overlaps(t,b))||plots.some(p=>overlaps(p,t)))
@@ -51,11 +52,11 @@ export function validateEquipmentSnapshot(snapshot,revision){
           throw Error("Invalid claim foundation")
       }
       const tiles=row.foundation_tiles??[]
-      if(!Array.isArray(tiles)||tiles.length>24||(!f&&tiles.length))throw Error("Invalid foundation grid")
+      if(!Array.isArray(tiles)||tiles.length>=capacity||(!f&&tiles.length))throw Error("Invalid foundation grid")
       const tileIds=new Set(["0:0"])
       for(const tile of tiles){
         const {i,j}=tile,key=tileKey(i,j)
-        if(!Number.isInteger(i)||!Number.isInteger(j)||Math.abs(i)>2||Math.abs(j)>2||
+        if(!Number.isInteger(i)||!Number.isInteger(j)||Math.abs(i)>radius||Math.abs(j)>radius||
            tileIds.has(key)||![2,4,6].includes(tile.thickness_m)||tile.top_y!==f.top_y||
            !sameBounds(tile.bounds,tileBounds(row.x+2*i,row.z+2*j))||!contains(t,tile.bounds))
           throw Error("Invalid foundation tile")
@@ -68,10 +69,10 @@ export function validateEquipmentSnapshot(snapshot,revision){
         connected.push(...next);pending=pending.filter(tile=>!next.includes(tile))
       }
       const pieces=row.pieces??[],used=new Set()
-      if(!Array.isArray(pieces)||pieces.length>175)throw Error("Invalid structure list")
+      if(!Array.isArray(pieces)||pieces.length>7*capacity)throw Error("Invalid structure list")
       for(const p of pieces){
         const cell=tileKey(p.i,p.j),key=cell+":"+p.socket
-        if(!f||!Number.isInteger(p.i)||!Number.isInteger(p.j)||Math.abs(p.i)>2||Math.abs(p.j)>2||
+        if(!f||!Number.isInteger(p.i)||!Number.isInteger(p.j)||Math.abs(p.i)>radius||Math.abs(p.j)>radius||
           used.has(key)||!["edge0","edge1","edge2","edge3","floor","post","roof","access"].includes(p.socket)||
           ![p.x,p.y,p.z,p.height,p.yaw,p.dx,p.dz].every(Number.isFinite)||p.height<=0||p.height>2.4||
           !validBounds(p.bounds,TERRITORY_HALF)||!inside(t,p.bounds)||!Array.isArray(p.solid)||p.solid.length>2||
