@@ -501,7 +501,8 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
       assert {:ok, _} = Inventory.demolish_claim_piece(pilot.id, claim_id, "secondary", kind, cell, current_token, location)
     end
     assert {:ok, %{entries: cleared}} = Inventory.personal_snapshot(pilot.id)
-    assert Enum.find(cleared, &(&1.item_id == "granite")).quantity == 18 + 23
+    # 12 left after rebuilding the third tile, then three lossy foundation refunds.
+    assert Enum.find(cleared, &(&1.item_id == "granite")).quantity == 12 + 3 * 4
     assert Enum.find(cleared, &(&1.item_id == "territorial_claim")).quantity == 1
     assert :ok = SpaceNova.World.EquipmentRestoration.restore()
     assert {:ok, %{instances: []}} = SpaceNova.World.TerritorialClaim.snapshot(wild)
