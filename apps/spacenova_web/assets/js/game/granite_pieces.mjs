@@ -187,6 +187,15 @@ export function graniteModel(blueprint,preview=true,open=true,stone){
     case "stairs":
       for(let k=0;k<8;k++)block(w,h*(8-k)/8,d/8,0,h*(8-k)/16,d*((k+.5)/8-.5))
       break
+    case "crate":{
+      // A banded stone chest: recessed body, overhanging lid, corner posts.
+      const post=.14,lid=h*.18,body=h-lid
+      block(w-post,body,d-post,0,body/2,0)
+      block(w,lid,d,0,body+lid/2,0)
+      for(const sx of [-1,1])for(const sz of [-1,1])
+        block(post,body,post,sx*(w-post)/2,body/2,sz*(d-post)/2)
+      break
+    }
     default:throw Error("Invalid construction blueprint")
   }
   return {model,material,lineMaterial}

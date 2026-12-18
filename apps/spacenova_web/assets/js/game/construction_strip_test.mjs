@@ -10,8 +10,8 @@ const designs=Array.from(source.matchAll(/id: "([^"]+)", name: "([^"]+)", size_m
   ([,id,name,size,shape,group,socket,cost])=>({id,name,size_m:JSON.parse(size),shape,group,socket,granite:Number(cost)}))
 
 test("all masonry designs have distinct artwork and the focused icon is centred across wraparound",()=>{
-  assert.equal(designs.length,22)
-  assert.equal(new Set(designs.map(b=>JSON.stringify(piecePaths(b.shape)))).size,22)
+  assert.equal(designs.length,23)
+  assert.equal(new Set(designs.map(b=>JSON.stringify(piecePaths(b.shape)))).size,23)
   for(const b of designs){
     const row=pieceWindow(designs,b.id)
     assert.equal(row.length,9)

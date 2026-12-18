@@ -98,6 +98,11 @@ export function piecePaths(shape){
     case "stairs":
       for(let i=4;i>=0;i--)slab(4+i*4,36-i*6,20,5+i*3,4)
       break
+    case "crate":
+      slab(8,19,28,19,4)
+      slab(5,14,34,7,4)
+      face("line","M22 21V38")
+      break
     default:slab(9,17,24,20)
   }
   return paths

@@ -1,3 +1,11 @@
+## 2026-12-18 — Fix the renderer throwing on the storage crate
+
+Adding the crate blueprint broke the construction strip. `granite_pieces.mjs` ends its shape switch in `default: throw Error("Invalid construction blueprint")`, and no `crate` case existed, so building the ghost or the placed mesh threw and the projector stopped responding.
+
+The crate now renders as a banded stone chest — recessed body, overhanging lid and four corner posts — and has its own icon in the strip rather than falling through to the generic box.
+
+This was caught by the client suite, not by me: `granite_pieces_test.mjs` already builds a mesh for every blueprint parsed straight out of the Elixir catalog, and both it and `construction_strip_test.mjs` assert the blueprint count. Adding a 23rd design without re-running the Node suite is what let the throw reach the client. Counts updated to 23 and distinct-artwork coverage now includes the crate. Full client suite back to 920 of 921, reproducing only the known published-asset failure.
+
 ## 2026-12-18 — Development boots without a headset certificate
 
 Local development no longer stops when the headset TLS certificate is missing or no private LAN address can be found. The port 4443 listener is withheld and the reason is printed at boot; it is never downgraded to plain HTTP, so there is no insecure headset endpoint to fall into — there is simply no headset endpoint. Desktop play on port 4000 is untouched and now needs no certificate, no environment variables and no `CI=true`.
