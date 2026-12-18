@@ -1,3 +1,15 @@
+## 2026-12-18 — Category-based construction strip
+
+The construction strip is rebuilt around categories rather than one flat list of 23 pieces. Z and C step between Foundations, Walls, Openings, Supports, Floors, Roofs, Access and Storage while the projector is equipped; tabs are also clickable. The wheel still runs through every piece in catalogue order and the active tab follows it, so a category is a shortcut rather than a wall.
+
+The row now shows one category at a time, padded with empty slots to a fixed ten so the strip keeps a single width as you move between categories of different sizes. A larger name block sits at the left under its category, and a Required Materials panel sits at the right. When the purse is short the material line and the unaffordable icons are marked in red. That marking is advisory artwork only — the server still decides every build, as it did before.
+
+Clicking an icon now selects that piece directly instead of stepping by an offset, which is what makes the padded rows and the tabs work; the arrows still step.
+
+`pieceWindow` is gone, replaced by `groupRow` and `groupsOf`. Its coverage moved across: every design still has distinct artwork, every row holds exactly one selected piece, no row mixes categories, and a category smaller than the row is padded rather than wrapped into its neighbours. Client suite at 920 of 921, reproducing only the known published-asset failure.
+
+Still outstanding from this milestone: right-click-and-hold to place, which replaces the current survey-then-confirm on LMB. That touches the placement input path rather than the strip and lands next.
+
 ## 2026-12-18 — Fix the renderer throwing on the storage crate
 
 Adding the crate blueprint broke the construction strip. `granite_pieces.mjs` ends its shape switch in `default: throw Error("Invalid construction blueprint")`, and no `crate` case existed, so building the ghost or the placed mesh threw and the projector stopped responding.

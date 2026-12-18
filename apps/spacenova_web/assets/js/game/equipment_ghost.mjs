@@ -1,6 +1,6 @@
 import {PITCH,STOREYS,graniteCost,storey} from "./storeys.mjs"
 import * as THREE from "three"
-import {ConstructionStrip} from "./construction_strip.mjs"
+import {ConstructionStrip,groupOf,groupsOf} from "./construction_strip.mjs"
 import {graniteModel,piecePose} from "./granite_pieces.mjs"
 import {demolitionTarget,demolitionPayload} from "./construction_demolition.mjs"
 import {equipmentPreviewPose,snapClaimFoundation,claimFoundationTarget} from "./equipment_placement_preview.mjs"
@@ -63,8 +63,12 @@ export class EquipmentGhost {
   constructor({root,context,focus,onClaimPlaced,getBlueprints,onBlueprint,inputBlocked}){
     this.getBlueprints=getBlueprints;this.onBlueprint=onBlueprint;this.inputBlocked=inputBlocked
     const strip=root.querySelector("#construction-strip")
-    if(strip)this.strip=new ConstructionStrip(strip,step=>{
-      this.cyclePiece(step)
+    if(strip)this.strip=new ConstructionStrip(strip,choice=>{
+      if(typeof choice==="number")this.cyclePiece(choice)
+      else this.selectPiece(choice)
+      this.focus?.()
+    },name=>{
+      this.selectGroup(name)
       this.focus?.()
     })
     this.context=context;this.focus=focus;this.onClaimPlaced=onClaimPlaced;this.generation=0;this.active=null
@@ -84,6 +88,12 @@ export class EquipmentGhost {
     window.addEventListener("wheel",e=>this.wheel(e),{capture:true,passive:false})
     window.addEventListener("keydown",e=>{
       if(this.active&&e.code==="Escape"){e.preventDefault();e.stopImmediatePropagation();this.cancel();this.focus?.()}
+      if(!this.active?.construction||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+      if(e.code==="KeyZ"||e.code==="KeyC"){
+        e.preventDefault();e.stopImmediatePropagation()
+        this.cycleGroup(e.code==="KeyZ"?-1:1)
+        this.focus?.()
+      }
     },true)
   }
   cyclePiece(step){
@@ -93,6 +103,29 @@ export class EquipmentGhost {
     if(index<0)return
     const next=designs[(index+step%designs.length+designs.length)%designs.length]
     if(next.id!==s.blueprintId)this.startConstruction(next,s.slot)
+  }
+  // Picking a piece or a category directly. Both land on the same survey path
+  // the wheel uses, so nothing is built without the server agreeing first.
+  selectPiece(id){
+    const s=this.active,designs=this.getBlueprints?.()
+    if(!s?.construction||s.busy||this.inputBlocked?.()||!designs?.length)return
+    const next=designs.find(b=>b.id===id)
+    if(next&&next.id!==s.blueprintId)this.startConstruction(next,s.slot)
+  }
+  selectGroup(name){
+    const designs=this.getBlueprints?.()
+    this.selectPiece(designs?.find(b=>groupOf(b)===name)?.id)
+  }
+  // Z and C step between categories while the projector is equipped. The
+  // wheel still runs through every piece, so a category is a shortcut.
+  cycleGroup(step){
+    const s=this.active,designs=this.getBlueprints?.()
+    if(!s?.construction||s.busy||this.inputBlocked?.()||!designs?.length)return
+    const groups=groupsOf(designs)
+    const current=designs.find(b=>b.id===s.blueprintId)
+    const at=groups.indexOf(groupOf(current))
+    if(at<0||!groups.length)return
+    this.selectGroup(groups[(at+step%groups.length+groups.length)%groups.length])
   }
   wheel(e){
     const s=this.active,delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY
@@ -197,11 +230,13 @@ export class EquipmentGhost {
     const designs=this.getBlueprints?.()
     const ctx=this.context()
     const level=state.descriptor&&ctx?storey(claimRow(state.descriptor,ctx.world),ctx.pose):0
-    if(state.stripDesigns===designs&&state.stripLevel===level)return
+    const held=state.descriptor?.granite_held
+    if(state.stripDesigns===designs&&state.stripLevel===level&&state.stripHeld===held)return
     state.stripLevel=level
     state.stripDesigns=designs
+    state.stripHeld=held
     const choices=designs?.some(b=>b.id===state.blueprintId)?designs:[state.blueprint]
-    this.strip.show(choices.map(b=>({...b,granite:graniteCost(b,level)})),state.blueprintId)
+    this.strip.show(choices.map(b=>({...b,granite:graniteCost(b,level)})),state.blueprintId,held)
   }
   async startConstruction(blueprint,slot){
     this.cancel()
@@ -210,7 +245,7 @@ export class EquipmentGhost {
     const token=this.generation
     const state={ctx,rotation:0,construction:true,blueprintId:blueprint.id,slot,checked:null,blueprint}
     this.onBlueprint?.(blueprint.id)
-    if(this.hint)this.hint.textContent="Wheel or B selects · Shift + wheel rotates · Ctrl + wheel lifts · LMB / RT checks, then builds · Esc exits"
+    if(this.hint)this.hint.textContent="Wheel or B selects · Z / C category · Shift + wheel rotates · Ctrl + wheel lifts · LMB / RT checks, then builds · Esc exits"
     this.syncStrip(state)
     this.active=state;this.panel.hidden=false
     if(this.mode)this.mode.hidden=false

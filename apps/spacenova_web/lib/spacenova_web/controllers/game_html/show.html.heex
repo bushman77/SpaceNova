@@ -20,16 +20,22 @@
     <p id="equipment-preview-hint" class="mt-2 text-xs text-slate-400">Check placement, then confirm · Esc cancel</p>
   </section>
   <section id="construction-strip" hidden aria-label="Construction pieces">
-    <div class="build-details" aria-live="polite" aria-atomic="true">
-      <span class="build-group"></span>
-      <strong class="build-name"></strong>
-      <span class="build-cost"></span>
-      <span class="build-count"></span>
+    <div class="build-top">
+      <div class="build-head" aria-live="polite" aria-atomic="true">
+        <span class="build-group"></span>
+        <strong class="build-name"></strong>
+      </div>
+      <div class="build-requirements">
+        <span class="build-requirements-title">Required Materials</span>
+        <ul class="build-materials"></ul>
+      </div>
     </div>
+    <nav class="build-tabs" aria-label="Construction categories"></nav>
     <div class="build-carousel">
       <button type="button" data-step="-1" aria-label="Previous piece" title="Previous piece · Wheel up">‹</button>
       <div class="build-pieces"></div>
       <button type="button" data-step="1" aria-label="Next piece" title="Next piece · Wheel down">›</button>
+      <span class="build-count"></span>
     </div>
   </section>
   <%!-- Invisible pointer surface, not a 2D renderer. The atlas owns 2D navigation. --%>

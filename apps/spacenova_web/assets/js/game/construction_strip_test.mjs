@@ -3,25 +3,33 @@ import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {Group} from "three"
 import {EquipmentGhost} from "./equipment_ghost.mjs"
-import {ConstructionStrip,piecePaths,pieceWindow} from "./construction_strip.mjs"
+import {ConstructionStrip,groupOf,groupRow,groupsOf,piecePaths} from "./construction_strip.mjs"
 
 const source=readFileSync(new URL("../../../../core/lib/core/world/construction_blueprints.ex",import.meta.url),"utf8")
 const designs=Array.from(source.matchAll(/id: "([^"]+)", name: "([^"]+)", size_m: (\[[^\]]+\]),\s+shape: "([^"]+)", group: "([^"]+)", socket: "([^"]+)", granite: (\d+)/g),
   ([,id,name,size,shape,group,socket,cost])=>({id,name,size_m:JSON.parse(size),shape,group,socket,granite:Number(cost)}))
 
-test("all masonry designs have distinct artwork and the focused icon is centred across wraparound",()=>{
+test("all masonry designs have distinct artwork and sit in exactly one category row",()=>{
   assert.equal(designs.length,23)
   assert.equal(new Set(designs.map(b=>JSON.stringify(piecePaths(b.shape)))).size,23)
+  const groups=groupsOf(designs)
+  assert.equal(new Set(groups).size,groups.length)
+  assert.ok(groups.includes("Storage"))
   for(const b of designs){
-    const row=pieceWindow(designs,b.id)
-    assert.equal(row.length,9)
-    assert.equal(row[4].piece,b)
-    assert.deepEqual(row.map(p=>p.offset),[-4,-3,-2,-1,0,1,2,3,4])
-    assert.equal(new Set(row.map(p=>p.piece.id)).size,9)
+    const row=groupRow(designs,b.id)
+    assert.equal(row.length,10)
+    // The selected piece appears once, and the row never mixes categories.
+    assert.equal(row.filter(c=>c.active).length,1)
+    assert.equal(row.find(c=>c.active).piece,b)
+    for(const {piece} of row)if(piece)assert.equal(groupOf(piece),groupOf(b))
+    const shown=row.filter(c=>c.piece).map(c=>c.piece.id)
+    assert.equal(new Set(shown).size,shown.length)
   }
-  assert.equal(pieceWindow(designs,designs[0].id)[3].piece,designs.at(-1))
-  assert.equal(pieceWindow(designs.slice(0,2),designs[0].id).length,2)
-  assert.deepEqual(pieceWindow(designs,"locked"),[])
+  // A short category is padded with empty slots rather than wrapped into its
+  // neighbours, so the strip keeps one width as you move between categories.
+  const storage=designs.filter(b=>groupOf(b)==="Storage")
+  assert.equal(groupRow(designs,storage[0].id).filter(c=>c.piece).length,storage.length)
+  assert.deepEqual(groupRow(designs,"locked"),[])
 })
 
 function setup(){
@@ -97,27 +105,57 @@ test("height, rotation, trackpad deltas and claim mode stay separate from piece 
   assert.equal(ghost.strip.selected,null)
 })
 
-test("the strip displays the requested piece and price, handles icon clicks and hides on exit",()=>{
-  const parts={},steps=[]
-  const element=()=>({dataset:{},append(child){this.child=child},setAttribute(k,v){this[k]=v},
-    replaceChildren(...children){this.children=children}})
+test("the strip shows one category with its materials, and routes piece and tab clicks",()=>{
+  const parts={},chosen=[],groups=[]
+  const element=()=>({dataset:{},classList:{add(){}},
+    append(...kids){this.children=(this.children||[]).concat(kids)},
+    setAttribute(k,v){this[k]=v},replaceChildren(...kids){this.children=kids}})
   const root={ownerDocument:{createElement:element,createElementNS:element},
     querySelector(key){return parts[key]=element()},addEventListener(key,fn){this[key]=fn}}
-  const strip=new ConstructionStrip(root,n=>steps.push(n))
-  strip.show(designs,designs[0].id)
-  const row=parts[".build-pieces"].children
-  assert.equal(row[4]["aria-pressed"],"true")
-  assert.equal(parts[".build-cost"].textContent,"6 granite / block")
+  const strip=new ConstructionStrip(root,c=>chosen.push(c),name=>groups.push(name))
+  const click=el=>root.click({target:{closest:sel=>
+    sel==='button[data-group]'?(el.dataset.group?el:null):
+    sel==='button[data-step]'?(el.dataset.step?el:null):(el.dataset.piece?el:null)}})
+
+  strip.show(designs,designs[0].id,12)
   assert.equal(parts[".build-name"].textContent,"Granite foundation")
-  root.click({target:{closest:()=>row[6]}})
-  assert.deepEqual(steps,[2])
-  strip.show([...designs],designs[0].id)
+  assert.equal(parts[".build-group"].textContent,"Foundations")
+  // Foundations holds one design, so the row is one piece and nine empty slots.
+  assert.equal(parts[".build-count"].textContent,"01 / 01")
+  const row=parts[".build-pieces"].children
+  assert.equal(row.length,10)
+  assert.equal(row[0]["aria-pressed"],"true")
+  assert.equal(row[1].disabled,true)
+  // Affordable: six granite against twelve held, so no shortfall marking.
+  const line=parts[".build-materials"].children[0]
+  assert.equal(line.className,"build-material")
+  assert.equal(line.children[1].textContent,"6 (12)")
+
+  const tabs=parts[".build-tabs"].children
+  assert.deepEqual(tabs.map(t=>t.textContent),
+    ["Foundations","Walls","Openings","Supports","Floors","Roofs","Access","Storage"])
+  assert.equal(tabs[0]["aria-pressed"],"true")
+  click(tabs[7])
+  assert.deepEqual(groups,["Storage"])
+
+  // A poll with the same selection and purse must not rebuild the row.
+  strip.show([...designs],designs[0].id,12)
   assert.equal(parts[".build-pieces"].children,row)
-  strip.show(designs,designs[2].id)
+
+  // Short of granite marks the material and the icons that cannot be afforded.
+  strip.show(designs,designs[0].id,1)
+  assert.equal(parts[".build-materials"].children[0].className,"build-material short")
+  assert.equal(parts[".build-materials"].children[0].children[1].textContent,"6 (1)")
+
+  strip.show(designs,designs[2].id,12)
   assert.equal(parts[".build-name"].textContent,"Granite doorway")
-  assert.equal(parts[".build-cost"].textContent,"5 granite")
+  assert.equal(parts[".build-group"].textContent,"Openings")
+  assert.equal(parts[".build-count"].textContent,"01 / 03")
+  click(parts[".build-pieces"].children[1])
+  assert.deepEqual(chosen,[designs[3].id])
+
   strip.hide()
   assert.equal(root.hidden,true)
-  strip.show(designs,designs[2].id)
+  strip.show(designs,designs[2].id,12)
   assert.equal(root.hidden,false)
 })

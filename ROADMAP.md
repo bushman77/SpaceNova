@@ -1,3 +1,10 @@
+## 2026-12-18 — Category-based construction strip
+
+- Category tabs on Z and C, a Required Materials panel with shortfall marking, a larger name block and fixed-width padded rows.
+- In the desktop client, check that Z and C move between all eight categories, that the wheel still reaches every piece and drags the active tab with it, and that the Storage tab holds the crate.
+- Next: right-click-and-hold to place. Then the crate prompt and transfer panel, which is what finally makes base storage usable.
+- Client suite 920 of 921. Elixir not run here; the only server-side file touched was the HEEx template.
+
 ## 2026-12-18 — Base storage containers
 
 - Server side of base storage: identity minting, provisioning at build, demolition refusal while loaded, the access seam and both channel events.

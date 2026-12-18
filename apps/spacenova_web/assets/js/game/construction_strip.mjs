@@ -1,13 +1,28 @@
 // The server supplies availability, order and base costs. Only the artwork
 // lives here. Keep one copy of every design even for short research lists.
-export function pieceWindow(designs,id){
-  const index=designs.findIndex(b=>b.id===id)
-  if(index<0)return []
-  const count=Math.min(9,designs.length),start=-Math.floor(count/2)
-  return Array.from({length:count},(_,i)=>{
-    const offset=start+i
-    return {offset,piece:designs[(index+offset+designs.length)%designs.length]}
-  })
+
+// Categories in catalogue order. The server decides which designs are
+// researched, so a category only appears once something in it is unlocked.
+export function groupsOf(designs){
+  const seen=[]
+  for(const b of designs||[])if(!seen.includes(groupOf(b)))seen.push(groupOf(b))
+  return seen
+}
+
+export function groupOf(design){return design?.group||"Construction"}
+
+// One category at a time, padded to a fixed width so the strip does not
+// resize as you move between categories holding different numbers of pieces.
+export function groupRow(designs,id,slots=10){
+  const current=(designs||[]).find(b=>b.id===id)
+  if(!current)return []
+  const pieces=designs.filter(b=>groupOf(b)===groupOf(current))
+  const at=pieces.findIndex(b=>b.id===id)
+  const start=Math.max(0,Math.min(at-Math.floor(slots/2),pieces.length-slots))
+  const shown=pieces.slice(start,start+slots)
+  const row=shown.map(piece=>({piece,active:piece.id===id}))
+  while(row.length<slots)row.push({piece:null,active:false})
+  return row
 }
 
 // Each path is drawn in a 48-unit square, with light on the upper left.
@@ -119,40 +134,77 @@ function icon(shape,document){
 }
 
 export class ConstructionStrip {
-  constructor(root,choose){
+  constructor(root,choose,chooseGroup){
     this.root=root
     this.row=root.querySelector(".build-pieces")
     this.label=root.querySelector(".build-name")
     this.group=root.querySelector(".build-group")
-    this.cost=root.querySelector(".build-cost")
     this.counter=root.querySelector(".build-count")
+    this.tabs=root.querySelector(".build-tabs")
+    this.materials=root.querySelector(".build-materials")
     root.addEventListener("click",event=>{
-      const button=event.target.closest("button[data-step]")
-      if(button)choose(Number(button.dataset.step))
+      const tab=event.target.closest("button[data-group]")
+      if(tab){chooseGroup?.(tab.dataset.group);return}
+      const stepper=event.target.closest("button[data-step]")
+      if(stepper){choose(Number(stepper.dataset.step));return}
+      const piece=event.target.closest("button[data-piece]")
+      if(piece)choose(piece.dataset.piece)
     })
   }
   hide(){this.root.hidden=true}
-  show(designs,id){
-    const index=designs.findIndex(b=>b.id===id)
-    if(index<0){this.hide();return}
+  show(designs,id,held){
+    const current=(designs||[]).find(b=>b.id===id)
+    if(!current){this.hide();return}
     // Polls deliver a fresh array even when all unlocks are unchanged.
-    const key=JSON.stringify([id,designs])
+    const key=JSON.stringify([id,held,designs])
     this.root.hidden=false
     if(this.key===key)return
     this.key=key
-    const current=designs[index]
+    const doc=this.root.ownerDocument
+    const group=groupOf(current)
+    const pieces=designs.filter(b=>groupOf(b)===group)
     this.label.textContent=current.name
-    this.group.textContent=current.group||"Construction"
-    this.counter.textContent=String(index+1).padStart(2,"0")+" / "+designs.length
-    this.cost.textContent=current.granite?current.granite+" granite"+(current.shape==="foundation"?" / block":""):""
-    this.row.replaceChildren(...pieceWindow(designs,id).map(({piece,offset})=>{
-      const button=this.root.ownerDocument.createElement("button")
-      button.type="button";button.dataset.step=offset
-      button.setAttribute("aria-pressed",String(offset===0))
-      button.title=piece.name+(piece.granite?" · "+piece.granite+" granite":"")
+    this.group.textContent=group
+    this.counter.textContent=
+      String(pieces.findIndex(b=>b.id===id)+1).padStart(2,"0")+" / "+String(pieces.length).padStart(2,"0")
+
+    this.tabs?.replaceChildren(...groupsOf(designs).map(name=>{
+      const tab=doc.createElement("button")
+      tab.type="button";tab.dataset.group=name;tab.textContent=name
+      tab.setAttribute("aria-pressed",String(name===group))
+      return tab
+    }))
+
+    // Affordability is advisory artwork. The server decides every build.
+    this.materials?.replaceChildren(...materialsOf(current).map(({name,quantity})=>{
+      const line=doc.createElement("li")
+      const short=Number.isInteger(held)&&held<quantity
+      line.className=short?"build-material short":"build-material"
+      const label=doc.createElement("span");label.textContent=name
+      const count=doc.createElement("b")
+      count.textContent=Number.isInteger(held)?quantity+" ("+held+")":String(quantity)
+      line.append(label,count)
+      return line
+    }))
+
+    this.row.replaceChildren(...groupRow(designs,id).map(({piece,active})=>{
+      const button=doc.createElement("button")
+      button.type="button"
+      if(!piece){button.className="empty";button.disabled=true;button.tabIndex=-1
+        button.setAttribute("aria-hidden","true");return button}
+      button.dataset.piece=piece.id
+      button.setAttribute("aria-pressed",String(active))
+      button.title=piece.name+(piece.granite?" \u00b7 "+piece.granite+" granite":"")
       button.setAttribute("aria-label",button.title)
-      button.append(icon(piece.shape,this.root.ownerDocument))
+      if(Number.isInteger(held)&&piece.granite>held)button.classList.add("short")
+      button.append(icon(piece.shape,doc))
       return button
     }))
   }
+}
+
+// Only granite is spent today. The shape is a list so that a second material
+// needs artwork and a server cost, not another layout.
+export function materialsOf(design){
+  return design?.granite?[{name:"Granite",quantity:design.granite}]:[]
 }
