@@ -46,6 +46,14 @@ defmodule SpaceNova.IndustrialInventory do
 
   def provision(_, _, _, _, _), do: {:error, :invalid_storage}
 
+  @doc """
+  Read a storage row the caller has already been authorised to use.
+
+  Base storage belongs to the claim owner, so a permitted visitor cannot be
+  checked against `user_id` the way personal inventory is.
+  """
+  def contents(%Storage{} = storage), do: {:ok, load(storage)}
+
   def snapshot(user_id, inventory_id) do
     case Repo.get_by(Storage, id: inventory_id, user_id: user_id) do
       nil -> {:error, :storage_unavailable}
@@ -757,6 +765,7 @@ defmodule SpaceNova.IndustrialInventory do
             %{pieces: Map.put(claim.pieces, k, Map.put(descriptor.record, "key", request_key))}
           end
           updated = claim |> Ecto.Changeset.change(attrs) |> Repo.update!()
+          provision_container!(user_id, blueprint, Map.get(descriptor, :record))
           rows = unwrap!(EquipmentRestoration.candidate(facts.region_id, facts.surface_revision))
           _ = unwrap!(CompiledSurface.prepare_equipment(facts.surface_revision, rows))
           persist!(storage, before, after_build)
@@ -971,6 +980,16 @@ defmodule SpaceNova.IndustrialInventory do
     end
     :ok
   end
+
+  # Storage is created in the same transaction as the fixture that holds it, so
+  # a container can never exist in the world without somewhere to put things.
+  # Capacity comes from the blueprint; a rollback here takes the build with it.
+  defp provision_container!(user_id, blueprint, %{"container" => anchor}) when is_binary(anchor) do
+    {:ok, mass, volume} = Core.World.ConstructionBlueprints.capacity(blueprint)
+    unwrap!(provision(user_id, "base", anchor, mass, volume))
+  end
+
+  defp provision_container!(_, _, _), do: :ok
 
   defp unwrap!({:ok, result}), do: result
   defp unwrap!({:error, reason}), do: Repo.rollback(reason)

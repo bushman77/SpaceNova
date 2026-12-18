@@ -1,3 +1,15 @@
+## 2026-12-18 — Base storage containers
+
+The granite crate is now placeable and holds cargo. Building one mints a container identity server-side, never from client input, and provisions a `base` industrial inventory anchored to that identity in the same transaction as the piece, so a crate can never exist without somewhere to put things. Capacity comes from the blueprint at 500 kg and 500 litres.
+
+A crate holding anything refuses demolition with `container_not_empty`. Refusing is the only rule that neither strands stacks at an unreachable anchor nor overflows the pilot's pack trying to hand them back. Claim removal already required every foundation to be gone first, and a crate keeps its supporting cell from being removed, so the ordering is safe without further work.
+
+Access runs through `SpaceNova.World.ClaimAccess.tier/2`, which answers `:owner` or `:none` today. Storage admission and build permission are separate questions from the start, so the planned associate roster and guild grant widen one module rather than the construction and storage paths. `TerritorialClaim.visible/3` looks a claim up without filtering by owner precisely so standing is decided by that module and not by the lookup.
+
+New channel events `claim_container_open` and `claim_container_transfer` check standing, storey and reach before moving a stack through the ordinary transfer path, which locks both storages and the account together.
+
+Not yet verified: this workspace has no Elixir, so nothing here has been compiled or tested, and no automated coverage has been added for the new paths yet. The crate still has no client rendering, prompt or panel, so it cannot be used in the desktop client. Run `mix compile --warnings-as-errors` before anything else. No migration: `base` was already an accepted inventory kind.
+
 ## 2026-12-17 — Storage crate construction rules
 
 Groundwork for base storage. A new `fixture` socket holds one piece per cell per storey, independently of floors, walls and roofs, so a crate can stand on a floor rather than replace it. `granite_crate` is a 1.2 m solid box costing six granite, carrying server-owned limits of 500 kg and 500 litres — five times a pilot's pack. It needs the foundation or reinforced deck beneath it, and may not take the console cell or a stair shaft.

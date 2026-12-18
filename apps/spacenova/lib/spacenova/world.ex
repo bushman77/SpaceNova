@@ -783,6 +783,29 @@ defmodule SpaceNova.World do
   end
   def construction_door(_, _), do: {:error, :invalid_door}
 
+  def claim_container_open(session_id, %{"claim_id" => claim_id, "i" => i, "j" => j} = input)
+      when is_binary(claim_id) and byte_size(claim_id) == 36 and i in @claim_cells and j in @claim_cells do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.ClaimContainer.open(facts.user_id, claim_id, {i, j},
+        Map.put(facts, :level, Map.get(input, "level", 0)))
+    end)
+  end
+
+  def claim_container_open(_, _), do: {:error, :invalid_container}
+
+  def claim_container_transfer(session_id, %{"claim_id" => claim_id, "i" => i, "j" => j,
+        "direction" => direction, "entry_id" => entry_id, "quantity" => quantity} = input)
+      when is_binary(claim_id) and byte_size(claim_id) == 36 and i in @claim_cells and j in @claim_cells and
+           direction in ["deposit", "withdraw"] and is_binary(entry_id) and byte_size(entry_id) == 36 and
+           is_integer(quantity) and quantity > 0 do
+    Simulation.surface_equipment_preview(session_id, fn facts ->
+      SpaceNova.World.ClaimContainer.move(facts.user_id, claim_id, {i, j}, direction, entry_id, quantity,
+        Map.put(facts, :level, Map.get(input, "level", 0)))
+    end)
+  end
+
+  def claim_container_transfer(_, _), do: {:error, :invalid_transfer}
+
   def construction_demolition_preview(session_id, %{"claim_id" => claim_id, "slot" => slot,
         "kind" => kind, "i" => i, "j" => j} = input)
       when is_binary(claim_id) and byte_size(claim_id) == 36 and slot in ["primary", "secondary"] and

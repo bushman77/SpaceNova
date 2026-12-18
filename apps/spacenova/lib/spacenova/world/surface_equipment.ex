@@ -177,7 +177,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
           end
         is_number(claim.foundation_top_y) ->
           with {:ok, terrain} <- CompiledSurface.equipment_candidate(facts.surface_revision, :clearing),
-               {:ok, piece, record} <- Core.World.ClaimPiece.project(claim, blueprint, proposal, terrain),
+               {:ok, piece, record} <- Core.World.ClaimPiece.project(claim, blueprint, stage_container(blueprint, proposal), terrain),
                :ok <- demolition_reach(piece.bounds, facts, piece.socket, piece.y, piece.y + piece.height),
                true <- terrain.clear.(piece.bounds, {piece.y, piece.y + piece.height}) do
             cost = Core.World.ClaimPiece.cost(blueprint, piece.level)
@@ -260,6 +260,7 @@ defmodule SpaceNova.World.SurfaceEquipment do
     key = Core.World.ClaimPiece.key(cell, socket, level)
     with true <- socket in Core.World.ClaimPiece.sockets(),
          %{} = piece <- Enum.find(row.pieces, &(&1.level == level and &1.socket == socket and &1.i == i and &1.j == j)),
+         :ok <- emptied(piece),
          {:ok, _} <- Core.World.ClaimPiece.restore(%{claim | pieces: Map.delete(claim.pieces, key)}) do
       {:ok, %{bounds: piece.bounds, item_id: "granite", bottom: piece.y, top: piece.y + piece.height, quantity: Core.World.ClaimPiece.refund(Core.World.ClaimPiece.cost(piece.blueprint, level))}}
     else
@@ -280,6 +281,22 @@ defmodule SpaceNova.World.SurfaceEquipment do
     end
   end
   defp on_level?(_, _, _), do: false
+
+  # Nothing that holds cargo may be torn down while it still holds it. Refusing
+  # is the only rule that neither strands stacks at an unreachable anchor nor
+  # overflows the pilot's pack trying to hand them back.
+  defp emptied(%{container: id}) when is_binary(id) do
+    if SpaceNova.World.ClaimContainer.empty?(id), do: :ok, else: {:error, :container_not_empty}
+  end
+
+  defp emptied(_), do: :ok
+
+  # Container identity is minted here, never accepted from the client: the
+  # proposal that reaches this module is rebuilt from whitelisted keys upstream.
+  # A survey mints an identity it throws away; only a confirmed build persists one.
+  defp stage_container(%{socket: "fixture"}, proposal) when is_map(proposal),
+    do: Map.put(proposal, :container, Ecto.UUID.generate())
+  defp stage_container(_, proposal), do: proposal
 
   defp demolition_reach(bounds, facts, kind, bottom, top) do
     cond do
@@ -322,6 +339,27 @@ defmodule SpaceNova.World.SurfaceEquipment do
       end
     else
       _ -> {:error, :invalid_door}
+    end
+  end
+
+  @doc """
+  Locate a reachable storage fixture on the caller's storey.
+
+  Reach and storey are checked here for the same reason doors check them: a
+  client may name any cell, but a pilot can only touch what is next to them.
+  """
+  def container_piece(claim, {i, j}, facts) do
+    level = Map.get(facts, :level, 0)
+
+    with true <- on_level?(claim, level, facts),
+         {:ok, pieces} <- Core.World.ClaimPiece.restore(claim),
+         %{container: id} = piece when is_binary(id) <-
+           Enum.find(pieces, &(&1.level == level and &1.i == i and &1.j == j and &1.socket == "fixture")) do
+      if in_reach?(piece.bounds, facts.pilot, 2.5),
+        do: {:ok, piece},
+        else: {:error, :container_out_of_reach}
+    else
+      _ -> {:error, :invalid_container}
     end
   end
 

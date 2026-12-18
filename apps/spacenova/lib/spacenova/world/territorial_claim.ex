@@ -75,6 +75,27 @@ defmodule SpaceNova.World.TerritorialClaim do
     end
   end
 
+  @doc """
+  A claim by id on the live surface, whatever its owner.
+
+  Standing is decided by `SpaceNova.World.ClaimAccess`, not by the lookup, so
+  admitting associates and guild members later changes that module alone.
+  """
+  def visible(claim_id, region, revision) when is_binary(claim_id) do
+    case Ecto.UUID.cast(claim_id) do
+      {:ok, id} ->
+        case Repo.get_by(__MODULE__, id: id, region_id: region) do
+          %__MODULE__{surface_revision: ^revision} = row -> {:ok, row}
+          _ -> {:error, :territorial_claim_required}
+        end
+
+      :error ->
+        {:error, :territorial_claim_required}
+    end
+  end
+
+  def visible(_, _, _), do: {:error, :territorial_claim_required}
+
   def owned_bounds(user_id, region, revision) do
     with {:ok, row} <- owned(user_id, region, revision), do: {:ok, Territory.bounds(row)}
   end

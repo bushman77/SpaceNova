@@ -1,3 +1,10 @@
+## 2026-12-18 — Base storage containers
+
+- Server side of base storage: identity minting, provisioning at build, demolition refusal while loaded, the access seam and both channel events.
+- Compile and tests not run here (no Elixir in this workspace). Automated coverage for provisioning, the demolition guard and transfer is still outstanding and lands next, after the code compiles.
+- Still to do before this is playable: crate rendering, the E prompt beside the existing door prompt, and the two-pane transfer panel.
+- Then the construction UI restyle: category tabs on Z and C while the Construction Projector is equipped, right-click-and-hold to place, and a required-materials panel with affordability tint.
+
 ## 2026-12-17 — Storage crate construction rules
 
 - Core placement rules for `granite_crate` on the new `fixture` socket, with a server-minted container identity per placement. Not yet placeable or visible in the client — no verification is possible at this commit beyond the Core suite.
