@@ -11,7 +11,9 @@ mandatory in development and never changes the production/Caddy setup.
 
 ## Prerequisite: locally trusted certificate
 
-The files must exist on your laptop:
+Only for headset work. Desktop development runs without any of this.
+
+For the headset, the files must exist on your laptop:
 
 - `apps/spacenova_web/priv/cert/localhost.pem`
 - `apps/spacenova_web/priv/cert/localhost-key.pem`
@@ -57,10 +59,14 @@ SPACENOVA_DEV_LAN_HOST=192.168.0.48 mix phx.server
 ```
 
 The optional host override does **not** enable/disable HTTPS. When no suitable
-private interface is found, or when certificate/key files are absent, startup
-stops with an explicit error rather than silently offering an insecure
-headset connection. The legacy single-port `SPACENOVA_DEV_HTTPS=1` mode should
-remain unset when using the normal dual-port desktop/headset setup.
+private interface is found, or when certificate/key files are absent, the
+headset listener is **withheld** and the reason is printed to stderr at boot.
+It is never downgraded to plain HTTP, so there is no insecure headset
+connection to fall into; there is simply no port 4443 until a certificate
+exists. Desktop play on port 4000 is unaffected and needs no certificate, no
+environment variables and no command-line switches. The legacy single-port
+`SPACENOVA_DEV_HTTPS=1` mode should remain unset when using the normal
+dual-port desktop/headset setup.
 
 Verify:
 

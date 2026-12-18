@@ -1,3 +1,13 @@
+## 2026-12-18 — Development boots without a headset certificate
+
+Local development no longer stops when the headset TLS certificate is missing or no private LAN address can be found. The port 4443 listener is withheld and the reason is printed at boot; it is never downgraded to plain HTTP, so there is no insecure headset endpoint to fall into — there is simply no headset endpoint. Desktop play on port 4000 is untouched and now needs no certificate, no environment variables and no `CI=true`.
+
+Previously `mix compile`, `mix phx.server` and the Tauri `predev` step all raised from `config/dev.exs`, because each one evaluates the dev config. Working around that with a command-line switch on every invocation was the wrong default for a machine that does not use the headset.
+
+`:helmet_dev_lan_https_origin` is simply left unset when the listener is withheld. Its readers already default to an empty string and the existing CORS and helmet channel tests already cover the unset case, so pairing falls back to the behaviour it had before the origin existed.
+
+Not yet verified: no Elixir in this workspace, so the rewritten config has not been evaluated. The source-level assertions in `helmet_https_config_test.exs` were checked by hand against the new text and all nine still match.
+
 ## 2026-12-18 — Base storage containers
 
 The granite crate is now placeable and holds cargo. Building one mints a container identity server-side, never from client input, and provisions a `base` industrial inventory anchored to that identity in the same transaction as the piece, so a crate can never exist without somewhere to put things. Capacity comes from the blueprint at 500 kg and 500 litres.

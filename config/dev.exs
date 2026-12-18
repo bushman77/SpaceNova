@@ -73,7 +73,7 @@ if System.get_env("CI") != "true" do
         interfaces =
           case :inet.getifaddrs() do
             {:ok, found} -> found
-            {:error, reason} -> raise "Could not discover headset LAN IP: #{inspect(reason)}"
+            {:error, _reason} -> []
           end
 
         candidates =
@@ -102,46 +102,65 @@ if System.get_env("CI") != "true" do
             address |> :inet.ntoa() |> to_string()
 
           nil ->
-            raise "No active private LAN IPv4 for the headset. " <>
-                    "Connect Wi-Fi or set SPACENOVA_DEV_LAN_HOST to the laptop's LAN IP."
+            nil
         end
     end
 
-  case :inet.parse_address(String.to_charlist(lan_host)) do
-    {:ok, {a, b, c, d}}
-    when b in 0..255 and c in 0..255 and d in 1..254 and
-           (a == 10 or (a == 172 and b in 16..31) or
-              (a == 192 and b == 168) or (a == 100 and b in 64..127)) ->
-      :ok
+  private_lan? =
+    case lan_host && :inet.parse_address(String.to_charlist(lan_host)) do
+      {:ok, {a, b, c, d}}
+      when b in 0..255 and c in 0..255 and d in 1..254 and
+             (a == 10 or (a == 172 and b in 16..31) or
+                (a == 192 and b == 168) or (a == 100 and b in 64..127)) ->
+        true
 
-    _ ->
-      raise "Headset HTTPS needs a private LAN IPv4 address; got #{inspect(lan_host)}"
-  end
+      _ ->
+        false
+    end
 
   cert_dir = Path.expand("../apps/spacenova_web/priv/cert", __DIR__)
   certfile = Path.join(cert_dir, "localhost.pem")
   keyfile = Path.join(cert_dir, "localhost-key.pem")
 
-  unless File.regular?(certfile) and File.regular?(keyfile) do
-    raise """
-    Headset HTTPS is mandatory in local development, but the TLS certificate
-    or key is missing from #{cert_dir}.
-    Generate a locally trusted certificate with mkcert containing localhost,
-    127.0.0.1 and #{lan_host}; trust the issuing CA on the phone.
-    Never commit certificate private keys.
-    """
+  certified? = File.regular?(certfile) and File.regular?(keyfile)
+
+  # A missing certificate withholds the headset listener; it never downgrades it
+  # to plain HTTP. Desktop play on port 4000 is configured above and unaffected,
+  # so ordinary development needs no environment variables to boot.
+  withheld =
+    cond do
+      not private_lan? ->
+        "no active private LAN IPv4 was found. Connect Wi-Fi, or set " <>
+          "SPACENOVA_DEV_LAN_HOST to the laptop's LAN address."
+
+      not certified? ->
+        "the TLS certificate or key is missing from #{cert_dir}. Generate a " <>
+          "locally trusted certificate with mkcert covering localhost, 127.0.0.1 " <>
+          "and #{lan_host}, then trust the issuing CA on the phone. " <>
+          "Never commit certificate private keys."
+
+      true ->
+        nil
+    end
+
+  if withheld do
+    IO.puts(:stderr, """
+
+    [SpaceNova] Headset SBS/VR on port 4443 is not being served: #{withheld}
+    Desktop play on http://127.0.0.1:4000 is unaffected.
+    """)
+  else
+    config :spacenova_web, SpaceNovaWeb.Endpoint,
+      https: [
+        ip: {0, 0, 0, 0},
+        port: 4443,
+        cipher_suite: :strong,
+        certfile: certfile,
+        keyfile: keyfile
+      ]
+
+    config :spacenova_web, :helmet_dev_lan_https_origin, "https://" <> lan_host <> ":4443"
   end
-
-  config :spacenova_web, SpaceNovaWeb.Endpoint,
-    https: [
-      ip: {0, 0, 0, 0},
-      port: 4443,
-      cipher_suite: :strong,
-      certfile: certfile,
-      keyfile: keyfile
-    ]
-
-  config :spacenova_web, :helmet_dev_lan_https_origin, "https://" <> lan_host <> ":4443"
 end
 
 # Reload browser tabs when matching files change.

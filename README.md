@@ -47,7 +47,7 @@ Git LFS publication remains unimplemented. The v1 launcher downloads from an exp
 
 Recommended tested development toolchain: Elixir 1.18.4 / Erlang OTP 27.3, PostgreSQL 16, Node.js 22 (CI), Python 3, Git, and stable Rust with the Tauri platform prerequisites. See [desktop prerequisites](clients/tauri/README.md).
 
-Development and test configuration use local PostgreSQL databases `spacenova_dev` and `spacenova_test` with the checked-in development-only role/password. Configure your local database accordingly; never reuse those credentials in production. Interactive development requires locally trusted HTTPS certificates for the headset even when only building native assets. Follow [local HTTPS setup](docs/helmet-local-https.md) before running dev Mix tasks; never commit private keys.
+Development and test configuration use local PostgreSQL databases `spacenova_dev` and `spacenova_test` with the checked-in development-only role/password. Configure your local database accordingly; never reuse those credentials in production. Desktop development needs no certificates. Headset SBS/VR additionally requires locally trusted HTTPS certificates; without them the headset listener on port 4443 is withheld with a message at boot and everything else runs normally. Follow [local HTTPS setup](docs/helmet-local-https.md) when you want the headset; never commit private keys.
 
 From a clean checkout:
 
