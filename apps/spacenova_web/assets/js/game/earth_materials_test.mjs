@@ -2,6 +2,20 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {earthMaterialProfile,terrainRockWeight,materialTexturePlan,patchEarthMaterialShader,installEarthMaterials} from "./earth_materials.mjs"
 
+import {createHash} from "node:crypto"
+import {EARTH_MATERIAL_DATA} from "./earth_material_data.mjs"
+
+test("the checkout includes the six verified Earth terrain maps", () => {
+  const maps = materialTexturePlan(EARTH_MATERIAL_DATA)
+  assert.equal(maps.length, 6)
+  assert.equal(materialTexturePlan(EARTH_MATERIAL_DATA, true).length, 2)
+  for (const {name, role, uri} of maps) {
+    const bytes = Buffer.from(uri.split(",")[1], "base64")
+    const digest = createHash("sha256").update(bytes).digest("hex")
+    assert.equal(digest, EARTH_MATERIAL_DATA.materials[name][role].sha256, name + "/" + role)
+  }
+})
+
 const uri="data:image/jpeg;base64,/9j/"
 const maps={albedo:{uri},normal:{uri},roughness:{uri}}
 const data={resolution:"1k",materials:{grass:maps,rock:maps}}

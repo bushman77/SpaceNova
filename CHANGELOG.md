@@ -1,3 +1,7 @@
+## 2026-12-19 — Earth arrival terrain textures
+
+The grass and rock colour, normal and roughness maps now ship with the renderer. Local launches and release builds use the checked-in Poly Haven textures without running the downloader. The new regression test checks the six maps in the actual shipped module.
+
 ## 2026-12-18 — Category-based construction strip
 
 The construction strip is rebuilt around categories rather than one flat list of 23 pieces. Z and C step between Foundations, Walls, Openings, Supports, Floors, Roofs, Access and Storage while the projector is equipped; tabs are also clickable. The wheel still runs through every piece in catalogue order and the active tab follows it, so a category is a shortcut rather than a wall.

@@ -116,7 +116,6 @@ jobs:
           python3 scripts/spacenova-version.py check "$RELEASE_VERSION"
           test "$(uname -m)" = x86_64
           npm ci --prefix apps/spacenova_web/assets
-          python3 scripts/setup_earth_materials.py
           mix deps.get --only prod
           mix compile --warnings-as-errors
           mix assets.deploy
@@ -254,8 +253,6 @@ jobs:
           elixir-version: '1.18.4'
       - name: Install shared renderer dependencies
         run: npm ci --prefix apps/spacenova_web/assets
-      - name: Prepare embedded terrain materials
-        run: python scripts/setup_earth_materials.py
       - name: Install client dependencies
         working-directory: clients/tauri
         run: npm ci
@@ -325,8 +322,6 @@ jobs:
           elixir-version: '1.18.4'
       - name: Install shared renderer dependencies
         run: npm ci --prefix apps/spacenova_web/assets
-      - name: Prepare embedded terrain materials
-        run: python scripts/setup_earth_materials.py
       - name: Install client dependencies
         working-directory: clients/tauri
         run: npm ci

@@ -1,3 +1,9 @@
+## 2026-12-19 — Earth terrain in ordinary builds
+
+- Bundled the six 1K Earth terrain maps and removed the download steps from release packaging.
+- Verified the desktop and low-power materials render textured terrain in Chromium WebGL. All four terrain renderer tests and five downloader tests passed. The shared client suite passed 921 of 922, with the existing published-world assertion failing.
+- A full Tauri playthrough and phone check remain pending. Mix was unavailable for precommit.
+
 ## 2026-12-18 — Category-based construction strip
 
 - Category tabs on Z and C, a Required Materials panel with shortfall marking, a larger name block and fixed-width padded rows.
