@@ -291,7 +291,7 @@ deploy_server() (
       die "Local compiled world did not pass preflight."
     [[ "$world_digest" =~ ^[a-f0-9]{64}$ ]] || die "Invalid world digest."
     (cd "$archive_dir/compiled-world" &&
-      sha256sum systems/sol/earth/zones/continental_gateway/revisions/0001/{manifest.json,continental_gateway.eqg,collision.bin}) > "$archive_dir/WORLD_SHA256SUMS"
+     sha256sum systems/sol/earth/zones/continental_gateway/revisions/0001/{manifest.json,continental_gateway.eqg,collision.bin,collision-trees-v1.bin,collision-trees-v1.json,resource-habitats-v1.json}) > "$archive_dir/WORLD_SHA256SUMS" 
     echo "Compiled Earth revision 0001: $world_digest"
     echo "This installs and publicly serves the compiled game archive. Ensure the asset license allows distribution in your game."
     echo "All players need the matching updated desktop client before entering the compiled zone."

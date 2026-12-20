@@ -11,6 +11,12 @@ REL = Path("systems/sol/earth/zones/continental_gateway/revisions/0001")
 FILES = {"archive": ("continental_gateway.eqg", 256 * 1024 * 1024),
          "collision": ("collision.bin", 128 * 1024 * 1024)}
 
+# Tree collision and habitat files are not in the zone manifest but are
+# required by CompiledZone.load/7. Validate them independently.
+TREE_PROFILE = ("collision-trees-v1.json", 32 * 1024)
+TREE_COLLISION = ("collision-trees-v1.bin", 256 * 1024 * 1024)
+HABITATS = ("resource-habitats-v1.json", 64 * 1024 * 1024)
+
 def regular(path, maximum):
     st = path.lstat()
     if not stat.S_ISREG(st.st_mode) or not 0 < st.st_size <= maximum:
@@ -44,13 +50,34 @@ def validate(root):
         header = file.read(60)
     if header[:4] != b"SNC1" or header[28:60].hex() != m["archive"]["sha256"]:
         raise ValueError("Collision index is not bound to this archive")
+
+# Tree collision profile (schema validated by CompiledZone.tree_profile/3)
+    tp_name, tp_max = TREE_PROFILE
+    tp_path = directory / tp_name
+    tp = json.loads(tp_path.read_text(encoding="utf-8"))
+    if tp.get("schema") != "spacenova.collision_profile.v1":
+        raise ValueError("Tree profile schema mismatch")
+    if tp.get("collision", {}).get("format") != "SNC1":
+        raise ValueError("Tree collision format mismatch")
+    count = tp.get("tree_count")
+    if not isinstance(count, int) or not 1 <= count <= 10000:
+        raise ValueError("Tree count out of range: " + str(count))
+    # Tree collision binary
+    tc_name, tc_max = TREE_COLLISION
+    regular(directory / tc_name, tc_max)
+    # Resource habitats (required for Gateway deployment, not optional here)
+    h_name, h_max = HABITATS
+    regular(directory / h_name, h_max)
+
     return m["archive"]["sha256"]
 
 def stage(source, destination):
     expected = validate(source)
     directory = destination / REL
     directory.mkdir(parents=True, exist_ok=False)
-    for name in ("manifest.json", "continental_gateway.eqg", "collision.bin"):
+    for name in ("manifest.json", "continental_gateway.eqg", "collision.bin",
+                 "collision-trees-v1.bin", "collision-trees-v1.json",
+                 "resource-habitats-v1.json"):
         shutil.copyfile(source / REL / name, directory / name)
     actual = validate(destination)
     if actual != expected:

@@ -5,7 +5,7 @@ import Config
 compiled_surface_root =
   case config_env() do
     :dev ->
-      System.get_env("SPACENOVA_EQG_ASSETS")
+      System.get_env("SPACENOVA_EQG_ASSETS") || Path.expand("../assets", __DIR__)
 
     :prod ->
       case System.get_env("RELEASE_ROOT") do
@@ -24,28 +24,37 @@ compiled_surface_root =
 config :spacenova, :compiled_surface_root, compiled_surface_root
 
 # Local-only gathering prototype; never enable in production releases.
-config :spacenova, :groundside_gathering_enabled,
-  config_env() == :dev and System.get_env("SPACENOVA_LOOPBACK_ONLY") == "1" and
-    System.get_env("SPACENOVA_LOCAL_PLAYTEST") == "1"
+config :spacenova,
+       :groundside_gathering_enabled,
+       config_env() == :dev and System.get_env("SPACENOVA_LOOPBACK_ONLY") == "1" and
+         System.get_env("SPACENOVA_LOCAL_PLAYTEST") == "1"
 
 # Explicit operator-installed content release. Never expose candidate/source
 # directories by default. Tests set the root directly.
-config :spacenova_web, :game_content_root,
-  if(config_env() != :test, do: System.get_env("SPACENOVA_CONTENT_ROOT"), else: nil)
+config :spacenova_web,
+       :game_content_root,
+       if(config_env() != :test, do: System.get_env("SPACENOVA_CONTENT_ROOT"), else: nil)
 
 # Experimental scripted campaign is opt-in on the development server only.
 config :spacenova,
        :scripted_quests_enabled,
-       config_env() == :dev and (System.get_env("SPACENOVA_SCRIPTED_QUESTS") || System.get_env("SUNRACER_SCRIPTED_QUESTS")) == "1"
+       config_env() == :dev and
+         (System.get_env("SPACENOVA_SCRIPTED_QUESTS") ||
+            System.get_env("SUNRACER_SCRIPTED_QUESTS")) == "1"
 
 # Private development commissioning only; use matching desktop and SBS builds.
 config :core,
        :earth_structures_enabled,
-       config_env() == :dev and (System.get_env("SPACENOVA_EARTH_STRUCTURES") || System.get_env("SUNRACER_EARTH_STRUCTURES")) == "1"
+       config_env() == :dev and
+         (System.get_env("SPACENOVA_EARTH_STRUCTURES") ||
+            System.get_env("SUNRACER_EARTH_STRUCTURES")) == "1"
 
 config :core,
        :earth_ai3d_layout,
-       if(config_env() == :dev, do: (System.get_env("SPACENOVA_AI3D_LAYOUT") || System.get_env("SUNRACER_AI3D_LAYOUT")), else: nil)
+       if(config_env() == :dev,
+         do: System.get_env("SPACENOVA_AI3D_LAYOUT") || System.get_env("SUNRACER_AI3D_LAYOUT"),
+         else: nil
+       )
 
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
@@ -57,7 +66,12 @@ config :core,
 # Coarse global terrain is opt-in; an unset directory leaves delivery disabled.
 config :spacenova_web,
        :terrain_pack_directory,
-       if(config_env() != :test, do: (System.get_env("SPACENOVA_TERRAIN_PACK_DIR") || System.get_env("SUNRACER_TERRAIN_PACK_DIR")), else: nil)
+       if(config_env() != :test,
+         do:
+           System.get_env("SPACENOVA_TERRAIN_PACK_DIR") ||
+             System.get_env("SUNRACER_TERRAIN_PACK_DIR"),
+         else: nil
+       )
 
 # Local Phoenix listens on TCP 4000. Production supports HTTPS via Caddy
 # on 443, or optional direct Phoenix TLS on 4000.
@@ -95,7 +109,8 @@ if config_env() == :prod do
   # Explicitly opt into Caddy TLS termination on the VPS. In proxy mode,
   # Phoenix listens on loopback only and generates public HTTPS:443 URLs.
   # Other deployments can continue terminating TLS directly on port 4000.
-  behind_proxy? = (System.get_env("SPACENOVA_PROXY_MODE") || System.get_env("SUNRACER_PROXY_MODE")) in ~w(1 true)
+  behind_proxy? =
+    (System.get_env("SPACENOVA_PROXY_MODE") || System.get_env("SUNRACER_PROXY_MODE")) in ~w(1 true)
 
   config :spacenova_web, SpaceNovaWeb.Endpoint,
     url: [
@@ -113,11 +128,11 @@ if config_env() == :prod do
       https: false
   else
     tls_certfile =
-      (System.get_env("SPACENOVA_TLS_CERTFILE") || System.get_env("SUNRACER_TLS_CERTFILE")) ||
+      System.get_env("SPACENOVA_TLS_CERTFILE") || System.get_env("SUNRACER_TLS_CERTFILE") ||
         raise "SPACENOVA_TLS_CERTFILE must point to the production TLS certificate PEM"
 
     tls_keyfile =
-      (System.get_env("SPACENOVA_TLS_KEYFILE") || System.get_env("SUNRACER_TLS_KEYFILE")) ||
+      System.get_env("SPACENOVA_TLS_KEYFILE") || System.get_env("SUNRACER_TLS_KEYFILE") ||
         raise "SPACENOVA_TLS_KEYFILE must point to the production TLS private key PEM"
 
     config :spacenova_web, SpaceNovaWeb.Endpoint,
@@ -136,7 +151,7 @@ if config_env() == :prod do
   # Email provider is independent from the registration switch. Configure and
   # smoke-test a real transport before opening public registrations.
   email_provider =
-    (System.get_env("SPACENOVA_EMAIL_PROVIDER") || System.get_env("SUNRACER_EMAIL_PROVIDER")) ||
+    System.get_env("SPACENOVA_EMAIL_PROVIDER") || System.get_env("SUNRACER_EMAIL_PROVIDER") ||
       if(System.get_env("RESEND_API_KEY"), do: "resend", else: "none")
 
   registration_from = System.get_env("REGISTRATION_FROM_EMAIL")
