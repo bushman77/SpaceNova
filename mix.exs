@@ -4,7 +4,7 @@ defmodule SpaceNova.Umbrella.MixProject do
   def project do
     [
       apps_path: "apps",
-      version: "0.4.0",
+      version: "0.4.1",
       elixir: "~> 1.15",
       start_permanent: Mix.env() == :prod,
       releases: [
