@@ -18,6 +18,11 @@ def fixture(root):
     collision = b"SNC1" + bytes(24) + bytes.fromhex(digest)
     (directory / "continental_gateway.eqg").write_bytes(archive)
     (directory / "collision.bin").write_bytes(collision)
+    tree_profile = dict(schema="spacenova.collision_profile.v1",
+                        collision=dict(format="SNC1"), tree_count=1)
+    (directory / "collision-trees-v1.json").write_text(json.dumps(tree_profile))
+    (directory / "collision-trees-v1.bin").write_bytes(b"tree-collision-data")
+    (directory / "resource-habitats-v1.json").write_text(json.dumps({"habitats": []}))
     manifest = dict(schema="spacenova.zone_candidate.v1", status="candidate",
                     system="sol", body="earth", zone="continental_gateway",
                     revision="0001", region_id="sol:surface:earth:arrival_site",
@@ -36,7 +41,9 @@ class WorldStageTest(unittest.TestCase):
             (directory / "private-source.blend").write_text("not for deployment")
             self.assertEqual(world.stage(root / "source", root / "staged"), manifest["archive"]["sha256"])
             self.assertEqual(set(p.name for p in (root / "staged" / world.REL).iterdir()),
-                             {"manifest.json", "collision.bin", "continental_gateway.eqg"})
+                             {"manifest.json", "collision.bin", "continental_gateway.eqg",
+                              "collision-trees-v1.json", "collision-trees-v1.bin",
+                              "resource-habitats-v1.json"})
 
     def test_corruption_and_wrong_collision_identity_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
