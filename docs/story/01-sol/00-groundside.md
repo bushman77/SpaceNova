@@ -1,15 +1,25 @@
 # Phase 01 · SOL — Groundside
 
-> **December 15, 2026 — approved opening direction:** The pilot starts on Earth with an empty backpack, no tools or credits, and basic clothing. Hand gathering and personal crafting replace the locker-issued suit and cutter sequence below. The current first milestone is documented in [Groundside first craft](../../GROUNDSIDE_FIRST_CRAFT.md). The detailed older objectives, dialogue and rewards below remain historical draft material, not the implementation contract. Existing First Run progress and receipts stay intact; no full tutorial or flight gate is implemented yet.
+**Chapter ID** `sol.groundside` · **Opening direction approved December 15, 2026** · **Implementation status reviewed December 20, 2026**
 
-**Regional progression update (December 16):** Groundside introduces portable knowledge through Earth-local staged research. The introductory salvage recipes remain ungated. The later drive repair uses `engineering.foundation`, `materials.structural_alloys`, `energy.storage` and `sol.earth.drive_restoration`, with the existing `drive_specification_plate` evidence. See [Regional progression](../REGIONAL_PROGRESSION.md). The existing seven-step reducer is not activated or rewritten by this update; a revised crafting-aware objective adapter is required before activation.
+The pilot’s first industrial job is to make a grounded SunRacer fly. The current development playtest teaches the first part through gathering, crafting and powered extraction. Start with the [first-craft walkthrough](../../GROUNDSIDE_FIRST_CRAFT.md) for the material counts and controls.
 
-**Chapter ID:** `sol.groundside` · **Authoring revision:** 0.1 · 2026-12-14
-**Approval status:** **Draft for owner review. Not approved. No code written.**
+| Stage | What the pilot does | Status on main |
+| --- | --- | --- |
+| Arrive at Continental Gateway | Start on Earth and explore on foot. | Registration saves an Earth passenger checkpoint and provisions the starter ship at an orbital berth. The grounded recovery hull is planned. |
+| Make the first tools | Gather perimeter salvage and wild fibre. Make Basic Polymer, a Basic Power Pack and a Basic Cutter. Equip the pack and select the cutter. | Implemented on the commissioned development surface. The pilot can start gathering without accepting an NPC mission. |
+| Learn powered extraction | Cut a deposit, check the pack charge, then return to the settlement to recharge. Craft work wearables as needed. | Implemented in the playtest. |
+| Explore research and building | Carry a Basic Research Bench into the settlement for Foundation Engineering and Basic Masonry. Place a Territorial Claim and use a Construction Projector to build. | Implemented playtest branch. Owning land is optional in the opening design. |
+| Recover the SunRacer | Survey the dead drive for its specification plate, source ore, refine the alloy, research the drive, fabricate and fit the part, and obtain yard sign-off. | Story design. The complete player-facing recovery chain still needs integration. |
+| Earn first flight | Fly the released hull into orbit, then receive Dispatcher Ross’s offer for First Run. | Proposed campaign handoff. First Run keeps its existing progress and rewards. |
 
-The new first chapter of SOL, played before First Run. A pilot begins on Earth's
-surface with a grounded SunRacer and earns their way into orbit by researching
-and fabricating the part that makes it fly.
+**What still needs connecting.** The [chapter state machine](../../../apps/spacenova/lib/spacenova/story/groundside.ex) and its [tests](../../../apps/spacenova/test/spacenova/story/groundside_test.exs) model seven steps and completion at step eight. Step two still expects the older equipment-drawn event. Activating the chapter requires a crafting-aware objective, persistent once-only effects, and confirmation that the pilot reached orbit in the hull released by the yard. Surface gathering and crafting already persist their own inventory outcomes. [Current Earth registration](../../../apps/spacenova/lib/spacenova/pilot_location.ex)
+
+**Drive research direction.** The planned recovery uses the specification plate (`drive_specification_plate`) alongside `engineering.foundation`, `materials.structural_alloys`, `energy.storage` and `sol.earth.drive_restoration`. The playable bench exercises are Foundation Engineering and Basic Masonry. [Regional progression](../REGIONAL_PROGRESSION.md) · [Starter research plans](../../../apps/core/lib/core/technology/starter_research.ex)
+
+## Original mission draft · December 14, 2026
+
+The remaining sections preserve the proposed mission IDs, dialogue, evidence, rewards and recovery rules for authoring. The December 15 opening supersedes the locker-issued suit and cutter in M1. The prerequisites, mission offers and First Run gate below describe the draft campaign. Detailed mission approval and an end-to-end playthrough are still pending.
 
 Written against [MISSION_DESIGN.md](../MISSION_DESIGN.md) §11. Direction from
 [prologue revision](../PROLOGUE_EARTH_START.md); it ends where
@@ -316,9 +326,9 @@ per §6.
 Already implemented and tested: the skill catalog, the technology graph with
 validation, server-side visibility, and the capability model that gates
 fabrication on technology, competency and facility. See
-[skill progression](../SKILL_PROGRESSION.md),
-[research system](../RESEARCH_SYSTEM.md),
-[capability model](../CAPABILITY_MODEL.md).
+[skill progression](../../SKILL_PROGRESSION.md),
+[research system](../../RESEARCH_SYSTEM.md),
+[capability model](../../CAPABILITY_MODEL.md).
 
 ## Risk
 
@@ -379,3 +389,4 @@ is untouched.
 | Date | Decision |
 | --- | --- |
 | 2026-12-14 | Owner directed an Earth-surface start and research-before-space framing; this draft written against it. **Not reviewed.** |
+| 2026-12-15 | Empty-backpack opening and hand crafting approved. The original locker sequence is superseded. |
