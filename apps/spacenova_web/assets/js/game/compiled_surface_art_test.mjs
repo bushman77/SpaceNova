@@ -10,7 +10,7 @@ test("unpublished content blocks launch even when a legacy local archive exists"
   const invoke=async(command,args)=>{calls.push({command,args});return 14426399}
   assert.equal(await checkRequiredWorld(invoke),14426399)
   assert.deepEqual(calls,[{command:"world_asset_check",args:{digest:worldDigest(REQUIRED_EARTH_ID)}}])
-  await assert.rejects(checkPublishedWorld(),/Waiting for published game assets/)
+  await assert.rejects(checkPublishedWorld(),/World assets require the installed desktop client/)
   await assert.rejects(checkRequiredWorld(async()=>{throw Error("World missing")}),/World missing/)
 })
 test("renderer reads only the exact announced revision via local native IPC",async()=>{
