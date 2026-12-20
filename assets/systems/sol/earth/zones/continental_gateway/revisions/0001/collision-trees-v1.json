@@ -1,0 +1,12 @@
+{
+  "schema": "spacenova.collision_profile.v1",
+  "profile": "gateway-crossed-trunks-v1",
+  "archive_sha256": "a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae",
+  "tree_count": 10000,
+  "collision": {
+    "file": "collision-trees-v1.bin",
+    "bytes": 35981636,
+    "sha256": "e0a21fcf4dba91253e5ad16c88493c23351a8b80ef4e11aeba0c53fae0429435",
+    "format": "SNC1"
+  }
+}
