@@ -13,7 +13,7 @@ defmodule SpaceNovaWeb.GameContentControllerTest do
     manifest = %{"schema" => "spacenova.content.v1", "assets" => [%{"kind" => "world", "sha256" => sha, "bytes" => byte_size(bytes)}]}
     File.write!(Path.join(root, "manifest.json"), Jason.encode!(manifest))
     Application.put_env(:spacenova_web, :game_content_root, root)
-    :persistent_term.put({CompiledSurface, :active}, %{id: "eqg:" <> sha, equipment_instances: []})
+    :persistent_term.put({CompiledSurface, :active}, %{id: "eqg:" <> sha, equipment_instances: [], recovering: %{}})
     on_exit(fn ->
       Application.put_env(:spacenova_web, :game_content_root, old_root)
       if old_surface, do: :persistent_term.put({CompiledSurface, :active}, old_surface), else: CompiledSurface.clear()

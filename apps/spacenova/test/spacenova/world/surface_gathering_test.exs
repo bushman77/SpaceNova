@@ -281,7 +281,7 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     assert Research.researched?(pilot.id, masonry)
     refute Research.researched?(other.id, masonry)
     assert SurfaceEquipment.construction_blueprints(other.id) == []
-    assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 22
+    assert length(SurfaceEquipment.construction_blueprints(pilot.id)) == 23
     assert {:ok, %{construction_blueprints: designs}} = SurfaceGathering.snapshot(near)
     assert designs == Core.World.ConstructionBlueprints.all()
     assert SpaceNova.Skills.practice_counts(pilot.id) == %{mechanical_engineering: 1, construction: 1}

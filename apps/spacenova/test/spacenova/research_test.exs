@@ -43,6 +43,7 @@ defmodule SpaceNova.ResearchTest do
     end
 
     test "separates research in progress from research acquired", %{pilot: pilot} do
+      assert {:ok, 3} = Skills.set_competency(pilot.id, :electronics, 3)
       assert {:ok, :started} = Research.begin_research(pilot.id, "basics", catalog: catalog())
       assert {:ok, :started} = Research.begin_research(pilot.id, "skilled", catalog: catalog())
       assert {:ok, :researched} = Research.complete_research(pilot.id, "basics")
