@@ -16,10 +16,11 @@ defmodule Core.World.CompiledSurface do
 
   def commission(%{manifest: %{"region_id" => "sol:surface:earth:arrival_site",
                               "archive" => %{"sha256" => sha}}, collision: index} = zone) do
-    candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}, equipment_instances: [], footprints: [], recovering: %{},
+    sites = Core.World.GatewayBuildings.sites(sha)
+    candidate = %{index: CompiledLocalIndex.build(index, sites), id: "eqg:" <> sha, equipment: %{}, equipment_instances: [], footprints: [], recovering: %{},
       resource_habitats: Map.get(zone,:resource_habitats,%{})}
     if valid?(candidate, 0.0, 8.0) and valid?(candidate, 0.0, 0.0) do
-      :persistent_term.put(@key, Map.put(candidate, :gateway_posts, gateway_posts(candidate)))
+      :persistent_term.put(@key, Map.put(candidate, :gateway_posts, gateway_posts(candidate, sites)))
       :ok
     else
       {:error, :compiled_spawn_or_return_unavailable}
@@ -27,29 +28,39 @@ defmodule Core.World.CompiledSurface do
   end
   def commission(_), do: {:error, :invalid_compiled_surface}
 
-  # Check the walk from the shuttle once at commissioning, never on a snapshot tick.
-  # Keep the shuttle usable even if a future revision obstructs a crew post.
-  defp gateway_posts(candidate) do
-    directions = [{"yard_supervisor", -1.0, 0.0}, {"anika_rao", 1.0, 0.0}, {"elias_mercer", 0.0, -1.0}]
-
-    for {id, dx, dz} <- directions,
-        post = crew_post(candidate, dx, dz),
-        post != nil,
+  # Trace each approach from spawn through the actual opening at commissioning.
+  # Never advertise an unreachable contact. Keep the original return service
+  # available at the pad when a revision has no surveyed terminal.
+  defp gateway_posts(candidate, sites) do
+    for {id, door_x, _, _, road_z, {x, z}} <- sites,
+        route = [{0.0, road_z}, {door_x, road_z}, {door_x, z}, {x, z}],
+        {:ok, y} <- [walk_route(candidate, route)],
         into: %{},
-        do: {id, post}
+        do: {id, %{x: x, z: z, ground_y: y, talk_radius: 2.5}}
   end
 
-  defp crew_post(candidate, dx, dz) do
-    Enum.reduce_while(1..16, %{x: 0.0, z: 0.0, ground_y: nil}, fn n, last ->
-      x = dx * n / 2
-      z = dz * n / 2
+  defp walk_route(candidate, route) do
+    Enum.reduce_while(route, {0.0, 8.0, nil}, fn {nx, nz}, {x, z, y} ->
+      count = max(1, ceil(max(abs(nx - x), abs(nz - z)) / 0.15))
 
-      case step(candidate, last.x, last.z, x, z, last.ground_y) do
-        {:ok, y} -> {:cont, %{x: x, z: z, ground_y: y}}
-        :blocked when n > 12 -> {:halt, last}
-        :blocked -> {:halt, nil}
+      Enum.reduce_while(1..count, {x, z, y}, fn n, {px, pz, py} ->
+        tx = x + (nx - x) * n / count
+        tz = z + (nz - z) * n / count
+
+        case step(candidate, px, pz, tx, tz, py) do
+          {:ok, ty} -> {:cont, {tx, tz, ty}}
+          :blocked -> {:halt, :blocked}
+        end
+      end)
+      |> case do
+        :blocked -> {:halt, :blocked}
+        pose -> {:cont, pose}
       end
     end)
+    |> case do
+      :blocked -> :blocked
+      {_, _, y} -> {:ok, y}
+    end
   end
 
   @doc """

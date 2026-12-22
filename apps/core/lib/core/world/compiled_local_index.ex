@@ -4,12 +4,13 @@ defmodule Core.World.CompiledLocalIndex do
   immutable SNC1 64 m cells directly throughout the wider region.
   Uses the same triangle support and swept AABB rules as the desktop.
   """
+  alias Core.World.GatewayBuildings
   @cell 4
   @extent 256.30
   @vertical_limit 10_000.0
 
-  def build(index) do
-    %{near: build_near(index), source: Map.delete(index, :without_trees),
+  def build(index, sites \\ []) do
+    %{near: build_near(index, sites), source: Map.delete(index, :without_trees),
       base: Map.get(index, :without_trees), hidden: MapSet.new()}
   end
 
@@ -59,7 +60,7 @@ defmodule Core.World.CompiledLocalIndex do
     %{index | hidden: hidden}
   end
 
-  defp build_near(index) do
+  defp build_near(index, sites) do
     a = max(0, floor(-@extent / index.cell) - index.min_x)
     b = min(index.nx - 1, floor(@extent / index.cell) - index.min_x)
     c = max(0, floor(-@extent / index.cell) - index.min_z)
@@ -78,7 +79,7 @@ defmodule Core.World.CompiledLocalIndex do
           end)
         end)
 
-      Enum.reduce(unique, %{}, &insert/2)
+      Enum.reduce(unique, %{}, &insert(&1, &2, sites))
     end
   end
 
@@ -111,10 +112,11 @@ defmodule Core.World.CompiledLocalIndex do
     {x0, x1, z0, z1, y0, y1, ax, ay, az, ux, uy, uz, vx, vy, vz, det, support}
   end
 
-  defp insert(raw, cells) do
+  defp insert(raw, cells, sites) do
     {x0, x1, z0, z1, y0, y1, _, _, _, _, _, _, _, _, _, _, _} = tri = triangle(raw)
     if x1 < -@extent or x0 > @extent or z1 < -@extent or z0 > @extent or
-         y1 < -@vertical_limit or y0 > @vertical_limit + 2.0 do
+         y1 < -@vertical_limit or y0 > @vertical_limit + 2.0 or
+         (sites != [] and GatewayBuildings.panel?(tri, sites)) do
       cells
     else
       Enum.reduce(floor(max(-@extent, z0) / @cell)..floor(min(@extent, z1) / @cell), cells, fn z, acc ->
@@ -177,7 +179,8 @@ defmodule Core.World.CompiledLocalIndex do
   # datum. Exterior-only: this deliberately does not implement stairs or
   # layered indoor floors.
   defp preferred?(_y, nil), do: true
-  defp preferred?(y, best) when abs(y) <= 0.2 and abs(best) <= 0.2, do: y > best
+  # A 20 cm floor stored as float32 can decode to 0.20000000298.
+  defp preferred?(y, best) when abs(y) <= 0.200001 and abs(best) <= 0.200001, do: y > best
   defp preferred?(y, best), do: abs(y) < abs(best) or (abs(y) == abs(best) and y > best)
 
   def clear?(index, x0, x1, z0, z1, low, high, clearing \\ false) do

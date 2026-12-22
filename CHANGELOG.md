@@ -1,3 +1,9 @@
+## 2026-12-22 — Indoor Gateway crew
+
+Moved all four surface contacts inside their signed buildings. Updated objectives, headset placement and interaction ranges. The four entrances stay open. Existing pilot progress, the free shuttle and the installed world files are preserved.
+
+All 127 focused client tests passed. Added server tests for door collision, blocked access and contact range. Mix and live desktop and SBS playthroughs remain pending.
+
 ## 2026-12-22 — Earth yard training
 
 The Earth Shuttle Attendant can start Report to the Yard on the local playtest surface. The Yard Supervisor offers Tool Check and Anika Rao offers First Cut. Elias Mercer signs off on a new powered extraction. Each pilot can resume independently. The crew uses placeholder models and the return shuttle remains free.

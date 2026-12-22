@@ -75,7 +75,21 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     posts = StationAttendants.public(@arrival)
     assert Enum.map(posts, & &1.id) == ~w(return_shuttle yard_supervisor anika_rao elias_mercer)
     [shuttle, yard, anika, elias] = posts
-    assert {yard.x, anika.x, elias.z} == {-8.0, 8.0, -8.0}
+    assert Enum.map([shuttle, yard, anika, elias], &{&1.x, &1.z}) ==
+             [{-16.5, -15.5}, {12.0, -15.5}, {12.0, -42.5}, {-18.0, 16.5}]
+
+    for post <- posts do
+      assert post.talk_radius == 2.5
+      assert {:error, :station_attendant_out_of_range} =
+               StationAttendants.talk(@arrival, Core.World.EarthArrival.arrival(), %{}, post.id, "greeting")
+
+      assert {:ok, _} =
+               StationAttendants.talk(@arrival, %{post | z: post.z + 2.5}, %{}, post.id, "greeting")
+    end
+
+    assert {:error, :station_attendant_out_of_range} =
+             StationAttendants.talk(@arrival, %{shuttle | z: -10.0}, %{}, shuttle.id, "return_orbit")
+
     assert_in_delta yard.ground_y, 0.05, 0.0001
 
     assert {:error, :station_attendant_out_of_range} =

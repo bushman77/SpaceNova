@@ -66,9 +66,9 @@ test("Gateway crew stand on their surveyed floors with distinct uniforms and equ
     geometries:[],attendantParts:[],importedCharacters:[],attendantsLoaded:false,
     ai3dGatewayActive:true,compiledSurfaceId:"eqg:test"})
   const posts=[
-    {...npc,id:"yard_supervisor",x:-8,color:0xf48b32,ground_y:0.05,detail:"cap"},
-    {...npc,id:"anika_rao",x:8,color:0x32cc93,ground_y:-0.1,detail:"goggles"},
-    {...npc,id:"elias_mercer",z:-8,color:0xaa83f7,ground_y:0.1,detail:"scanner"}
+    {...npc,id:"yard_supervisor",x:12,z:-15.5,color:0xf48b32,ground_y:0.2,detail:"cap"},
+    {...npc,id:"anika_rao",x:12,z:-42.5,color:0x32cc93,ground_y:0.2,detail:"goggles"},
+    {...npc,id:"elias_mercer",x:-18,z:16.5,color:0xaa83f7,ground_y:0.2,detail:"scanner"}
   ]
   room.buildAttendants([npc,...posts])
   room.syncSurfaceCharacterScale(true)

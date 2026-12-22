@@ -8,11 +8,11 @@ Groundside gathering and personal crafting require a commissioned Continental Ga
 
 ### Meet the Gateway crew
 
-Start the server with the local playtest flags above and launch the current desktop build. On the pad, use **E** or **R3** to talk. Use the D-pad and **A** for choices or **B** to leave. The standard ground HUD shows your current direction. Each job needs a separate acceptance.
+Start the server with the local playtest flags above and launch the current desktop build. Look for the signs above the open south-facing entrances. Walk inside to within 2.5 m of a crew member and use **E** or **R3** to talk. Use the D-pad and **A** for choices or **B** to leave. The standard ground HUD shows your current direction. Each job needs a separate acceptance.
 
-1. **Report to the Yard.** Talk to the blue shuttle attendant at the centre of the pad. Accept the job, then walk up to the orange supervisor to the west and check in.
-2. **Tool Check.** Accept the supervisor’s offer. Ask for the parts list. Follow steps 1–3 below or equip your existing tools. Take them to Anika Rao in green, east of the shuttle, and show her the kit. Press **R** in the settlement if the pack needs charging.
-3. **First Cut.** Accept Anika’s offer before mining. Complete step 4 below, then submit the record to Elias Mercer in purple, north of the shuttle. You keep the material.
+1. **Report to the Yard.** Head northwest from the pad to the **Shuttle Terminal** and talk to the blue attendant. Accept the job, then go east to the **Freight Depot** and check in with the supervisor in orange.
+2. **Tool Check.** Accept the supervisor’s offer. Ask for the parts list. Follow steps 1–3 below or equip your existing tools. Take them to Anika Rao in green inside the **Research Facility** north of the depot and show her the kit. Press **R** in the settlement if the pack needs charging.
+3. **First Cut.** Accept Anika’s offer before mining. Complete step 4 below, then submit the record to Elias Mercer in purple inside the **Inspection Office** southwest of the pad. Walk around to the south side to find the entrance. You keep the material.
 
 To retry, reopen the relevant conversation. The shuttle remains free. A reconnect restores the saved step. A missing offer on a fresh pilot means you should check the local playtest flags, commissioned revision, crew posts and resource habitats.
 

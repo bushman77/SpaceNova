@@ -19,7 +19,7 @@ The pilot’s first industrial job is to make a grounded SunRacer fly. The curre
 
 ## Gateway crew · December 22 development playtest
 
-This introductory sequence replaces the draft locker visit for playtesting. It teaches the tools before the proposed hull recovery. The supervisor is identified by role pending a name. Anika and Elias work temporary posts on the pad. Elias checks a mining record here, without exposing his later Supply Line dialogue.
+This introductory sequence replaces the draft locker visit for playtesting. It teaches the tools before the proposed hull recovery. The supervisor is identified by role pending a name. The shuttle attendant works inside the Shuttle Terminal and the supervisor works inside the Freight Depot. Anika works at the Research Facility and Elias at the Inspection Office. Elias checks a mining record here, without exposing his later Supply Line dialogue.
 
 | Job | Accept at | Finish at | Evidence and recovery |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ This introductory sequence replaces the draft locker visit for playtesting. It t
 | Tool Check | Yard Supervisor | Anika Rao | Show a working cutter in either hand and a charged power pack. Existing equipment counts. Return after equipping or recharging. |
 | First Cut | Anika Rao | Elias Mercer | Complete a new powered granite or iron ore extraction after acceptance. A loose stone or interrupted cut cannot qualify. The pilot keeps the materials. |
 
-Each turn-in is explicit. Reopening dialogue or reconnecting resumes the current job. The final sign-off is recorded once under `sol.groundside.gateway`. No credits, ship release, land requirement or campaign unlock. Validate on the real pad before extending the story.
+Each turn-in is explicit. Reopening dialogue or reconnecting resumes the current job. The final sign-off is recorded once under `sol.groundside.gateway`. No credits, ship release, land requirement or campaign unlock. Play through the four buildings before extending the story.
 
 ## Original mission draft · December 14, 2026
 

@@ -52,7 +52,7 @@ defmodule SpaceNova.World.SurfaceGathering do
     enabled?() and
       match?(
         %{id: @revision, resource_habitats: grid, gateway_posts: posts}
-        when map_size(grid) > 0 and map_size(posts) == 3,
+        when map_size(grid) > 0 and map_size(posts) == 4,
         CompiledSurface.current()
       )
   end

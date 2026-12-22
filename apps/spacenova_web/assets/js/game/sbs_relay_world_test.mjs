@@ -45,7 +45,8 @@ test("station projection preserves the Earth shuttle attendant render fields", (
   const attendant = {
     id: "return_shuttle", name: "Earth Shuttle Attendant",
     station_id: "sol:surface:earth:arrival_site", room_id: "earth_surface",
-    role: "Orbital Transportation", x: 0, z: 0, color: 0x58a8ce,
+    role: "Orbital Transportation", x: -16.5, z: -15.5, color: 0x58a8ce,
+    ground_y: 0.2, talk_radius: 2.5,
   }
   const clean = projectSbsRelayWorld({...map(), station_attendants: [
     {...attendant, greeting: "private dialogue", topics: ["return_orbit"]},

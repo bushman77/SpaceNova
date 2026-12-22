@@ -242,7 +242,7 @@ defmodule Core.World.StationAttendants do
       name: "Yard Supervisor",
       role: "Recovery Yard",
       color: 0xF48B32,
-      greeting: "Mind the pad markings. We build our own kit here. Need the parts list?",
+      greeting: "Welcome to the Freight Depot. We build our own kit here. Need the parts list?",
       topics: [%{id: "parts", label: "What do I need for both tools?"}],
       responses: %{
         "parts" =>
@@ -314,12 +314,15 @@ defmodule Core.World.StationAttendants do
   defp roster("sol:surface:earth:arrival_site") do
     posts = Map.get(Core.World.CompiledSurface.current() || %{}, :gateway_posts, %{})
 
+    [shuttle] = @surface_contacts
+    transit = Map.merge(shuttle, Map.get(posts, shuttle.id, %{}))
+
     crew =
-      for npc <- @gateway_crew, post = posts[npc.id], post != nil do
-        npc |> Map.merge(post) |> Map.merge(%{room_id: "earth_surface", talk_radius: 3.5})
+      for npc <- @gateway_crew, post = posts[npc.id] do
+        npc |> Map.merge(post) |> Map.put(:room_id, "earth_surface")
       end
 
-    @surface_contacts ++ crew
+    [transit | crew]
   end
 
   defp roster(station_id) when is_binary(station_id),

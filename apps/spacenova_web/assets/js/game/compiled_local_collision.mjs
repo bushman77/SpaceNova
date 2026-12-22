@@ -2,9 +2,11 @@
 // Same support band, slope and conservative swept-box rules as CompiledSurface.
 const CELL=4,NEAR=256.30,COARSE=64,HALF=8000,RADIUS=.30,HEIGHT=1.8,VERTICAL=10000
 const MAX_REFS=3000000
+// Float32 stores a 20 cm slab slightly above 0.2. Match the server tolerance.
+const STEP_LIMIT=0.2+1e-6
 function preferred(y,best){
   if(best===null)return true
-  if(Math.abs(y)<=.2&&Math.abs(best)<=.2)return y>best
+  if(Math.abs(y)<=STEP_LIMIT&&Math.abs(best)<=STEP_LIMIT)return y>best
   return Math.abs(y)<Math.abs(best)||(Math.abs(y)===Math.abs(best)&&y>best)
 }
 function intersects(points,planes){
@@ -113,7 +115,7 @@ export function createLocalCollision(mesh){
   }
   function step(x,z,nx,nz){
     const y=ground(x,z),ny=ground(nx,nz)
-    return y!==null&&ny!==null&&Math.abs(ny-y)<=.20&&clear(x,z,nx,nz,y,ny)?ny:null
+    return y!==null&&ny!==null&&Math.abs(ny-y)<=STEP_LIMIT&&clear(x,z,nx,nz,y,ny)?ny:null
   }
   return {ground,step,clearBox}
 }

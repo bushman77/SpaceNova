@@ -18,20 +18,20 @@ defmodule SpaceNova.Story.Gateway do
 
   @steps %{
     1 => {"return_shuttle", "gateway.report", "Accept · Report to the Yard",
-          "E / R3 · Talk to the blue shuttle attendant at pad centre.",
-          "The recovery yard needs a pair of hands. Can you check in with the supervisor in orange, west of me?"},
+          "E / R3 · Find the blue attendant inside the Shuttle Terminal, northwest of the pad.",
+          "The recovery yard needs a pair of hands. Can you check in with the supervisor in orange at the Freight Depot, east of here?"},
     2 => {"yard_supervisor", "gateway.check_in", "Check in with the yard",
-          "Report to the Yard · Find the orange supervisor west of the shuttle.",
+          "Report to the Yard · Meet the orange supervisor inside the Freight Depot, east of the terminal.",
           "Here for the yard shift? I'll put your name on the roster."},
     3 => {"yard_supervisor", "gateway.tools", "Accept · Tool Check",
-          "Ask the Yard Supervisor about Tool Check.",
+          "Ask the Yard Supervisor at the Freight Depot about Tool Check.",
           "You'll need a Basic Power Pack and a Basic Cutter. Build or use your own, then show Anika your working kit. Ask me for the parts list."},
     4 => {"anika_rao", "gateway.inspect", "Show Anika your equipment",
-          "Tool Check · Equip a charged pack and cutter. See Anika in green east of the shuttle.",
+          "Tool Check · Equip a charged pack and cutter. See Anika in green inside the Research Facility north of the depot.",
           "Let me check the pack and the cutter. Either hand is fine."},
     5 => {"anika_rao", "gateway.cut", "Accept · First Cut",
-          "Ask Anika Rao about First Cut.",
-          "Ready for a field test? Cut a fresh granite or iron ore deposit, then report to Elias in purple north of the shuttle. You keep the haul."},
+          "Ask Anika Rao at the Research Facility about First Cut.",
+          "Ready for a field test? Cut a fresh granite or iron ore deposit, then report to Elias in purple at the Inspection Office southwest of the pad. You keep the haul."},
     6 => {"elias_mercer", "gateway.certify", "Submit the extraction record",
           "First Cut · Cut a granite or iron deposit outside town. Hold on target for 3 seconds.",
           "I can sign off on a powered cut made since you took Anika's job."}
@@ -95,7 +95,7 @@ defmodule SpaceNova.Story.Gateway do
 
     hint =
       if row.step == 6 and extracted?(row),
-        do: "First Cut · Take your record to Elias in purple north of the shuttle.",
+        do: "First Cut · See Elias in the Inspection Office southwest of the pad. Enter from the south.",
         else: hint
 
     %{step: row.step, hint: hint, complete: false}

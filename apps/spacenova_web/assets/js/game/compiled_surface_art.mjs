@@ -1,3 +1,4 @@
+import {openGatewayBuildings} from "./gateway_buildings.mjs"
 import {createEqgScene} from "./eqg_scene.mjs"
 import {unzlibSync} from "three/addons/libs/fflate.module.js"
 import {readStaticEqg} from "./eqg_archive.mjs"
@@ -48,6 +49,7 @@ export function buildCompiledSurface(interior,id){
       await nextPaint()
     }})
     status("Building collision index…");await nextPaint()
+    openGatewayBuildings(decoded,hash)
     const collisionMesh=withGatewayTreeCollision(decoded,hash)
     const collision=createLocalCollision(collisionMesh.mesh)
     if(collisionMesh.treeCount)console.info("Gateway trunk collision:",collisionMesh.treeCount,"trees")

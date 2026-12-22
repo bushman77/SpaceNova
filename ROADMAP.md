@@ -1,3 +1,9 @@
+## 2026-12-22 — Gateway interiors
+
+- Moved the crew into the Shuttle Terminal, Freight Depot, Research Facility and Inspection Office. The four public entrances stay open on the verified EQG. The power station and habitation remain unchanged.
+- All 127 focused client tests passed. A new real-archive test walks from spawn to each NPC and back and checks surrounding walls. An independent geometry comparison matched all 192 door triangles against both SNC1 collision variants. These checks cover static geometry.
+- Added ExUnit checks for doorway access, shuttle fallback and the shorter talk radius. Mix was unavailable. Server execution and a manual desktop and paired SBS walkthrough with saved equipment, travel and quest turn-ins are pending.
+
 ## 2026-12-22 — Continental Gateway crew
 
 - Added three shared procedural crew members and three sequential training assignments. The local playtest uses existing tool, power and extraction rules.

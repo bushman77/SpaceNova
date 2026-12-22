@@ -27,14 +27,16 @@ test("the local helper cannot turn a forged other-room contact into an interacti
     {room_id: "repair_bay", x: -49, z: -143}, npcs)?.id, "repair")
 })
 
-test("Gateway posts have a short reach and keep the shuttle available at spawn", () => {
-  const pad = {room_id:"earth_surface", x:0, z:0}
-  const shuttle = {...pad, id:"return_shuttle"}
-  const yard = {...pad, id:"yard_supervisor", x:-8, talk_radius:3.5}
+test("Gateway indoor contacts require proximity inside the building", () => {
+  const pad = {room_id:"earth_surface", x:0, z:8}
+  const shuttle = {...pad, id:"return_shuttle", x:-16.5, z:-15.5, talk_radius:2.5}
+  const yard = {...pad, id:"yard_supervisor", x:12, z:-15.5, talk_radius:2.5}
   const crew = [shuttle, yard]
-  assert.equal(nearestStationAttendant({...pad,z:8}, crew), shuttle)
-  assert.equal(nearestStationAttendant({...pad,x:-4.49}, crew), shuttle)
-  assert.equal(nearestStationAttendant({...pad,x:-4.5}, crew), yard)
-  assert.equal(nearestStationAttendant({...pad,x:-5}, crew, 2), null)
-  assert.equal(nearestStationAttendant({...pad,x:-8}, [{...yard,talk_radius:NaN}]), null)
+  assert.equal(nearestStationAttendant(pad, crew), null)
+  assert.equal(nearestStationAttendant({...shuttle,z:-10}, crew), null)
+  assert.equal(nearestStationAttendant({...shuttle,z:-13}, crew), shuttle)
+  assert.equal(nearestStationAttendant({...yard,z:-12.99}, crew), null)
+  assert.equal(nearestStationAttendant({...yard,z:-13}, crew), yard)
+  assert.equal(nearestStationAttendant({...yard,z:-13}, crew, 2), null)
+  assert.equal(nearestStationAttendant(yard, [{...yard,talk_radius:NaN}]), null)
 })

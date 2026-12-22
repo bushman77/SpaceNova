@@ -132,7 +132,7 @@ export function projectSbsRelayWorld(map, visualPose = null) {
   if (Array.isArray(map.station_attendants)) {
     result.station_attendants = map.station_attendants.slice(0, 64)
       .map(npc => object(npc, ["id","name","display_name","room_id",
-        "x","y","z","role","station_id","color"]) || {})
+        "x","y","z","role","station_id","color","ground_y","talk_radius"]) || {})
   }
   if (Array.isArray(map.surface_structure_boxes)) {
     result.surface_structure_boxes = surfaceStructureBoxes(map.surface_structure_boxes)
