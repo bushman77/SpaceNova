@@ -1,10 +1,10 @@
 # Phase 01 · SOL — Groundside
 
-**Chapter ID** `sol.groundside` · **Opening direction approved December 15, 2026** · **Implementation status reviewed December 20, 2026**
+**Chapter ID** `sol.groundside` · **Opening direction approved December 15, 2026** · **Implementation status reviewed December 22, 2026**
 
 The pilot’s first industrial job is to make a grounded SunRacer fly. The current development playtest teaches the first part through gathering, crafting and powered extraction. Start with the [first-craft walkthrough](../../GROUNDSIDE_FIRST_CRAFT.md) for the material counts and controls.
 
-| Stage | What the pilot does | Status on main |
+| Stage | What the pilot does | Development status |
 | --- | --- | --- |
 | Arrive at Continental Gateway | Start on Earth and explore on foot. | Registration saves an Earth passenger checkpoint and provisions the starter ship at an orbital berth. The grounded recovery hull is planned. |
 | Make the first tools | Gather perimeter salvage and wild fibre. Make Basic Polymer, a Basic Power Pack and a Basic Cutter. Equip the pack and select the cutter. | Implemented on the commissioned development surface. The pilot can start gathering without accepting an NPC mission. |
@@ -16,6 +16,18 @@ The pilot’s first industrial job is to make a grounded SunRacer fly. The curre
 **What still needs connecting.** The [chapter state machine](../../../apps/spacenova/lib/spacenova/story/groundside.ex) and its [tests](../../../apps/spacenova/test/spacenova/story/groundside_test.exs) model seven steps and completion at step eight. Step two still expects the older equipment-drawn event. Activating the chapter requires a crafting-aware objective, persistent once-only effects, and confirmation that the pilot reached orbit in the hull released by the yard. Surface gathering and crafting already persist their own inventory outcomes. [Current Earth registration](../../../apps/spacenova/lib/spacenova/pilot_location.ex)
 
 **Drive research direction.** The planned recovery uses the specification plate (`drive_specification_plate`) alongside `engineering.foundation`, `materials.structural_alloys`, `energy.storage` and `sol.earth.drive_restoration`. The playable bench exercises are Foundation Engineering and Basic Masonry. [Regional progression](../REGIONAL_PROGRESSION.md) · [Starter research plans](../../../apps/core/lib/core/technology/starter_research.ex)
+
+## Gateway crew · December 22 development playtest
+
+This introductory sequence replaces the draft locker visit for playtesting. It teaches the tools before the proposed hull recovery. The supervisor is identified by role pending a name. Anika and Elias work temporary posts on the pad. Elias checks a mining record here, without exposing his later Supply Line dialogue.
+
+| Job | Accept at | Finish at | Evidence and recovery |
+| --- | --- | --- | --- |
+| Report to the Yard | Earth Shuttle Attendant | Yard Supervisor | Check in on foot. The free return trip remains available. |
+| Tool Check | Yard Supervisor | Anika Rao | Show a working cutter in either hand and a charged power pack. Existing equipment counts. Return after equipping or recharging. |
+| First Cut | Anika Rao | Elias Mercer | Complete a new powered granite or iron ore extraction after acceptance. A loose stone or interrupted cut cannot qualify. The pilot keeps the materials. |
+
+Each turn-in is explicit. Reopening dialogue or reconnecting resumes the current job. The final sign-off is recorded once under `sol.groundside.gateway`. No credits, ship release, land requirement or campaign unlock. Validate on the real pad before extending the story.
 
 ## Original mission draft · December 14, 2026
 

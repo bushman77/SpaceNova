@@ -64,3 +64,23 @@ test("walking layout persists independently of ground HUD visibility",()=>{
   assert.equal(hud.controllerPanel.hidden,true)
   assert.equal(new GroundHud(root).walkingLayout,"right_turn")
 })
+
+test("yard directions survive transient status and surface transfers, then clear on a new join",()=>{
+  const root=element()
+  root.ownerDocument={createElement:element}
+  const hud=new GroundHud(root)
+  assert.equal(hud.assignment.hidden,true)
+  hud.setAssignment({step:4,hint:"See Anika in green."})
+  hud.sync(true,pose,"3d")
+  hud.setStatus("Loading")
+  hud.setStatus("")
+  hud.sync(false,null,"3d")
+  hud.sync(true,pose,"3d")
+  assert.equal(hud.assignment.textContent,"See Anika in green.")
+  assert.equal(hud.assignment.hidden,false)
+  hud.setAssignment({step:7,hint:"Yard training complete",complete:true})
+  assert.equal(hud.assignment.textContent,"Yard training complete")
+  hud.setAssignment(null)
+  assert.equal(hud.assignment.hidden,true)
+  assert.equal(hud.assignment.textContent,"")
+})

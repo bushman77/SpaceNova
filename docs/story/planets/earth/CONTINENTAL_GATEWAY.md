@@ -1,6 +1,6 @@
 # Continental Gateway — Earth arrival settlement
 
-**Revision:** 0.1 · 2026-12-04 · Proposed working name, roster and design. No runtime changes.
+**Development update · December 22, 2026.** The commissioned pad has temporary crew posts for the Yard Supervisor, Anika Rao and Elias Mercer alongside the existing Earth Shuttle Attendant. [Training jobs and controls](../../../GROUNDSIDE_FIRST_CRAFT.md) cover tool checks and mining. The office scenes and Supply Line are future work. The December 4 design and earlier implementation notes below are historical.
 
 ## Identity and history
 

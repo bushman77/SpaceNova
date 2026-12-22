@@ -1180,6 +1180,9 @@ class SpaceClient {
       }
     })
     channel.on("world_region_changed", payload => this.switchOrbitalRegion(payload?.map_id))
+    channel.on("gateway_updated", goal => {
+      if (this.channel === channel) this.groundHud?.setAssignment(goal)
+    })
     channel.on("story_updated", story => {
       if (this.channel !== channel) return
       this.storyStep = story?.step
@@ -1369,6 +1372,7 @@ class SpaceClient {
     this.pilots = new Map(Object.entries(response.pilots || {}))
 
     if(response.solar_navigation)this.applySolarNavigation(response.solar_navigation)
+    this.groundHud?.setAssignment(response.gateway)
     if ("story" in response) {
       this.storyStep = response.story?.step
       this.storyHud?.apply(response.story)
@@ -2681,6 +2685,7 @@ class SpaceClient {
             "EARTH · SURFACE ARRIVAL" : "EARTH FORWARD BASE · RETURNED")
           return
         }
+        if (response.gateway) this.groundHud?.setAssignment(response.gateway)
         // The service can complete even if the player closes the dialogue.
         if (repair && this.docked) this.applyShipConditionHud(response.repair)
         if (!this.stationNpcDialogOpen || seq !== this.stationNpcRequestSeq) return

@@ -1,3 +1,9 @@
+## 2026-12-22 — Earth yard training
+
+The Earth Shuttle Attendant can start Report to the Yard on the local playtest surface. The Yard Supervisor offers Tool Check and Anika Rao offers First Cut. Elias Mercer signs off on a new powered extraction. Each pilot can resume independently. The crew uses placeholder models and the return shuttle remains free.
+
+All 78 focused client tests passed. Added server tests await Mix. The real-zone desktop and paired SBS playthrough is pending.
+
 ## 2026-12-19 — Earth arrival terrain textures
 
 The grass and rock colour, normal and roughness maps now ship with the renderer. Local launches and release builds use the checked-in Poly Haven textures without running the downloader. The new regression test checks the six maps in the actual shipped module.

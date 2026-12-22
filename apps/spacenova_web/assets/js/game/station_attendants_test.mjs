@@ -26,3 +26,15 @@ test("the local helper cannot turn a forged other-room contact into an interacti
   assert.equal(nearestStationAttendant(
     {room_id: "repair_bay", x: -49, z: -143}, npcs)?.id, "repair")
 })
+
+test("Gateway posts have a short reach and keep the shuttle available at spawn", () => {
+  const pad = {room_id:"earth_surface", x:0, z:0}
+  const shuttle = {...pad, id:"return_shuttle"}
+  const yard = {...pad, id:"yard_supervisor", x:-8, talk_radius:3.5}
+  const crew = [shuttle, yard]
+  assert.equal(nearestStationAttendant({...pad,z:8}, crew), shuttle)
+  assert.equal(nearestStationAttendant({...pad,x:-4.49}, crew), shuttle)
+  assert.equal(nearestStationAttendant({...pad,x:-4.5}, crew), yard)
+  assert.equal(nearestStationAttendant({...pad,x:-5}, crew, 2), null)
+  assert.equal(nearestStationAttendant({...pad,x:-8}, [{...yard,talk_radius:NaN}]), null)
+})

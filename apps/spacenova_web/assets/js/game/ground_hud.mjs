@@ -26,7 +26,11 @@ export class GroundHud {
     this.status=this.doc.createElement("small")
     this.status.setAttribute("role","status")
     this.status.hidden=true
-    location.append(kicker,name,this.status)
+    this.assignment=this.doc.createElement("span")
+    this.assignment.className="ground-hud-assignment"
+    this.assignment.setAttribute("aria-live","polite")
+    this.assignment.hidden=true
+    location.append(kicker,name,this.assignment,this.status)
     this.bar.append(location)
     const controls=this.doc.createElement("div")
     controls.className="ground-hud-actions"
@@ -86,6 +90,10 @@ export class GroundHud {
       "Left X "+axis(sample.left_x)+" | Y "+axis(sample.left_y)+"\nRight X "+axis(sample.right_x)+" | Y "+axis(sample.right_y):
       "Controller not reporting input"
     if(this.stickReadout.textContent!==text)this.stickReadout.textContent=text
+  }
+  setAssignment(goal){
+    this.assignment.textContent=typeof goal?.hint==="string"?goal.hint:""
+    this.assignment.hidden=!this.assignment.textContent
   }
   setStatus(message){
     const value=message||""

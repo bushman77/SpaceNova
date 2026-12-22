@@ -2,6 +2,14 @@
 
 **Current source baseline: December 13, 2026.** This overview describes the migrated `main` branch and distinguishes implementation from the next content-distribution milestone. The previous detailed engineering record is preserved in [Git history](https://github.com/bushman77/SpaceNova/blob/45a84a93f530de2b6606a23468ed12ec84870618/docs/architecture.md).
 
+## Earth crew and training · December 22, 2026
+
+At commissioning, Core checks three short walking paths from the shuttle, storing the last clear post between six and eight metres on each. The shared roster carries local ground heights and talk ranges. Characters use the same procedural meshes on desktop and SBS. A blocked path leaves that post out of the roster and disables the sequence. The free shuttle stays in place.
+
+The [Gateway introduction](../apps/spacenova/lib/spacenova/story/gateway.ex) requires the local gathering flag, the supported revision, three posts and a nonempty habitat grid. WorldChannel consumes a single contact and topic offer and asks MapServer to verify the pilot’s pose again. Under the inventory account lock, Gateway checks the equipped kit or compares a completed deposit grant ID with the latest ID saved at acceptance. The unique pilot and chapter row records completion. Normal mining settles the yield and energy exactly as before. The join response, dialogue replies and private cut update provide the current direction to the standard ground HUD.
+
+The [playtest route](GROUNDSIDE_FIRST_CRAFT.md) leaves First Run, hull recovery, travel and quest payouts unchanged. Focused client tests passed. Server tests and a real-zone desktop and SBS playthrough are pending.
+
 ## Runtime boundaries
 
 ```text

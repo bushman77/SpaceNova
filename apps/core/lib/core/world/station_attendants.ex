@@ -236,6 +236,45 @@ defmodule Core.World.StationAttendants do
     }
   ]
 
+  @gateway_crew [
+    %{
+      id: "yard_supervisor",
+      name: "Yard Supervisor",
+      role: "Recovery Yard",
+      color: 0xF48B32,
+      greeting: "Mind the pad markings. We build our own kit here. Need the parts list?",
+      topics: [%{id: "parts", label: "What do I need for both tools?"}],
+      responses: %{
+        "parts" =>
+          "Find 6 scrap metal, 3 polymer scrap, 3 copper wire and 2 salvaged energy cells along the eastern perimeter. Gather 4 plant fibre on grass outside town. Craft Basic Polymer twice, then the pack and cutter."
+      }
+    },
+    %{
+      id: "anika_rao",
+      name: "Anika Rao",
+      role: "Research Engineer",
+      color: 0x32CC93,
+      greeting: "Anika Rao, engineering. A cutter is only as good as the pack feeding it.",
+      topics: [%{id: "power", label: "How do I power the cutter?"}],
+      responses: %{
+        "power" =>
+          "Equip the Basic Power Pack and put the Basic Cutter in Primary or Secondary. Select that hand. Press R here to recharge. Each complete cut uses 6,000 J."
+      }
+    },
+    %{
+      id: "elias_mercer",
+      name: "Elias Mercer",
+      role: "Freight Inspector",
+      color: 0xAA83F7,
+      greeting: "Mercer, freight inspection. I can check the extraction log without taking your cargo.",
+      topics: [%{id: "deposits", label: "Which deposits count?"}],
+      responses: %{
+        "deposits" =>
+          "Look beyond the settlement for a full granite or iron deposit. Get within four metres and hold the cutter steady for three seconds. Loose stones are hand salvage."
+      }
+    }
+  ]
+
   @rosters %{
     "sol:starbase:green" => @green_contacts,
     "sol:base:mercury" => @mercury_contacts,
@@ -249,7 +288,7 @@ defmodule Core.World.StationAttendants do
   def public(station_id) do
     Enum.map(roster(station_id), fn entry ->
       entry
-      |> Map.take([:id, :room_id, :name, :role, :x, :z, :color])
+      |> Map.take([:id, :room_id, :name, :role, :x, :z, :color, :ground_y, :talk_radius])
       |> Map.put(:station_id, station_id)
     end)
   end
@@ -272,7 +311,16 @@ defmodule Core.World.StationAttendants do
   def talk(_station_id, _pose, _ship, _attendant_id, _topic),
     do: {:error, :invalid_station_dialogue}
 
-  defp roster("sol:surface:earth:arrival_site"), do: @surface_contacts
+  defp roster("sol:surface:earth:arrival_site") do
+    posts = Map.get(Core.World.CompiledSurface.current() || %{}, :gateway_posts, %{})
+
+    crew =
+      for npc <- @gateway_crew, post = posts[npc.id], post != nil do
+        npc |> Map.merge(post) |> Map.merge(%{room_id: "earth_surface", talk_radius: 3.5})
+      end
+
+    @surface_contacts ++ crew
+  end
 
   defp roster(station_id) when is_binary(station_id),
     do: Map.get(@rosters, station_id, [])
@@ -281,10 +329,11 @@ defmodule Core.World.StationAttendants do
 
   defp talk_to(attendant, %{room_id: room_id, x: x, z: z}, ship, topic)
        when is_number(x) and is_number(z) do
+    radius = Map.get(attendant, :talk_radius, @interaction_radius)
     dist2 = :math.pow(x - attendant.x, 2) + :math.pow(z - attendant.z, 2)
 
     cond do
-      room_id != attendant.room_id or dist2 > @interaction_radius * @interaction_radius ->
+      room_id != attendant.room_id or dist2 > radius * radius ->
         {:error, :station_attendant_out_of_range}
 
       topic != "greeting" and not Enum.any?(attendant.topics, &(&1.id == topic)) ->

@@ -17,7 +17,8 @@ export function nearestStationAttendant(position, attendants,
     const dx = npc.x - position.x
     const dz = npc.z - position.z
     const distance = dx * dx + dz * dz
-    if (distance <= closest) {
+    const reach = npc.talk_radius ?? radius
+    if (Number.isFinite(reach) && reach > 0 && distance <= reach * reach && distance <= closest) {
       closest = distance
       nearest = npc
     }

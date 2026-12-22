@@ -48,6 +48,15 @@ defmodule SpaceNova.World.SurfaceGathering do
 
   def enabled?, do: Application.get_env(:spacenova, :groundside_gathering_enabled, false)
 
+  def gateway_available? do
+    enabled?() and
+      match?(
+        %{id: @revision, resource_habitats: grid, gateway_posts: posts}
+        when map_size(grid) > 0 and map_size(posts) == 3,
+        CompiledSurface.current()
+      )
+  end
+
   defp authorized?(facts) do
     enabled?() and facts[:connected] == true and facts[:ground_supported] == true and
       facts[:region_id] == @region and facts[:surface_revision] == @revision and

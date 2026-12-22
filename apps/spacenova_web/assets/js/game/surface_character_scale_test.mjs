@@ -59,3 +59,29 @@ test("remote Earth pilots use human scale while orbital pilots retain original d
   assert.equal(root.position.y,0)
   models.dispose()
 })
+
+test("Gateway crew stand on their surveyed floors with distinct uniforms and equipment",()=>{
+  const room=Object.create(GreenStarbaseInterior.prototype)
+  Object.assign(room,{THREE,layout:"surface",node:new THREE.Group(),materials:[],
+    geometries:[],attendantParts:[],importedCharacters:[],attendantsLoaded:false,
+    ai3dGatewayActive:true,compiledSurfaceId:"eqg:test"})
+  const posts=[
+    {...npc,id:"yard_supervisor",x:-8,color:0xf48b32,ground_y:0.05,detail:"cap"},
+    {...npc,id:"anika_rao",x:8,color:0x32cc93,ground_y:-0.1,detail:"goggles"},
+    {...npc,id:"elias_mercer",z:-8,color:0xaa83f7,ground_y:0.1,detail:"scanner"}
+  ]
+  room.buildAttendants([npc,...posts])
+  room.syncSurfaceCharacterScale(true)
+  for(const post of posts){
+    const b=new THREE.Box3()
+    for(const part of room.attendantParts) if(part.npc===post)b.expandByObject(part.mesh)
+    close(b.min.y,post.ground_y)
+    close(b.max.y-b.min.y,1.8)
+    const torso=room.node.getObjectByName("attendant:"+post.id+":torso")
+    close(torso.position.x,post.x)
+    close(torso.position.z,post.z)
+    assert.equal(torso.material.color.getHex(),post.color)
+    assert.ok(room.node.getObjectByName("uniform:"+post.id+":"+post.detail))
+  }
+  for(const r of [...room.materials,...room.geometries])r.dispose()
+})

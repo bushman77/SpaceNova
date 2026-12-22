@@ -5,6 +5,7 @@ defmodule SpaceNovaWeb.WorldChannel do
   alias Core.Universe.Stations
   alias SpaceNova.World
   alias SpaceNova.Story
+  alias SpaceNova.Story.Gateway
 
   alias SpaceNovaWeb.{WorldStreamDelta, WorldStreamPolicy}
 
@@ -347,7 +348,14 @@ defmodule SpaceNovaWeb.WorldChannel do
     else
       socket = assign(socket, :cut_request_at, now)
       case World.cut_surface_resource(socket.assigns.world_session_id, input, socket.assigns[:cut_progress]) do
-        {:ok, {reply, progress}} -> {:reply, {:ok, reply}, assign(socket, :cut_progress, progress)}
+        {:ok, {reply, progress}} ->
+          if reply.complete do
+            if goal = Gateway.snapshot(socket.assigns.current_player_id),
+              do: push(socket, "gateway_updated", goal)
+          end
+
+          {:reply, {:ok, reply}, assign(socket, :cut_progress, progress)}
+
         {:error, reason} -> {:reply, {:error, %{reason: error_reason(reason)}}, assign(socket, :cut_progress, nil)}
       end
     end
@@ -1181,7 +1189,8 @@ defmodule SpaceNovaWeb.WorldChannel do
         player: status,
         hotbar: World.action_hotbar(),
         pilots: World.player_summaries(player_ids),
-        story: story
+        story: story,
+        gateway: if(map_id == "sol:earth", do: Gateway.snapshot(socket.assigns.current_player_id))
       }
 
       # The parked ship is intentionally absent from the world entity stream.
@@ -1345,6 +1354,11 @@ defmodule SpaceNovaWeb.WorldChannel do
 
     result =
       case topic do
+        "gateway." <> _ ->
+          with {:ok, reply} <- World.station_talk(socket.assigns.world_session_id, id, "greeting") do
+            Gateway.action(socket.assigns.current_player_id, reply, topic, offered)
+          end
+
         transfer when transfer in ["board_surface", "return_orbit"] ->
           World.surface_transfer(socket.assigns.world_session_id, id, transfer)
 
@@ -1364,7 +1378,9 @@ defmodule SpaceNovaWeb.WorldChannel do
           {:error, :station_contact_required}
 
         _ ->
-          World.station_talk(socket.assigns.world_session_id, id, topic)
+          with {:ok, reply} <- World.station_talk(socket.assigns.world_session_id, id, topic) do
+            {:ok, Gateway.dialogue(socket.assigns.current_player_id, reply)}
+          end
       end
 
     case result do
@@ -1376,7 +1392,7 @@ defmodule SpaceNovaWeb.WorldChannel do
                  "leaked_routes.offer_follow_copy"
                ],
              do: topic,
-             else: false
+             else: Gateway.offer(response)
 
         {:reply, {:ok, response}, assign(socket, :station_story_offer, offered)}
 

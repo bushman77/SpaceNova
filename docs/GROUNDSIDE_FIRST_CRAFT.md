@@ -6,13 +6,25 @@ The approved Earth opening begins at Continental Gateway in ordinary clothing, w
 
 Groundside gathering and personal crafting require a commissioned Continental Gateway surface in a development server with `SPACENOVA_LOOPBACK_ONLY=1` and `SPACENOVA_LOCAL_PLAYTEST=1`. The habitat sidecar supplies the wild fibre, branches and stone. If only manufactured debris appears, check that the commissioned revision loaded its resource habitats. [Runtime configuration](../config/runtime.exs) · [Surface implementation notes](GROUNDSIDE_EXPLORATION.md)
 
+### Meet the Gateway crew
+
+Start the server with the local playtest flags above and launch the current desktop build. On the pad, use **E** or **R3** to talk. Use the D-pad and **A** for choices or **B** to leave. The standard ground HUD shows your current direction. Each job needs a separate acceptance.
+
+1. **Report to the Yard.** Talk to the blue shuttle attendant at the centre of the pad. Accept the job, then walk up to the orange supervisor to the west and check in.
+2. **Tool Check.** Accept the supervisor’s offer. Ask for the parts list. Follow steps 1–3 below or equip your existing tools. Take them to Anika Rao in green, east of the shuttle, and show her the kit. Press **R** in the settlement if the pack needs charging.
+3. **First Cut.** Accept Anika’s offer before mining. Complete step 4 below, then submit the record to Elias Mercer in purple, north of the shuttle. You keep the material.
+
+To retry, reopen the relevant conversation. The shuttle remains free. A reconnect restores the saved step. A missing offer on a fresh pilot means you should check the local playtest flags, commissioned revision, crew posts and resource habitats.
+
+### Build your kit
+
 1. **Gather by hand.** Head for the debris patches along the Gateway’s eastern perimeter for scrap metal, copper wire, polymer scrap and salvaged cells. Look for plant fibre on grassy ground beyond the developed core. Approach within 2 m and press **E** or **R3** at the resource prompt.
 2. **Collect enough for both tools.** Starting from an empty backpack, gather **6 scrap metal, 4 plant fibre, 3 polymer scrap, 3 copper wire and 2 salvaged energy cells**. This covers the pack and cutter together, including both units of Basic Polymer.
 3. **Craft and equip.** In personal crafting, make **Basic Polymer twice**, then one **Basic Power Pack** and one **Basic Cutter**. Equip the pack in the power-pack slot. Equip the cutter in Primary or Secondary and select that hand. You can do all three recipes before using a bench or claiming land.
 4. **Make the first powered cut.** Aim at a full granite deposit within 4 m and hold the cutter on target for three seconds. A completed cut gives **12 granite** and spends **6,000 J** from a **60,000 J** pack. A loose stone gives **1 granite** by hand. A cancelled cut spends no charge. The same tool can extract iron ore.
 5. **Recharge.** Return to the developed settlement core and press **R** to refill the equipped pack. Check its charge in Inventory before heading back out.
 
-These actions are available in the development playtest. They do not advance a live `sol.groundside` quest journal. Registration currently places the pilot on Earth and provisions a starter ship with an orbital berth. Recovering a grounded hull remains the campaign goal. [Earth start](../apps/spacenova/lib/spacenova/pilot_location.ex) · [Chapter rules](../apps/spacenova/lib/spacenova/story/groundside.ex)
+Training progress is stored separately in `sol.groundside.gateway`. Gathering and crafting remain available before accepting a job. Registration currently places the pilot on Earth and provisions a starter ship with an orbital berth. Recovering a grounded hull remains the campaign goal. [Earth start](../apps/spacenova/lib/spacenova/pilot_location.ex) · [Chapter rules](../apps/spacenova/lib/spacenova/story/groundside.ex)
 
 ## Resource reference
 

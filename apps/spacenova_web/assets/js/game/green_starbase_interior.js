@@ -349,12 +349,14 @@ export class GreenStarbaseInterior {
       part("tube", [0.37, 0.33, 3.1], uniform, -1.37, 0.12, 0, "left-arm")
       part("tube", [0.37, 0.33, 3.1], uniform, 1.37, 0.12, 0, "right-arm")
       part("head", [0.95, 1.8, 1.8], skin, 0, 3.35, 0.03, "head")
-      part("head", [0.98, 1.8, 1.8], hair, 0, 3.95, -0.29, "hair")
-      part("box", [1.1, 0.22, 0.12], visor, 0, 0.82, 1.01, "badge")
+      const surface = this.layout === "surface"
+      const helmet = surface && npc.id === "yard_supervisor"
+      part("head", [0.98, 1.8, 1.8], helmet ? uniform : hair, 0, 3.95, helmet ? 0 : -0.29, "hair")
+      part("box", [1.1, 0.22, 0.12], visor, 0, 0.82, surface ? 1.17 : 1.01, "badge")
       // Extra uniform trim is visual-only, separate from the eight-part
       // character identity set used by the shared SBS geometry tests.
-      const detail = (dims, surface, dx, y, dz, name) => {
-        const g = new T.BoxGeometry(...dims)
+      const detail = (dims, surface, dx, y, dz, name, kind = "box") => {
+        const g = primitive(kind, dims)
         const m = new T.Mesh(g, surface)
         m.position.set(npc.x + dx, y, npc.z + dz)
         this.attendantParts.push({mesh:m,npc,dx,y,dz})
@@ -362,10 +364,35 @@ export class GreenStarbaseInterior {
         this.geometries.push(g)
         this.node.add(m)
       }
-      detail([2.0, 0.25, 1.56], shadow, 0, -1.75, 0, "belt")
-      detail([0.36, 0.3, 0.18], visor, -0.57, 1.32, 0.95, "insignia")
+      if (surface) detail([0.94, 0.93, 0.36], shadow, 0, -1.78, 0, "belt", "tube")
+      else detail([2.0, 0.25, 1.56], shadow, 0, -1.75, 0, "belt")
+      detail([0.36, 0.3, 0.18], visor, -0.57, 1.32, surface ? 1.08 : 0.95, "insignia")
       detail([0.24, 0.12, 0.30], shadow, -1.39, -1.32, 0.30, "left-cuff")
       detail([0.24, 0.12, 0.30], shadow, 1.39, -1.32, 0.30, "right-cuff")
+      if (surface) {
+        for (const side of [-1, 1]) {
+          detail([0.32], shadow, side*1.37, -1.63, 0, "glove"+side, "head")
+          detail([0.83, 0.48, 1.18], shadow, side*0.6, -4.42, 0.14, "boot"+side)
+          if (npc.id !== "anika_rao") {
+            detail([0.12, 0.18, 0.14], hair, side*0.31, 3.42, 0.9, "eye"+side)
+          }
+        }
+        detail([0.32, 0.06, 0.12], hair, 0, 3.04, 0.9, "mouth")
+        if (helmet) {
+          detail([1.09, 1.06, 0.3], visor, 0, 0.1, 0, "safety-stripe", "tube")
+          detail([1.1, 1.12, 0.16], uniform, 0, 3.95, 0.08, "cap", "tube")
+        } else if (npc.id === "anika_rao") {
+          detail([1.62, 0.43, 0.46], shadow, 0, 3.5, 0.79, "goggles")
+          detail([1.36, 0.25, 0.1], visor, 0, 3.5, 1.04, "lenses")
+        } else if (npc.id === "elias_mercer") {
+          detail([1.38, 1.78, 0.2], shadow, 1.23, -0.65, 0.68, "scanner")
+          detail([1.14, 1.44, 0.08], visor, 1.23, -0.65, 0.81, "screen")
+          detail([0.84, 0.12, 0.05], shadow, 1.23, -0.28, 0.86, "readout")
+        } else if (npc.id === "return_shuttle") {
+          detail([0.35, 0.64, 0.64], shadow, 0.91, 3.4, 0, "earpiece")
+          detail([0.12, 0.12, 1.1], shadow, 0.86, 3.22, 0.5, "mic")
+        }
+      }
       // The nearby E-to-talk prompt displays the server-owned name and role;
       // floating nameplates used to obscure the counter and NPCs.
     }
@@ -379,7 +406,7 @@ export class GreenStarbaseInterior {
     if (!force && human === this.humanScaleAttendants) return
     this.humanScaleAttendants = human
     for (const {mesh,npc,dx,y,dz} of this.attendantParts) {
-      const p = attendantPartPose(npc,dx,y,dz,human,this.compiledSurfaceId?0:null)
+      const p = attendantPartPose(npc,dx,y,dz,human,this.compiledSurfaceId?(npc.ground_y ?? 0):null)
       mesh.position.set(p.x,p.y,p.z)
       mesh.scale.setScalar(p.scale)
     }

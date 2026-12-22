@@ -5,6 +5,8 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
   alias Core.Inventory.{Catalog, GroundsideMaterials}
   alias SpaceNova.IndustrialInventory, as: Inventory
   alias SpaceNova.World.SurfaceGathering
+  alias SpaceNova.Story.Gateway
+  alias Core.World.StationAttendants
 
   @sha "a0d651692671816bfd07d37c7b20feb46becc4d7ef80f1952db58b2f495df8ae"
 
@@ -50,6 +52,99 @@ defmodule SpaceNova.World.SurfaceGatheringTest do
     %{user_id: user_id, connected: true, ground_supported: true,
       region_id: "sol:surface:earth:arrival_site", surface_revision: "eqg:" <> @sha,
       pilot: %{x: x, z: z, yaw: 0.0, pitch: -0.3}}
+  end
+
+  @arrival "sol:surface:earth:arrival_site"
+
+  defp greeting(id) do
+    post = Enum.find(StationAttendants.public(@arrival), &(&1.id == id))
+    {:ok, reply} = StationAttendants.talk(@arrival, post, %{}, id, "greeting")
+    reply
+  end
+
+  defp select_job(pilot, id, topic) do
+    contact = greeting(id)
+    offer = Gateway.offer(Gateway.dialogue(pilot, contact))
+    assert offer == {id, topic}
+    assert {:ok, reply} = Gateway.action(pilot, contact, topic, offer)
+    reply
+  end
+
+  test "Gateway offers require a checked contact and respect the playtest gate" do
+    pilot = player_account_fixture().id
+    posts = StationAttendants.public(@arrival)
+    assert Enum.map(posts, & &1.id) == ~w(return_shuttle yard_supervisor anika_rao elias_mercer)
+    [shuttle, yard, anika, elias] = posts
+    assert {yard.x, anika.x, elias.z} == {-8.0, 8.0, -8.0}
+    assert_in_delta yard.ground_y, 0.05, 0.0001
+
+    assert {:error, :station_attendant_out_of_range} =
+             StationAttendants.talk(@arrival, shuttle, %{}, yard.id, "greeting")
+
+    assert {:error, :station_attendant_out_of_range} =
+             StationAttendants.talk(@arrival, %{yard | room_id: "main_hangar"}, %{}, yard.id, "greeting")
+
+    contact = greeting(shuttle.id)
+    assert Enum.any?(Gateway.dialogue(pilot, contact).topics, &(&1.id == "return_orbit"))
+    assert {:error, :quest_offer_required} = Gateway.action(pilot, contact, "gateway.report", nil)
+
+    assert {:error, :quest_offer_required} =
+             Gateway.action(pilot, greeting(yard.id), "gateway.report", {shuttle.id, "gateway.report"})
+
+    assert %{step: 1} = Gateway.snapshot(pilot)
+    Application.put_env(:spacenova, :groundside_gathering_enabled, false)
+    assert Gateway.snapshot(pilot) == nil
+    assert Gateway.dialogue(pilot, contact) == contact
+
+    assert {:error, :quest_offer_expired} =
+             Gateway.action(pilot, contact, "gateway.report", {shuttle.id, "gateway.report"})
+  end
+
+  test "yard training resumes per pilot and signs off exactly once after a fresh powered cut" do
+    pilot = player_account_fixture().id
+    other = player_account_fixture().id
+    assert %{gateway: %{step: 2}} = select_job(pilot, "return_shuttle", "gateway.report")
+    assert %{step: 2} = Gateway.snapshot(pilot)
+    assert %{step: 1} = Gateway.snapshot(other)
+    assert %{gateway: %{step: 3}} = select_job(pilot, "yard_supervisor", "gateway.check_in")
+    assert %{gateway: %{step: 4}} = select_job(pilot, "yard_supervisor", "gateway.tools")
+    assert %{gateway: %{step: 4}} = select_job(pilot, "anika_rao", "gateway.inspect")
+
+    near = facts(pilot, 90.0, 19.0)
+    {:ok, bag} = Inventory.provision(pilot, "personal", "personal", 100_000, 100_000)
+    {:ok, {:granted, cutter}} = Inventory.grant(pilot, bag.id, "basic_cutter", 1, "test-cutter")
+    {:ok, {:granted, pack}} = Inventory.grant(pilot, bag.id, "basic_power_pack", 1, "test-pack")
+    {:ok, _} = SurfaceGathering.change_slot(near, cutter, "equip", "secondary")
+    assert %{gateway: %{step: 4}} = select_job(pilot, "anika_rao", "gateway.inspect")
+    {:ok, _} = Inventory.equip(pilot, bag.id, pack)
+    assert %{gateway: %{step: 5}} = select_job(pilot, "anika_rao", "gateway.inspect")
+
+    old = "groundside-gather-v2:hab-v1-iron_ore-5_5:0"
+    {:ok, {:granted, _}} = Inventory.grant(pilot, bag.id, "iron_ore", 2, old)
+    assert %{gateway: %{step: 6}} = select_job(pilot, "anika_rao", "gateway.cut")
+    assert {:ok, _} = SurfaceGathering.gather(facts(pilot, 105.0, 54.0), "hab-v1-loose_granite-2_1", 0)
+
+    tick = fn progress, ms ->
+      SurfaceGathering.cut_tick(near, "hab-v1-granite-1_0", 0, progress, ms, "secondary")
+    end
+
+    {:ok, {%{complete: false}, first}} = tick.(nil, 0)
+    assert %{gateway: %{step: 6}} = select_job(pilot, "elias_mercer", "gateway.certify")
+    {:ok, {_, second}} = tick.(first, 1000)
+    {:ok, {_, third}} = tick.(second, 2000)
+    {:ok, {%{complete: true}, nil}} = tick.(third, 3000)
+    assert Gateway.snapshot(pilot).hint =~ "Elias"
+    assert %{gateway: %{complete: true}} = select_job(pilot, "elias_mercer", "gateway.certify")
+    assert %{step: 7, complete: true} = Gateway.snapshot(pilot)
+
+    assert {:error, :quest_offer_expired} =
+             Gateway.action(pilot, greeting("elias_mercer"), "gateway.certify",
+               {"elias_mercer", "gateway.certify"})
+
+    assert %{step: 1} = Gateway.snapshot(other)
+    assert {:ok, %{entries: entries}} = Inventory.personal_snapshot(pilot)
+    assert Enum.find(entries, &(&1.id == pack)).charge_j == 54_000
+    assert Enum.any?(Gateway.dialogue(pilot, greeting("return_shuttle")).topics, &(&1.id == "return_orbit"))
   end
 
   test "resource generations regenerate, replay safely and remain per pilot" do

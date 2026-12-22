@@ -1,3 +1,9 @@
+## 2026-12-22 — Continental Gateway crew
+
+- Added three shared procedural crew members and three sequential training assignments. The local playtest uses existing tool, power and extraction rules.
+- All 78 focused client tests passed, including new range, HUD and Three.js placement tests. Inspected an isolated render of the four characters. Added ExUnit coverage for the roster, eligibility, saved progress and extraction evidence. Mix was unavailable, so ExUnit and precommit remain pending.
+- Before extending the story, play the [full route](docs/GROUNDSIDE_FIRST_CRAFT.md) on the actual compiled zone with keyboard and controller. Verify all posts, reconnect during First Cut, turn in once, check the free shuttle and inspect paired SBS. These manual checks and grounded hull recovery remain pending.
+
 ## 2026-12-19 — Earth terrain in ordinary builds
 
 - Bundled the six 1K Earth terrain maps and removed the download steps from release packaging.

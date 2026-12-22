@@ -19,13 +19,38 @@ defmodule Core.World.CompiledSurface do
     candidate = %{index: CompiledLocalIndex.build(index), id: "eqg:" <> sha, equipment: %{}, equipment_instances: [], footprints: [], recovering: %{},
       resource_habitats: Map.get(zone,:resource_habitats,%{})}
     if valid?(candidate, 0.0, 8.0) and valid?(candidate, 0.0, 0.0) do
-      :persistent_term.put(@key, candidate)
+      :persistent_term.put(@key, Map.put(candidate, :gateway_posts, gateway_posts(candidate)))
       :ok
     else
       {:error, :compiled_spawn_or_return_unavailable}
     end
   end
   def commission(_), do: {:error, :invalid_compiled_surface}
+
+  # Check the walk from the shuttle once at commissioning, never on a snapshot tick.
+  # Keep the shuttle usable even if a future revision obstructs a crew post.
+  defp gateway_posts(candidate) do
+    directions = [{"yard_supervisor", -1.0, 0.0}, {"anika_rao", 1.0, 0.0}, {"elias_mercer", 0.0, -1.0}]
+
+    for {id, dx, dz} <- directions,
+        post = crew_post(candidate, dx, dz),
+        post != nil,
+        into: %{},
+        do: {id, post}
+  end
+
+  defp crew_post(candidate, dx, dz) do
+    Enum.reduce_while(1..16, %{x: 0.0, z: 0.0, ground_y: nil}, fn n, last ->
+      x = dx * n / 2
+      z = dz * n / 2
+
+      case step(candidate, last.x, last.z, x, z, last.ground_y) do
+        {:ok, y} -> {:cont, %{x: x, z: z, ground_y: y}}
+        :blocked when n > 12 -> {:halt, last}
+        :blocked -> {:halt, nil}
+      end
+    end)
+  end
 
   @doc """
   Install a complete equipment collision snapshot before startup or from a
