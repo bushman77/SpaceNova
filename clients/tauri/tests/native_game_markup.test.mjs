@@ -147,3 +147,14 @@ test("native guild controls are packaged",()=>{
   for(const id of ["chat-guild-controls","chat-guild-roster","chat-guild-create","chat-guild-invite","chat-guild-accept","chat-guild-decline","chat-context-guild-invite"])
     assert.equal((document.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id)
 })
+
+test("world loading is visible on web entry and waits for native sign-in", () => {
+  assert.match(template, /\n<\/div>\s*<section id="zone-loading" aria-label=/)
+  assert.equal(document.match(/id="zone-loading"/g).length, 1)
+  assert.match(markup, /id="zone-loading" hidden/)
+  assert.match(markup, /id="zone-recovery" hidden/)
+  assert.match(markup, /role="status" aria-live="polite" aria-atomic="true"/)
+  for (const id of ["zone-caption", "zone-destination", "zone-activity", "zone-retry", "zone-launcher"]) {
+    assert.ok(markup.includes('id="' + id + '"'))
+  }
+})

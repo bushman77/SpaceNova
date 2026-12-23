@@ -1,3 +1,9 @@
+## 2026-12-22 — Loading screen
+
+The game shows the destination and current loading step during sign-in, sector changes, shuttle trips and respawns. The desktop client uses the existing title artwork. If a load fails or takes over 20 seconds, pilots can reconnect or return to the launcher.
+
+All 132 focused Node tests passed, including coverage for the installed Gateway archive. Four simulated sign-in checks passed. Mix and live playtesting remain pending.
+
 ## 2026-12-22 — Indoor Gateway crew
 
 Moved all four surface contacts inside their signed buildings. Updated objectives, headset placement and interaction ranges. The four entrances stay open. Existing pilot progress, the free shuttle and the installed world files are preserved.

@@ -1,5 +1,6 @@
 import {nearestGroundDoor,nearestClaimDoor,dispatchGroundInteraction} from "./ground_interaction.mjs"
 import {projectGatewayNavigation} from "./helmet_planetary_navigation.mjs"
+import {zoneLoading} from "./zone_loading.mjs"
 import {compiledSurfaceId} from "./compiled_surface_state.mjs"
 import {CompiledPosePlayback} from "./compiled_surface_camera.mjs"
 import {CompiledPlayer} from "./compiled_player.mjs"
@@ -105,6 +106,14 @@ const number = value => new Intl.NumberFormat("en-US", {maximumFractionDigits: 0
 class SpaceClient {
   constructor(root) {
     this.root = root
+    this.loading = zoneLoading(root)
+    this.loading.onEnter = () => {
+      this.nativeFlightGamepad?.suspend()
+      this.stationWalking?.release()
+      this.manualLaserPointerHeld = false
+      this.spaceLaser?.release()
+      if (document.pointerLockElement === this.canvas) document.exitPointerLock?.()
+    }
     // Transparent DOM hit surface. Three.js owns the only flight renderer.
     this.canvas = root.querySelector("#space-viewport")
     this.stereoView = null
@@ -227,6 +236,7 @@ class SpaceClient {
   }
 
   flightInputState() {
+    if (this.loading.active) return "synchronizing"
     const navigation = this.navComputer?.solarNavigation
     return flightInputState({
       atlasOpen: Boolean(this.navComputer?.isOpen),
@@ -294,7 +304,7 @@ class SpaceClient {
 
   start() {
     if (!this.canvas || !this.root.querySelector("#space-viewport-3d")) {
-      this.showError("The 3D flight viewport is missing.")
+      this.loading.fail("The 3D flight viewport is missing.")
       return
     }
 
@@ -342,7 +352,7 @@ class SpaceClient {
     // Registered before flight handlers so docked WASD never controls the ship.
     this.stationWalking = new StationWalkingControls({
       active: () => (this.docked || Boolean(this.shipWalkPose && this.canWalkShip())) &&
-        terrainCompatible(this.stationPosition) && !this.navComputer?.isOpen &&
+        !this.loading.active && terrainCompatible(this.stationPosition) && !this.navComputer?.isOpen &&
         !this.surfaceNavigation?.atlas.isOpen &&
         !this.stationNpcDialogOpen && !this.dispatchOfferOpen &&
         !this.outfittingPanel?.opened && !this.tradePanel?.opened &&
@@ -1134,10 +1144,11 @@ class SpaceClient {
     // Map identity comes from an authenticated region redirect/arrival event,
     // never from browser-provided world coordinates.
     if (!validOrbitalMapId(mapId)) {
-      this.showError("Invalid orbital destination map.")
+      this.loading.fail("Invalid orbital destination map.")
       return
     }
 
+    this.loading.join(mapId)
     this.mapId = mapId
     const channel = this.socket.channel(`world:${mapId}`, {stream: "delta_v1"})
     this.channel = channel
@@ -1179,7 +1190,9 @@ class SpaceClient {
         this.applySolarNavigation(payload.navigation)
       }
     })
-    channel.on("world_region_changed", payload => this.switchOrbitalRegion(payload?.map_id))
+    channel.on("world_region_changed", payload => {
+      if (this.channel === channel) this.switchOrbitalRegion(payload?.map_id)
+    })
     channel.on("gateway_updated", goal => {
       if (this.channel === channel) this.groundHud?.setAssignment(goal)
     })
@@ -1259,16 +1272,22 @@ class SpaceClient {
       if (entityKey(event.entity_id) === this.selfId) this.setDocked(false)
     })
     channel.onError(() => {
-      if (this.channel === channel) this.setConnection("Sector channel lost", "error")
+      if (this.channel !== channel || this.switchingRegion) return
+      this.setConnection("Sector channel lost", "error")
+      if (this.loading.phase !== "error") {
+        this.loading.show("link", "Reconnecting", "Waiting for the sector relay…")
+      }
     })
     channel.onClose(() => {
       if (this.channel === channel && !this.switchingRegion) {
         this.setConnection("Sector channel closed", "error")
+        if (this.loading.phase !== "world") this.loading.fail("The sector connection closed.")
       }
     })
 
     channel.join()
       .receive("ok", response => {
+        if (this.channel !== channel) return
         this.switchingRegion = false
         this.joined(response)
       })
@@ -1296,13 +1315,13 @@ class SpaceClient {
         const reason = response.reason === "already_connected"
           ? "This pilot already has an active sector connection."
           : `Unable to join sector: ${response.reason || "unknown error"}`
-        this.showError(reason)
+        this.loading.fail(reason)
         this.setConnection("Join rejected", "error")
       })
       .receive("timeout", () => {
         if (this.channel === channel) {
           this.switchingRegion = false
-          this.showError("The orbital relay did not answer in time.")
+          this.loading.fail("The orbital relay did not answer in time.")
           this.setConnection("Join timeout", "error")
         }
       })
@@ -1311,6 +1330,7 @@ class SpaceClient {
   switchOrbitalRegion(mapId) {
     if (!shouldEnterOrbitalRegion(this.mapId, mapId, this.switchingRegion)) return
     this.switchingRegion = true
+    this.loading.join(mapId)
     this.setConnection("Entering " + (mapId.startsWith("sol:free_") ?
       "deep-space flight" : mapId + " orbital region"), "online")
     this.exitMouseSteering({silent: true})
@@ -1407,6 +1427,8 @@ class SpaceClient {
     this.lastFlightModeDisplay = null
     this.populateHud()
     this.applyShipConditionHud(response.ship_condition)
+    this.regionName = response.map.region_name
+    this.loading.scene(this.mapId, this.dockedStationId, this.regionName)
     this.setConnection("Authoritative sync", "online")
   }
 
@@ -2395,6 +2417,11 @@ class SpaceClient {
     this.dockedStationId = this.docked
       ? (stationId || this.dockedStationId)
       : null
+    // A shuttle can change the rendered zone without changing the world channel.
+    if (!this.switchingRegion && (this.loading.phase === "idle" || this.loading.phase === "scene") &&
+        (wasDocked !== this.docked || previousLocation !== this.dockedStationId)) {
+      this.loading.scene(this.mapId, this.dockedStationId, this.regionName)
+    }
     if (this.docked && previousLocation !== this.dockedStationId) {
       this.stationWalking?.release()
       this.closeStationNpc({focus: false})
@@ -2512,7 +2539,7 @@ class SpaceClient {
   }
 
   canGatherSurface() {
-    return Boolean(this.docked && this.channel?.state === "joined" &&
+    return Boolean(!this.loading.active && this.docked && this.channel?.state === "joined" &&
       this.compiledPlayer && !this.compiledPlayer.failed && this.displayMode !== "2d" &&
       !this.navComputer?.isOpen && !this.surfaceNavigation?.atlas.isOpen &&
       !this.inventoryPanel?.opened && !this.stationNpcDialogOpen &&
@@ -2535,7 +2562,11 @@ class SpaceClient {
     if(!world){this.surfaceGathering?.clear();this.compiledPlayer=null;return}
     if(!this.compiledPlayer||this.compiledPlayer.id!==id||this.compiledPlayer.world!==world){
       try{this.compiledPlayer=new CompiledPlayer(pose,world,id)}
-      catch(error){console.error("Local compiled spawn:",error);return}
+      catch(error){
+        console.error("Local compiled spawn:",error)
+        if (this.loading.phase === "scene") this.loading.fail("Unable to place your pilot on the surface.")
+        return
+      }
     }
     const player=this.compiledPlayer
     if(player.failed)return
@@ -2952,6 +2983,7 @@ class SpaceClient {
         if (this.channel !== old) return
         if (!validOrbitalMapId(mapId)) return failed("Invalid server region")
 
+        this.loading.join(mapId)
         this.setConnection("Returning to Earth orbit", "online")
         this.exitMouseSteering({silent: true})
         this.flightControls?.release({silent: true})
@@ -3052,7 +3084,7 @@ class SpaceClient {
     // Only the authenticated Rust LAN link receives it; Phoenix never does.
     this.publishOwnVisualPose(time)
     this.syncShipWalk()
-    this.nativeFlightGamepad?.tick(time)
+    if (!this.loading.active) this.nativeFlightGamepad?.tick(time)
     this.syncStationDialogueView()
     this.stationWalking?.frame(time)
     this.advanceCompiledPlayer(time,deltaSeconds)
@@ -3254,7 +3286,7 @@ class SpaceClient {
       headsetRendering(status)
     const active = pauseDesktop3D({
       nativeClient: this.root.dataset.nativeClient === "true",
-      preferVrOnly: this.desktopVrOnlyPreferred,
+      preferVrOnly: this.desktopVrOnlyPreferred && this.loading.phase !== "scene",
       helmetStatus: status,
       atlasOpen: Boolean(this.navComputer?.isOpen),
     })
@@ -3332,6 +3364,7 @@ class SpaceClient {
     } else {
       const drawStarted = performance.now()
       this.stereoView.render(this, time)
+      this.loading.rendered(this, time)
       this.desktopVrRenderStats.rendered++
       this.desktopVrRenderStats.cpuMs += performance.now() - drawStarted
     }
@@ -3917,7 +3950,7 @@ class SpaceClient {
       try {
         this.stereoView = new StereoSpaceView(this.root.querySelector("#space-viewport-3d"))
       } catch (_error) {
-        this.showError("WebGL is required for the 3D cockpit. Check browser GPU support.")
+        this.loading.fail("WebGL is required for the 3D cockpit. Check GPU support.")
         const select = this.root.querySelector("#display-mode")
         if (select) select.value = "3d"
         return false
@@ -3961,5 +3994,13 @@ class SpaceClient {
 
 export const startGameClient = () => {
   const root = document.querySelector("#game-client")
-  if (root) new SpaceClient(root).start()
+  if (!root) return
+  const loading = zoneLoading(root)
+  loading.show("link", "Connecting", "Opening the pilot link…")
+  try {
+    new SpaceClient(root).start()
+  } catch (error) {
+    console.error("SpaceNova startup failed", error)
+    loading.fail("The game could not start. Reconnect to try again.")
+  }
 }

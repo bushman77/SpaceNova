@@ -2,6 +2,14 @@
 
 **Current source baseline: December 13, 2026.** This overview describes the migrated `main` branch and distinguishes implementation from the next content-distribution milestone. The previous detailed engineering record is preserved in [Git history](https://github.com/bushman77/SpaceNova/blob/45a84a93f530de2b6606a23468ed12ec84870618/docs/architecture.md).
 
+## Loading a world · December 22, 2026
+
+The [loading screen](../apps/spacenova_web/assets/js/game/zone_loading.mjs) sits beside the game root so its recovery controls remain available while gameplay is inert. The browser shows it on game entry. The desktop launcher hides it until manual or remembered sign-in begins. The native bootstrap and game bundle share the controller on the game root. Rejected credentials return the pilot to the login form.
+
+The sector join and changes of berth start a transition. Only a drawn frame on a joined channel can finish it. On compiled Earth the current revision must have collision data, a synchronized equipment snapshot and a local player. A quick transition stays visible for at least 420 ms. Errors offer recovery immediately. After 20 seconds pilots can also reconnect while a slow load continues. The desktop client can return to the launcher. Asset delivery and server authorization are unchanged.
+
+All 132 focused Node tests passed. The new archive test uses the installed Gateway EQG, substitutes textures for browser image decoding and supplies an empty equipment snapshot. Four additional simulations covered accepted and rejected manual and remembered sign-in. Mix was unavailable. Manual desktop, browser and paired headset verification is pending.
+
 ## Earth crew and training · December 22, 2026
 
 [GatewayBuildings](../apps/core/lib/core/world/gateway_buildings.ex) identifies the four pairs of sliding door panels by geometry on the pinned EQG revision. The server omits those faces from its local movement index. The [client](../apps/spacenova_web/assets/js/game/gateway_buildings.mjs) opens the same panels on the decoded mesh before building collision and rendering. The installed archive and both SNC1 files stay unchanged. Restart the server and client together to avoid a mismatch. Doors stay open throughout play.

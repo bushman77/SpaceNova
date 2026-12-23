@@ -1,3 +1,9 @@
+## 2026-12-22 — World entry and travel
+
+- Added one loading screen for manual and remembered desktop sign-in, browser game entry, changing sectors, docking, taking the shuttle and respawning. Earth entry waits for the local map and the first equipment snapshot.
+- Added tests for loading state, stale arrivals, failure recovery, native markup and a supported spawn on the installed Gateway map. All 132 focused Node tests passed. Four simulated login paths passed.
+- Mix was unavailable. Pending manual checks include desktop and browser layout, paired headset mode, live shuttle and orbital travel, and recovery during a slow or failed connection.
+
 ## 2026-12-22 — Gateway interiors
 
 - Moved the crew into the Shuttle Terminal, Freight Depot, Research Facility and Inspection Office. The four public entrances stay open on the verified EQG. The power station and habitation remain unchanged.

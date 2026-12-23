@@ -1,5 +1,6 @@
 // The game runs from packaged local assets. Only signed credentials,
 // world-state and pilot commands cross the network; no remote HTML is loaded.
+import {zoneLoading} from "./game/zone_loading.mjs"
 import {DEFAULT_SERVER_URL, serverOrigin, passwordResetUrl} from "./server_url.mjs"
 import {nativePostJson, nativeErrorMessage} from "./native_transport.mjs"
 import {installGameplayBrowserGuard} from "./gameplay_browser_guard.mjs"
@@ -25,6 +26,7 @@ let localWorldReady = false
 busy.disabled = true
 
 installGameplayBrowserGuard({active: () => !game.hidden && Boolean(token)})
+const loading = zoneLoading(game)
 
 try {
   origin = serverOrigin(localStorage.getItem(fallbackStorageKey) ||
@@ -62,7 +64,13 @@ function showError(message) {
   error.hidden = false
 }
 
+function beginSignIn(message) {
+  login.hidden = true
+  loading.show("link", "Signing in", message)
+}
+
 function resetToLogin(message) {
+  loading.hide()
   token = null
   game.hidden = true
   login.hidden = false
@@ -88,6 +96,7 @@ async function refreshToken() {
 }
 
 async function activateSession(session) {
+  loading.progress("Checking local game content…")
   await checkGameContent(origin)
   token = session.token
   document.querySelector("#native-password").value = ""
@@ -98,6 +107,7 @@ async function activateSession(session) {
   login.hidden = true
   game.hidden = false
   status.textContent = "Secure pilot session active"
+  loading.progress("Starting the flight display…")
   await import("./native_game.js")
   refreshTimer = setInterval(refreshToken, 10 * 60 * 1000)
 }
@@ -108,13 +118,14 @@ async function resumeRememberedLogin() {
   try {
     const credential = await vault.read()
     if (!credential) return
+    beginSignIn("Restoring your pilot session…")
     remember.checked = true
     const session = await postJson("/api/native/resume", {}, credential)
     await activateSession(session)
   } catch (cause) {
     if (cause.status === 401) {
       try { await vault.clear() } catch { /* server already rejected it */ }
-      showError("Remembered sign-in expired. Please sign in again.")
+      resetToLogin("Remembered sign-in expired. Please sign in again.")
     } else {
       resetToLogin("Remembered sign-in unavailable. Sign in manually. " + nativeErrorMessage(cause))
     }
@@ -130,6 +141,7 @@ form.addEventListener("submit", async event => {
   error.hidden = true
   busy.disabled = true
   busy.textContent = "Establishing secure link…"
+  beginSignIn("Connecting to the pilot server…")
   const username = document.querySelector("#native-username").value.trim()
   const password = document.querySelector("#native-password").value
   try {

@@ -2346,3 +2346,28 @@
   >
   </div>
 </div>
+
+<section id="zone-loading" aria-label="Loading SpaceNova" data-stage="link">
+  <div class="zone-brand nova-wordmark" aria-label="SpaceNova">Space<span>Nova</span></div>
+  <div class="zone-readout">
+    <div class="zone-caption">
+      <svg class="zone-orbit" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="7" fill="currentColor" />
+        <circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" stroke-opacity=".35" />
+        <path d="M7 24A17 17 0 0 1 24 7" fill="none" stroke="currentColor" stroke-width="2" />
+        <circle cx="24" cy="7" r="3.5" fill="currentColor" />
+      </svg>
+      <span id="zone-caption">Loading</span>
+    </div>
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <h2 id="zone-destination">Connecting</h2>
+      <p id="zone-activity">Opening the pilot link…</p>
+    </div>
+    <div class="zone-track" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="zone-stages" aria-hidden="true"><span>Link</span><span>World</span><span>Scene</span></div>
+    <div id="zone-recovery" hidden>
+      <button type="button" id="zone-retry">Reconnect</button>
+      <button type="button" id="zone-launcher" hidden>Return to launcher</button>
+    </div>
+  </div>
+</section>

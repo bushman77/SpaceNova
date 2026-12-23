@@ -57,6 +57,7 @@ export function convertGameMarkup(template) {
   // to element.style.display override that default when a panel opens/closes.
   game = game
     .replace(/\bstyle="display:\s*none\s*;?"/g, 'data-native-initially-hidden')
+    .replace('id="zone-loading"', 'id="zone-loading" hidden')
     .replace('id="game-client"', 'id="game-client" hidden')
     .replace("data-socket-token={@socket_token}",
       'data-socket-token="" data-server-origin="" data-native-client="true"')

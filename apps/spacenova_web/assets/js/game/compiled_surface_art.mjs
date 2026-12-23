@@ -35,20 +35,20 @@ export function buildCompiledSurface(interior,id){
   interior.compiledStatus="Loading compiled EQG…"
   async function run(){
     const status=message=>{if(!controller.signal.aborted)interior.compiledStatus=message}
-    status("Reading installed EQG from disk…")
+    status("Reading the local map…")
     const bytes=await readInstalledWorld(id)
     if(controller.signal.aborted)return
-    status("Verifying EQG SHA-256…");await nextPaint()
+    status("Verifying map data…");await nextPaint()
     if(!globalThis.crypto?.subtle)throw Error("SHA-256 unavailable in this webview")
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("")
     if(id!=="eqg:"+hash)throw Error("server/client archive digest mismatch")
-    status("Decompressing EQG · 0%");await nextPaint()
+    status("Unpacking terrain · 0%");await nextPaint()
     const decoded=await readStaticEqg(bytes,"continental_gateway",{inflate:inflateCompiledBlock,onProgress:async(done,total)=>{
       if(controller.signal.aborted)throw Error("EQG loading cancelled")
-      status("Decompressing EQG · "+Math.floor(100*done/total)+"%")
+      status("Unpacking terrain · "+Math.floor(100*done/total)+"%")
       await nextPaint()
     }})
-    status("Building collision index…");await nextPaint()
+    status("Preparing terrain and buildings…");await nextPaint()
     openGatewayBuildings(decoded,hash)
     const collisionMesh=withGatewayTreeCollision(decoded,hash)
     const collision=createLocalCollision(collisionMesh.mesh)
@@ -62,6 +62,7 @@ export function buildCompiledSurface(interior,id){
   }
   run().catch(error=>{
     if(controller.signal.aborted)return
+    interior.compiledError="The local map could not load. "+worldAssetError(error)
     interior.compiledStatus="Local EQG unavailable: "+worldAssetError(error)+" · return to launcher"
     console.error(interior.compiledStatus)
   })

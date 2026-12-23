@@ -2661,3 +2661,63 @@ button.orrery-label {pointer-events:auto;cursor:pointer;}
   .build-requirements { display: none; }
   .build-count { display: none; }
 }
+
+/* Shared world entry overlay. The backdrop is bundled with the title screen. */
+#zone-loading[hidden], #zone-loading [hidden] { display:none!important; }
+#zone-loading {
+  position:fixed; inset:0; z-index:2147483000; isolation:isolate; overflow:auto;
+  display:flex; flex-direction:column; align-items:flex-end;
+  padding:clamp(24px,6vh,76px) clamp(24px,7vw,144px); box-sizing:border-box;
+  background:#020914; color:#f4faff; font-family:Inter,system-ui,sans-serif;
+}
+#zone-loading::before {
+  content:""; position:fixed; inset:0; z-index:-1;
+  background:linear-gradient(90deg,transparent 28%,#01081744 48%,#020917ef 78%),
+    linear-gradient(0deg,#01040df5,transparent 35%,transparent 85%,#03091599),
+    url("/images/landing/spacenova-space.webp") center / cover no-repeat;
+}
+#zone-loading .zone-brand {font-size:clamp(26px,3.2vw,52px);align-self:flex-start}
+.zone-readout {width:min(36vw,34rem);margin:auto 0; padding:2rem 0; text-shadow:0 2px 14px #001;}
+.zone-caption,.zone-stages {
+  display:flex;align-items:center;gap:.7rem;text-transform:uppercase;
+  font:600 clamp(11px,.87vw,14px)/1.5 ui-monospace,monospace;letter-spacing:.2em;color:#84ecff;
+}
+.zone-orbit {width:2.6em;height:2.6em;margin-left:-.22em;animation:zone-orbit 2.4s linear infinite;}
+#zone-destination {font-size:clamp(34px,4vw,74px);font-weight:650;letter-spacing:-.045em;line-height:1.07;margin:.85rem 0;text-wrap:balance;overflow-wrap:anywhere;}
+#zone-activity {font-size:clamp(14px,1.18vw,20px);line-height:1.5;color:#c1d9f1;margin:0;overflow-wrap:anywhere;}
+.zone-track {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:clamp(22px,5vh,54px);}
+.zone-track i {height:3px;background:#24405a;overflow:hidden;}
+.zone-stages {justify-content:space-between;color:#8ea8c0;font-size:11px;margin-top:.85rem;}
+#zone-loading[data-stage="world"] .zone-track i:first-child,
+#zone-loading[data-stage="scene"] .zone-track i:not(:last-child) {background:#52c8df;}
+#zone-loading[data-stage="link"] .zone-track i:first-child::after,
+#zone-loading[data-stage="world"] .zone-track i:nth-child(2)::after,
+#zone-loading[data-stage="scene"] .zone-track i:last-child::after {
+  content:"";display:block;height:100%;background:linear-gradient(90deg,transparent,#8cf7ff,transparent);
+  animation:zone-scan 1.35s ease-in-out infinite;
+}
+#zone-loading[data-stage="link"] .zone-stages span:first-child,
+#zone-loading[data-stage="world"] .zone-stages span:nth-child(2),
+#zone-loading[data-stage="scene"] .zone-stages span:last-child {color:#a1f3ff;}
+#zone-loading[data-stage="error"] .zone-caption {color:#ffb497;}
+#zone-loading[data-stage="error"] .zone-orbit {animation:none;}
+#zone-loading[data-stage="error"] :is(.zone-stages,.zone-track) {display:none;}
+#zone-recovery {display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.6rem;}
+#zone-recovery button {padding:.65rem 1rem;cursor:pointer;font-weight:600;border-radius:.3rem;border:1px solid #7ddbea;color:#bbf7ff;background:#092135;}
+#zone-recovery button:first-child {background:#96edff;color:#041322;}
+#zone-recovery button:is(:focus-visible,:hover) {outline:2px solid white;outline-offset:3px;}
+@keyframes zone-orbit {to {transform:rotate(360deg)}}
+@keyframes zone-scan {from {transform:translateX(-90%)} to {transform:translateX(90%)}}
+@media (max-aspect-ratio: 5/4), (max-width:760px) {
+  #zone-loading {align-items:flex-start;}
+  #zone-loading::before {background:linear-gradient(0deg,#020917 4%,#020917ed 28%,#02091733 70%),url("/images/landing/spacenova-space.webp") 27% center / cover no-repeat;}
+  .zone-readout {width:min(100%,31rem);margin:auto 0 0;}
+}
+@media (max-height:490px) {
+  #zone-loading {padding:1rem 5vw;}
+  .zone-readout {padding:.75rem 0;}
+  #zone-loading::before {background-color:#040d20;background-blend-mode:multiply,normal,luminosity;}
+}
+@media (prefers-reduced-motion:reduce) {
+  #zone-loading .zone-orbit,#zone-loading .zone-track i::after {animation:none;}
+}
