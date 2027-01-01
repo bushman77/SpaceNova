@@ -27,39 +27,70 @@ defmodule SpaceNova.Story do
   alias SpaceNova.Piracy
   alias SpaceNova.Repo
   alias SpaceNova.ShipCondition
-  alias SpaceNova.Story.{Progress, Prologue, Reward, Scenes, LeakedRoutes}
+  alias SpaceNova.Story.{Groundside, Progress, Prologue, Reward, Scenes, LeakedRoutes}
   alias SpaceNova.World.PubSub
 
   @first_run_reward "prologue:first_run"
 
   @type progress :: map()
 
-  @doc "The pilot's prologue progress, created at step 1 on first use."
+  @doc "The pilot's active story progress, created at step 1 on first use."
   @spec progress(pos_integer()) :: progress()
   def progress(player_id) when is_integer(player_id) and player_id > 0 do
-    prologue = prologue_progress(player_id)
+    case groundside_progress(player_id) do
+      nil ->
+        prologue = prologue_progress(player_id)
 
-    if LeakedRoutes.eligible?(prologue) do
-      case Repo.get_by(Progress, user_id: player_id, chapter: LeakedRoutes.chapter()) do
-        nil -> prologue
-        row -> chapter_progress(row)
-      end
-    else
-      prologue
+        if LeakedRoutes.eligible?(prologue) do
+          case Repo.get_by(Progress, user_id: player_id, chapter: LeakedRoutes.chapter()) do
+            nil -> prologue
+            row -> chapter_progress(row)
+          end
+        else
+          prologue
+        end
+
+      groundside ->
+        groundside
     end
   end
 
   def prologue_progress(player_id), do: player_id |> fetch_or_create() |> as_progress()
 
+  defp groundside_progress(player_id) do
+    case Repo.get_by(Progress, user_id: player_id, chapter: Groundside.chapter()) do
+      nil -> nil
+      row -> chapter_progress(row)
+    end
+  end
+
   def prologue_active?(%{chapter: "sol.leaked_routes"}), do: false
+  def prologue_active?(%{chapter: "sol.groundside"}), do: false
   def prologue_active?(%{step: _}), do: true
   def prologue_active?(_), do: false
 
-  def wants?(progress, kind),
-    do: prologue_active?(progress) and Prologue.wants?(progress, kind)
+  def wants?(progress, kind) do
+    cond do
+      groundside_active?(progress) -> Groundside.wants?(progress, kind)
+      prologue_active?(progress) -> Prologue.wants?(progress, kind)
+      true -> false
+    end
+  end
+
+  @groundside_complete Groundside.complete_step()
+
+  defp groundside_active?(%{chapter: "sol.groundside", step: step, skipped: skipped})
+       when step < @groundside_complete,
+       do: not skipped
+
+  defp groundside_active?(_), do: false
 
   def preview(progress, event) do
-    if prologue_active?(progress), do: Prologue.apply(progress, event), else: :ignore
+    cond do
+      groundside_active?(progress) -> Groundside.apply(progress, event)
+      prologue_active?(progress) -> Prologue.apply(progress, event)
+      true -> :ignore
+    end
   end
 
   @doc "Client-facing story state (HUD prompt, checks, reward)."
@@ -68,6 +99,8 @@ defmodule SpaceNova.Story do
 
   @spec public(progress()) :: map()
   def public(%{chapter: "sol.leaked_routes"} = progress), do: LeakedRoutes.public(progress)
+
+  def public(%{chapter: "sol.groundside"} = progress), do: Groundside.public(progress)
 
   def public(%{step: step, flags: flags, skipped: skipped} = progress) do
     complete = step == Prologue.complete_step()
@@ -105,6 +138,12 @@ defmodule SpaceNova.Story do
     active = progress(player_id)
 
     cond do
+      match?({:groundside, _}, event) ->
+        record_groundside(player_id, event)
+
+      groundside_active?(active) ->
+        record_groundside(player_id, event)
+
       match?({:leaked_routes, _}, event) ->
         record_leaked_routes(player_id, event)
 
@@ -162,6 +201,9 @@ defmodule SpaceNova.Story do
   @spec topics(pos_integer(), String.t()) :: [map()]
   def topics(player_id, attendant_id) do
     case progress(player_id) do
+      %{chapter: "sol.groundside"} = current ->
+        Groundside.topics(current, attendant_id)
+
       %{chapter: "sol.leaked_routes"} = current ->
         LeakedRoutes.topics(current, attendant_id)
 
@@ -228,6 +270,107 @@ defmodule SpaceNova.Story do
 
       :ignored ->
         {:error, :mission_unavailable}
+    end
+  end
+
+  defp record_groundside(player_id, event) do
+    event =
+      case event do
+        {:groundside, kind} -> kind
+        kind -> kind
+      end
+
+    result =
+      Repo.transaction(fn ->
+        row = lock_groundside!(player_id)
+
+        cond do
+          is_nil(row) and event == :accept_take_the_hull ->
+            now = DateTime.utc_now()
+            initial = Groundside.new(player_id)
+
+            row =
+              Repo.insert!(%Progress{
+                user_id: player_id,
+                chapter: Groundside.chapter(),
+                step: initial.step,
+                flags: initial.flags,
+                skipped: false,
+                step_started_at: now,
+                step_times: %{"1" => DateTime.to_iso8601(now)}
+              })
+
+            apply_groundside_event(player_id, row, event)
+
+          is_nil(row) ->
+            :ignored
+
+          true ->
+            apply_groundside_event(player_id, row, event)
+        end
+      end)
+
+    case result do
+      {:ok, :ignored} ->
+        :ignored
+
+      {:ok, {current, next}} ->
+        story = public(next)
+        broadcast(player_id, story, next, Groundside.scene(current, next))
+        {:ok, %{story: story, progress: next}}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp apply_groundside_event(player_id, row, event) do
+    current = chapter_progress(row)
+
+    case Groundside.apply(current, %{type: event, pilot_id: player_id}) do
+      :ignore ->
+        :ignored
+
+      {:ok, next, effects} ->
+        Enum.each(effects, &db_effect!(player_id, &1))
+        save_groundside!(row, current, next)
+        {current, next}
+    end
+  end
+
+  defp lock_groundside!(player_id) do
+    from(p in Progress,
+      where: p.user_id == ^player_id and p.chapter == ^Groundside.chapter(),
+      lock: "FOR UPDATE"
+    )
+    |> Repo.one()
+  end
+
+  defp save_groundside!(row, current, next) do
+    now = DateTime.utc_now()
+    stepped? = next.step != current.step
+
+    changes = %{step: next.step, flags: next.flags, skipped: next.skipped}
+
+    changes =
+      if stepped? do
+        Map.merge(changes, %{
+          step_started_at: now,
+          step_times:
+            Map.put(row.step_times || %{}, Integer.to_string(next.step), DateTime.to_iso8601(now)),
+          completed_at:
+            if(next.step == Groundside.complete_step(),
+              do: now,
+              else: row.completed_at
+            )
+        })
+      else
+        changes
+      end
+
+    case Repo.update(Ecto.Changeset.change(row, changes)) do
+      {:ok, saved} -> saved
+      {:error, reason} -> Repo.rollback(reason)
     end
   end
 
@@ -321,7 +464,11 @@ defmodule SpaceNova.Story do
     current = progress(player_id)
 
     dialogue =
-      if prologue_active?(current), do: Prologue.dialogue(current, attendant_id), else: :error
+      cond do
+        groundside_active?(current) -> Groundside.dialogue(current, attendant_id)
+        prologue_active?(current) -> Prologue.dialogue(current, attendant_id)
+        true -> :error
+      end
 
     case dialogue do
       {:ok, message} ->
@@ -477,6 +624,42 @@ defmodule SpaceNova.Story do
 
       {:error, reason} ->
         Repo.rollback(reason)
+    end
+  end
+
+  defp db_effect!(player_id, {:receipt, reward_id}) do
+    case Repo.insert(
+           Ecto.Changeset.change(%Reward{},
+             user_id: player_id,
+             reward_id: reward_id,
+             credits: 0,
+             details: %{"chapter" => Groundside.chapter()}
+           ),
+           on_conflict: :nothing,
+           conflict_target: [:user_id, :reward_id],
+           returning: true
+         ) do
+      {:ok, %Reward{id: id}} when is_integer(id) -> :ok
+      {:ok, _already_paid} -> :ok
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  defp db_effect!(player_id, {:release_hull_and_berth, hull_id, reward_id}) do
+    case Repo.insert(
+           Ecto.Changeset.change(%Reward{},
+             user_id: player_id,
+             reward_id: reward_id,
+             credits: 0,
+             details: %{"chapter" => Groundside.chapter(), "hull_id" => hull_id}
+           ),
+           on_conflict: :nothing,
+           conflict_target: [:user_id, :reward_id],
+           returning: true
+         ) do
+      {:ok, %Reward{id: id}} when is_integer(id) -> :ok
+      {:ok, _already_paid} -> :ok
+      {:error, reason} -> Repo.rollback(reason)
     end
   end
 

@@ -9,9 +9,8 @@ defmodule Core.World.CompiledCollision do
   @max_coordinate 1_000_000
 
   def decode(
-        <<"SNC1", 64::little-32, min_x::little-signed-32, min_z::little-signed-32,
-          nx::little-32, nz::little-32, refs::little-32, digest::binary-size(32),
-          rest::binary>>,
+        <<"SNC1", 64::little-32, min_x::little-signed-32, min_z::little-signed-32, nx::little-32,
+          nz::little-32, refs::little-32, digest::binary-size(32), rest::binary>>,
         digest
       )
       when nx in 1..512 and nz in 1..512 and refs in 1..@max_refs and
@@ -83,11 +82,14 @@ defmodule Core.World.CompiledCollision do
     do: {:ok, result |> Enum.uniq() |> Enum.sort()}
 
   defp heights(
-         <<ax::little-float-32, ay::little-float-32, az::little-float-32,
-           bx::little-float-32, by::little-float-32, bz::little-float-32,
-           cx::little-float-32, cy::little-float-32, cz::little-float-32,
-           rest::binary>>,
-         x, z, low, high, result
+         <<ax::little-float-32, ay::little-float-32, az::little-float-32, bx::little-float-32,
+           by::little-float-32, bz::little-float-32, cx::little-float-32, cy::little-float-32,
+           cz::little-float-32, rest::binary>>,
+         x,
+         z,
+         low,
+         high,
+         result
        ) do
     if Enum.all?([ax, ay, az, bx, by, bz, cx, cy, cz], &(abs(&1) <= @max_coordinate)) do
       ux = bx - ax
@@ -113,8 +115,8 @@ defmodule Core.World.CompiledCollision do
 
           if u >= -1.0e-7 and v >= -1.0e-7 and u + v <= 1.0000001 and
                y >= low and y <= high,
-            do: [y | result],
-            else: result
+             do: [y | result],
+             else: result
         else
           result
         end
